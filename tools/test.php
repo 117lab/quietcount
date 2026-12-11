@@ -1,0 +1,1163 @@
+<?php
+// QuietCount – automatischer Testlauf vor jedem Release.
+//
+// Aufruf aus dem Projektordner:
+//   php tools/test.php                  alle Tests
+//   php tools/test.php --ohne-browser   ohne die Tracker-Tests im Browser
+//   php tools/test.php --quelle=PFAD    einen anderen analytics-Ordner prüfen
+//
+// Der Test arbeitet auf einer Kopie von analytics/ in einem temporären Ordner, mit eigener
+// Test-Konfiguration und festen Beispieldaten. config.php, data/ und backup/ des Projekts
+// werden nicht gelesen und nicht verändert. Für die Tracker-Tests wird Google Chrome oder
+// Chromium gesucht (oder per QUIETCOUNT_TEST_CHROME angegeben); ohne Browser werden sie übersprungen.
+
+error_reporting(E_ALL);
+ini_set('display_errors', 'stderr');
+
+$opts = getopt('', ['ohne-browser', 'quelle:', 'behalten']);
+$projectDir = dirname(__DIR__);
+$source = isset($opts['quelle']) ? rtrim((string)$opts['quelle'], '/\\') : $projectDir . '/analytics';
+if (!is_file($source . '/lib.php')) {
+    fwrite(STDERR, "Kein analytics-Ordner gefunden: $source\n");
+    exit(2);
+}
+
+$T = new QcTest();
+$started = microtime(true);
+echo "QuietCount-Testlauf mit PHP " . PHP_VERSION . "\n";
+
+// ---------------------------------------------------------------------------
+// Testumgebung: Kopie von analytics/, Test-Konfiguration, Beispieldaten
+// ---------------------------------------------------------------------------
+
+$root = rtrim(sys_get_temp_dir(), '/\\') . '/quietcount-test-' . bin2hex(random_bytes(4));
+$app = $root . '/analytics';
+qc_copy_app($source, $app);
+@mkdir($root . '/tools', 0755, true);
+copy($projectDir . '/tools/dev-router.php', $root . '/tools/dev-router.php');
+register_shutdown_function(function () use ($root, $opts) {
+    QcServer::stopAll();
+    if (isset($opts['behalten'])) {
+        echo "Testordner behalten: $root\n";
+    } else {
+        qc_rmdir($root);
+    }
+});
+
+$password = 'test-' . bin2hex(random_bytes(8));
+$shareToken = bin2hex(random_bytes(16));
+$goals = [
+    ['name' => 'Anfrage', 'type' => 'page', 'value' => '/danke'],
+    ['name' => 'Kontaktformular', 'type' => 'event', 'value' => 'kontaktformular'],
+    ['name' => 'Anruf', 'type' => 'event', 'value' => 'Telefon: +49221123456'],
+];
+qc_write_config($app, [
+    'SETUP_COMPLETED' => true,
+    'DASHBOARD_PASSWORD' => '',
+    'DASHBOARD_PASSWORD_HASH' => password_hash($password, PASSWORD_DEFAULT),
+    'SECRET_SALT' => bin2hex(random_bytes(16)),
+    'DATA_ROTATION' => 'monthly',
+    'DATA_RETENTION_MONTHS' => 0,
+    'IGNORE_BOTS' => false,
+    'RESPECT_DO_NOT_TRACK' => true,
+    'ENABLE_GEO_LOOKUP' => false,
+    'DEMO_WHEN_EMPTY' => false,
+    'UPDATE_CHECK' => false,
+    'PROJECT_DOMAIN' => 'example.com',
+    'DASHBOARD_TIMEZONE' => 'Europe/Berlin',
+    'GOALS' => $goals,
+    'SHARE_TOKEN' => $shareToken,
+]);
+
+$seed = new QcSeed($app . '/data');
+$seed->bulk();          // Januar bis April 2025, zufällig, aber immer gleich
+$seed->handmade();      // Mai und Juni 2025, wenige Besuche mit bekannten Ergebnissen
+$seed->write();
+
+require $app . '/lib.php';
+$tz = 'Europe/Berlin';
+$goalList = analytics_goals();
+
+function qc_range($from, $to, $tz = 'Europe/Berlin') {
+    $zone = new DateTimeZone($tz);
+    return [
+        (new DateTimeImmutable($from . ' 00:00:00', $zone))->getTimestamp(),
+        (new DateTimeImmutable($to . ' 23:59:59', $zone))->getTimestamp(),
+    ];
+}
+
+// Ergebnis über den Zwischenspeicher, so wie api.php es berechnet.
+function qc_stats($from, $to, $filters = [], $mode = 'day') {
+    global $tz, $goalList;
+    [$f, $t] = qc_range($from, $to);
+    $o = analytics_stats_output(analytics_stats_for_range($f, $t, $tz, $mode, $filters, $goalList), $f, $t, false, $tz, $mode, $goalList);
+    unset($o['generated_at']);
+    return $o;
+}
+
+// Vergleichswert ohne Zwischenspeicher: der ganze Zeitraum in einem Durchgang.
+function qc_stats_direct($from, $to, $filters = [], $mode = 'day') {
+    global $tz, $goalList;
+    [$f, $t] = qc_range($from, $to);
+    $st = analytics_stats_collect(analytics_filtered_events($f, $t, $filters, $goalList, $tz), $tz, $mode, $goalList, [$f, $t]);
+    $o = analytics_stats_output($st, $f, $t, false, $tz, $mode, $goalList);
+    unset($o['generated_at']);
+    return $o;
+}
+
+function qc_top($o, $key) {
+    $out = [];
+    foreach ($o['tops'][$key] ?? [] as $row) $out[$row['label']] = $row['value'];
+    return $out;
+}
+
+function qc_goal($o, $name) {
+    foreach ($o['goals'] ?? [] as $g) if ($g['name'] === $name) return $g;
+    return null;
+}
+
+// ---------------------------------------------------------------------------
+$T->section('PHP-Dateien');
+// ---------------------------------------------------------------------------
+
+$lintErrors = [];
+foreach (qc_php_files($app) as $file) {
+    $out = [];
+    exec(escapeshellarg(PHP_BINARY) . ' -l ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+    if ($code !== 0) $lintErrors[] = substr($file, strlen($app) + 1) . ': ' . implode(' ', $out);
+}
+$T->ok(!$lintErrors, 'alle PHP-Dateien fehlerfrei', implode("\n", $lintErrors));
+
+// ---------------------------------------------------------------------------
+$T->section('Bekannte Besuche (Mai/Juni 2025)');
+// ---------------------------------------------------------------------------
+
+$mj = qc_stats('2025-05-01', '2025-06-30');
+$T->eq($mj['kpis']['sessions'], 5, 'Sitzungen');
+$T->eq($mj['kpis']['visitors'], 4, 'Besucher');
+$T->eq($mj['kpis']['pageviews'], 10, 'Seitenaufrufe');
+$T->eq($mj['kpis']['returning_visitors'], 1, 'wiederkehrende Besucher');
+$T->eq($mj['kpis']['events'], 5, 'Events gesamt (1 Event + 4 Link-Klicks)');
+$T->eq(qc_top($mj, 'events'), ['KONTAKTFORMULAR' => 1], 'Events & Klicks ohne Link-Klicks');
+$T->eq(qc_top($mj, 'outbound'), ['partner.de' => 1], 'ausgehende Links');
+$T->eq(qc_top($mj, 'downloads'), ['preisliste.pdf' => 1], 'Downloads');
+$T->eq(qc_top($mj, 'contacts'), ['E-Mail: info@example.com' => 1, 'Telefon: +49221123456' => 1], 'E-Mail & Telefon (auch alte Klicks ohne Kategorie)');
+$nf = [];
+foreach ($mj['tops']['not_found'] as $row) $nf[$row['label']] = [$row['value'], $row['source']];
+$T->eq($nf, ['/alter-link' => [1, 'altseite.de'], '/gibts-nicht' => [1, 'Intern: /blog']], 'nicht gefundene Seiten mit Herkunft');
+$T->eq(qc_goal($mj, 'Anfrage')['conversions'] ?? null, 2, 'Ziel Seite /danke trifft auch /danke/');
+$T->eq(qc_goal($mj, 'Kontaktformular')['conversions'] ?? null, 1, 'Ziel Event ohne Groß-/Kleinschreibung');
+$T->eq(qc_goal($mj, 'Anruf')['conversions'] ?? null, 1, 'Ziel auf Link-Klick (Telefon)');
+$T->eq(qc_goal($mj, 'Anfrage')['rate'] ?? null, 40.0, 'Conversion-Rate');
+$T->eq(array_slice(array_keys(qc_top($mj, 'pages')), 0, 3), ['/blog', '/preise', '/'], 'Top-Seiten, bei Gleichstand alphabetisch');
+
+$T->section('Besuch über die Monatsgrenze');
+$may = qc_stats('2025-05-01', '2025-05-31');
+$jun = qc_stats('2025-06-01', '2025-06-30');
+$T->eq($may['kpis']['sessions'], 4, 'Mai allein');
+$T->eq($jun['kpis']['sessions'], 2, 'Juni allein');
+$T->eq($mj['kpis']['sessions'], 5, 'Mai bis Juni zählt den Besuch einmal');
+$T->eq(qc_stats_direct('2025-05-01', '2025-06-30')['kpis']['sessions'], 5, 'ohne Zwischenspeicher ebenso');
+
+$T->section('Filter');
+$T->eq(qc_stats('2025-05-01', '2025-06-30', ['country' => 'Deutschland'])['kpis']['sessions'], 2, 'Land (Name wie im Dashboard)');
+$T->eq(qc_stats('2025-05-01', '2025-06-30', ['page' => '/blog'])['kpis']['sessions'], 2, 'Seite');
+$T->eq(qc_stats('2025-05-01', '2025-06-30', ['goal' => 'Anfrage'])['kpis']['sessions'], 2, 'Ziel');
+$T->eq(qc_stats('2025-05-01', '2025-06-30', ['link' => 'Telefon: +49221123456'])['kpis']['sessions'], 1, 'Link');
+$T->eq(qc_stats('2025-05-01', '2025-06-30', ['link' => 'partner.de', 'country' => 'Österreich'])['kpis']['sessions'], 1, 'zwei Filter zusammen');
+$T->eq(qc_stats('2025-05-01', '2025-06-30', ['country' => 'Deutschland', 'device' => 'Desktop'])['kpis']['sessions'], 0, 'Filter ohne Treffer');
+$T->eq([qc_top($mj, 'devices'), qc_stats('2025-05-01', '2025-06-30', ['device' => 'Mobil'])['kpis']['sessions']], [['Desktop' => 3, 'Mobil' => 2], 2], 'Gerät „Mobil“ auch bei der Schreibweise „Mobile“');
+$T->eq(analytics_filters_from_request(['f_country' => ' Deutschland ', 'f_unbekannt' => 'x', 'f_page' => '', 'f_link' => ['x'], 'f_device' => 'Mobile']), ['country' => 'Deutschland', 'device' => 'Mobil'], 'Filter aus der Adresse: nur bekannte, nicht leere Felder');
+
+// ---------------------------------------------------------------------------
+$T->section('Zwischenspeicher: gleiche Zahlen wie ohne');
+// ---------------------------------------------------------------------------
+
+$cases = [
+    ['2025-01-01', '2025-04-30', []],
+    ['2025-01-15', '2025-03-20', []],
+    ['2025-02-01', '2025-02-28', []],
+    ['2025-01-01', '2025-06-30', []],
+    ['2025-01-01', '2025-04-30', ['country' => 'Deutschland']],
+    ['2025-01-01', '2025-04-30', ['goal' => 'Anfrage']],
+    ['2025-01-01', '2025-04-30', ['link' => 'partner.de']],
+    ['2025-01-10', '2025-03-31', ['page' => '/preise', 'device' => 'Mobil']],
+    ['2025-01-01', '2025-04-30', ['source' => 'Social Media']],
+    ['2025-02-03', '2025-02-17', []],
+    ['2025-03-28', '2025-04-03', []],
+    ['2025-01-20', '2025-02-10', ['goal' => 'Kontaktformular']],
+    ['2025-04-10', '2025-04-29', ['country' => 'Österreich', 'device' => 'Desktop']],
+];
+analytics_stats_cache_clear();
+foreach ($cases as [$from, $to, $filters]) {
+    $label = "$from bis $to" . ($filters ? ' mit ' . json_encode($filters, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '');
+    $direct = qc_stats_direct($from, $to, $filters);
+    $cold = qc_stats($from, $to, $filters);
+    $warm = qc_stats($from, $to, $filters);
+    $T->same($cold, $direct, "$label: erster Aufruf");
+    $T->same($warm, $direct, "$label: aus dem Zwischenspeicher");
+}
+$bulk = qc_stats_direct('2025-01-01', '2025-04-30');
+$T->ok($bulk['kpis']['sessions'] > 1000 && $bulk['kpis']['pageviews'] > $bulk['kpis']['sessions'], 'Beispieldaten sind umfangreich genug', json_encode($bulk['kpis']));
+$T->ok(count(glob(analytics_stats_cache_dir() . '/stats-*.json')) > 0, 'Zwischenspeicher wurde angelegt');
+
+// Geänderte Monatsdatei: der Monat wird neu gerechnet.
+$before = qc_stats('2025-02-01', '2025-02-28');
+$feb = $app . '/data/events-2025-02.ndjson';
+$extra = QcSeed::event('pageview', '2025-02-14 12:00:00', 'neu-1', 'neu-v1', '/nachtrag');
+file_put_contents($feb, json_encode($extra) . "\n", FILE_APPEND);
+clearstatcache();
+touch($feb, time() + 5);
+$after = qc_stats('2025-02-01', '2025-02-28');
+$T->eq($after['kpis']['pageviews'], $before['kpis']['pageviews'] + 1, 'geänderte Monatsdatei wird neu gerechnet');
+
+// Angebrochene Monate: jeder abgeschlossene Tag wird einzeln gemerkt.
+analytics_stats_cache_clear();
+qc_stats('2025-02-10', '2025-03-05');
+$segments = array_map(function ($f) { return json_decode((string)file_get_contents($f), true)['segment'] ?? ''; }, glob(analytics_stats_cache_dir() . '/stats-*.json') ?: []);
+sort($segments);
+$T->eq([count($segments), $segments[0] ?? null, $segments[18] ?? null, end($segments)], [24, '2025-02-10', '2025-02-28', '2025-03-05'], 'angebrochene Monate werden tageweise gemerkt');
+
+// Laufender Monat: Neue Besuche heute lassen die gemerkten vergangenen Tage gültig.
+$zone = new DateTimeZone($tz);
+$now = new DateTimeImmutable('now', $zone);
+$dayOld = $now->modify('-2 days');
+$fileFor = function ($local) use ($zone) { return analytics_events_file_for_ts((new DateTimeImmutable($local, $zone))->getTimestamp()); };
+$oldLocal = $dayOld->format('Y-m-d') . ' 12:00:00';
+file_put_contents($fileFor($oldLocal), json_encode(QcSeed::event('pageview', $oldLocal, 'lauf-1', 'lauf-v1', '/vorgestern')) . "\n", FILE_APPEND);
+clearstatcache();
+analytics_stats_cache_clear();
+$first = qc_stats($dayOld->format('Y-m-d'), $now->format('Y-m-d'));
+$cacheCount = count(glob(analytics_stats_cache_dir() . '/stats-*.json'));
+$nowLocal = $now->modify('-3 minutes')->format('Y-m-d H:i:s');
+file_put_contents($fileFor($nowLocal), json_encode(QcSeed::event('pageview', $nowLocal, 'lauf-2', 'lauf-v2', '/heute')) . "\n", FILE_APPEND);
+clearstatcache();
+$second = qc_stats($dayOld->format('Y-m-d'), $now->format('Y-m-d'));
+$T->eq([$cacheCount, $second['kpis']['pageviews'] - $first['kpis']['pageviews'], count(glob(analytics_stats_cache_dir() . '/stats-*.json'))], [2, 1, 2], 'neuer Besuch heute: vergangene Tage bleiben gemerkt, heute wird frisch gezählt');
+$T->same($second, qc_stats_direct($dayOld->format('Y-m-d'), $now->format('Y-m-d')), 'laufender Monat: gleiche Zahlen wie ohne Zwischenspeicher');
+
+// Gemerkter Abschnitt mit laufender Monatsdatei: gilt, solange sie nicht kleiner geworden ist.
+analytics_stats_cache_put('pruefung', 'x', ['pageviews' => 7], ['events-2099-01.ndjson' => 100]);
+$T->eq([
+    analytics_stats_cache_get('pruefung', ['events-2099-01.ndjson' => 100])['pageviews'] ?? null,
+    analytics_stats_cache_get('pruefung', ['events-2099-01.ndjson' => 250])['pageviews'] ?? null,
+    analytics_stats_cache_get('pruefung', ['events-2099-01.ndjson' => 40]),
+    analytics_stats_cache_get('pruefung', []),
+], [7, 7, null, null], 'laufende Monatsdatei: gewachsen gilt, kleiner oder fehlend nicht');
+analytics_stats_cache_clear();
+
+// Schlankes Speicherformat: Dieselben Events ohne leere Felder ergeben genau dieselben Zahlen.
+$lean = [];
+foreach ($cases as [$from, $to, $filters]) $lean[] = qc_stats_direct($from, $to, $filters);
+$originals = [];
+foreach (glob($app . '/data/events-*.ndjson') as $f) {
+    $originals[$f] = file_get_contents($f);
+    $out = '';
+    foreach (explode("\n", trim($originals[$f])) as $l) {
+        $out .= json_encode(analytics_compact_event(json_decode($l, true)), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
+    }
+    file_put_contents($f, $out);
+}
+clearstatcache();
+analytics_stats_cache_clear();
+$leanSame = [];
+foreach ($cases as $i => [$from, $to, $filters]) $leanSame[] = qc_stats_direct($from, $to, $filters) == $lean[$i] && qc_stats($from, $to, $filters) == $lean[$i];
+$leanSize = array_sum(array_map('filesize', array_keys($originals)));
+$fullSize = array_sum(array_map('strlen', $originals));
+$T->ok(!in_array(false, $leanSame, true), 'schlankes Speicherformat: gleiche Zahlen wie mit allen Feldern', json_encode($leanSame));
+$T->ok($leanSize < $fullSize * 0.85, 'schlankes Speicherformat: deutlich kleiner', $leanSize . ' statt ' . $fullSize . ' Bytes');
+foreach ($originals as $f => $content) file_put_contents($f, $content);
+clearstatcache();
+analytics_stats_cache_clear();
+$T->eq(analytics_compact_event(['a' => '', 'b' => null, 'c' => false, 'd' => 0, 'e' => 0.0, 'f' => ['x' => '', 'y' => []], 'g' => ['z' => 'w'], 'h' => '0']), ['d' => 0, 'e' => 0.0, 'g' => ['z' => 'w'], 'h' => '0'], 'leere Felder fallen weg, Zahlen und "0" bleiben');
+
+// Große Monatsdatei: Der Leser springt an den Anfang des Zeitraums und hört nach seinem Ende auf.
+// Ergebnis muss genau dem vollständigen Durchlesen entsprechen, auch bei leicht verspäteten Zeilen.
+$bigFile = $app . '/data/events-2024-06.ndjson';
+$bigLines = [];
+$bigStart = (new DateTimeImmutable('2024-06-01 00:00:00', new DateTimeZone('UTC')))->getTimestamp();
+for ($i = 0; $i < 4000; $i++) {
+    $t = $bigStart + $i * 640 + ($i % 7 === 3 ? -900 : 0);
+    $e = QcSeed::event('pageview', '2024-01-01 00:00:00', 'gross-' . $i, 'gv-' . $i, '/seite-' . ($i % 50));
+    $e['ts'] = gmdate('c', $t);
+    $e['title'] = str_repeat('Titel ', 40);
+    $bigLines[] = json_encode($e);
+}
+file_put_contents($bigFile, implode("\n", $bigLines) . "\n");
+$brute = function ($from, $to) use ($bigLines) {
+    $n = 0;
+    foreach ($bigLines as $l) { $t = strtotime(json_decode($l, true)['ts']); if ($t >= $from && $t <= $to) $n++; }
+    return $n;
+};
+$seekOk = [];
+foreach ([['2024-06-01', '2024-06-01'], ['2024-06-09', '2024-06-09'], ['2024-06-15', '2024-06-20'], ['2024-06-29', '2024-06-30'], ['2024-05-31', '2024-07-01']] as [$a, $b]) {
+    $from = (new DateTimeImmutable($a . ' 00:00:00', new DateTimeZone('UTC')))->getTimestamp();
+    $to = (new DateTimeImmutable($b . ' 23:59:59', new DateTimeZone('UTC')))->getTimestamp();
+    $seekOk[] = iterator_count(analytics_iter_events($from, $to)) === $brute($from, $to);
+}
+$T->ok(filesize($bigFile) > ANALYTICS_SEEK_MIN_BYTES && !in_array(false, $seekOk, true), 'große Monatsdatei: Springen liefert dieselben Events wie vollständiges Lesen', json_encode($seekOk));
+unlink($bigFile);
+clearstatcache();
+
+// ---------------------------------------------------------------------------
+$T->section('Einzelne Regeln');
+// ---------------------------------------------------------------------------
+
+$page = function ($v) { return ['name' => 'x', 'type' => 'page', 'value' => $v]; };
+$event = function ($v) { return ['name' => 'x', 'type' => 'event', 'value' => $v]; };
+$goalCases = [
+    [$page('/danke'), 'page', '/danke', true],
+    [$page('/danke'), 'page', '/danke/', true],
+    [$page('/danke/'), 'page', '/danke', true],
+    [$page('/danke'), 'page', '/danke-schoen', false],
+    [$page('/shop/*'), 'page', '/shop/artikel', true],
+    [$page('/shop/*'), 'page', '/shopping', false],
+    [$page('/'), 'page', '/', true],
+    [$page('/'), 'page', '/preise', false],
+    [$event('Kontaktformular'), 'event', 'kontaktformular', true],
+    [$event('Kontaktformular'), 'event', 'Kontaktformular senden', false],
+    [$event('/danke'), 'page', '/danke', false],
+];
+$bad = [];
+foreach ($goalCases as [$g, $type, $value, $want]) {
+    if (analytics_goal_matches($g, $type, $value) !== $want) $bad[] = "{$g['type']} {$g['value']} gegen $type $value";
+}
+$T->ok(!$bad, 'Ziele: Seiten, Unterseiten mit *, Schrägstrich am Ende, Events', implode("\n", $bad));
+
+$li = function ($type, $cat, $name, $label) {
+    $r = analytics_link_info(['type' => $type, 'event' => ['category' => $cat, 'name' => $name, 'label' => $label]]);
+    return $r ? $r['kind'] . ' ' . $r['name'] : null;
+};
+$T->eq([
+    $li('click', 'E-Mail', 'E-Mail: info@example.com', 'mailto:info@example.com'),
+    $li('click', '', 'Klick: Mail', 'mailto:Info%40Example.com?subject=Hallo'),
+    $li('click', '', 'Klick: Anrufen', 'tel:+49 221 / 123456'),
+    $li('click', 'Download', 'Download: Katalog 2025.pdf', 'https://example.com/get'),
+    $li('click', '', 'Klick: PDF', 'https://example.com/files/preise.pdf?v=2'),
+    $li('click', 'Outbound-Klick', 'Outbound: partner.de', 'https://www.partner.de/x'),
+    $li('click', '', 'Outbound: www.Partner.de', ''),
+    $li('click', 'Klick', 'Klick: Menü', '/kontakt'),
+    $li('pageview', '', '', 'mailto:x@example.com'),
+], [
+    'contacts E-Mail: info@example.com',
+    'contacts E-Mail: info@example.com',
+    'contacts Telefon: +49221123456',
+    'downloads Katalog 2025.pdf',
+    'downloads preise.pdf',
+    'outbound partner.de',
+    'outbound partner.de',
+    null,
+    null,
+], 'Links: E-Mail, Telefon, Downloads, ausgehend, auch Klicks ohne Kategorie');
+
+$T->eq([
+    analytics_not_found_source(['url' => 'https://www.example.com/x', 'referrer' => 'https://example.com/blog']),
+    analytics_not_found_source(['url' => 'https://example.com/x', 'referrer' => 'https://www.altseite.de/link']),
+    analytics_not_found_source(['url' => 'https://example.com/x', 'referrer' => '']),
+], ['Intern: /blog', 'altseite.de', 'Direkt / unbekannt'], '404: Herkunft intern, andere Website, direkt');
+
+$T->eq(analytics_top(['/b' => 2, '/a' => 2, '/c' => 5, '/d' => 1], 3), [
+    ['label' => '/c', 'value' => 5], ['label' => '/a', 'value' => 2], ['label' => '/b', 'value' => 2],
+], 'Ranglisten: bei Gleichstand alphabetisch');
+
+$T->ok(analytics_share_valid($shareToken) && !analytics_share_valid($shareToken . 'x') && !analytics_share_valid('') && !analytics_share_valid(strtoupper($shareToken) . '!'), 'Teilen-Link: nur der richtige Schlüssel gilt');
+
+$ua = function ($s) { return analytics_detect_browser($s); };
+$T->eq([
+    $ua('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/133.0 Mobile/15E148 Safari/605.1.15'),
+    $ua('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 EdgiOS/131.0.2903.68 Mobile/15E148 Safari/604.1'),
+    $ua('Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 EdgA/131.0.0.0'),
+    $ua('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0'),
+    $ua('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'),
+    $ua('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15'),
+    $ua('Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0'),
+], ['Firefox', 'Edge', 'Edge', 'Edge', 'Chrome', 'Safari', 'Firefox'], 'Browser-Erkennung, auch Firefox und Edge auf dem Smartphone');
+
+$T->eq([analytics_event_label('Form Submit'), analytics_event_label('formsubmit'), analytics_event_label('Formular gesendet'),
+    analytics_goal_matches($event('Form Submit'), 'event', 'Formular gesendet'), analytics_goal_matches($event('formular gesendet'), 'event', 'Formular gesendet')],
+    ['Formular gesendet', 'Formular gesendet', 'Formular gesendet', true, true], 'Formular ohne Namen heißt „Formular gesendet“, Ziele treffen beide Schreibweisen');
+
+$srv = $_SERVER;
+$src = function ($script, $host, $domain, $https = false) {
+    $_SERVER['SCRIPT_NAME'] = $script; $_SERVER['HTTP_HOST'] = $host; $_SERVER['HTTPS'] = $https ? 'on' : ''; unset($_SERVER['SERVER_PORT'], $_SERVER['HTTP_X_FORWARDED_PROTO']);
+    return quietcount_tracker_src($domain, '9.9.9');
+};
+$T->eq([
+    $src('/analytics/integration.php', 'example.com', 'example.com'),
+    $src('/analytics/integration.php', 'www.example.com', 'https://example.com/'),
+    $src('/statistik/zahlen/integration.php', 'example.com', 'example.com'),
+    $src('/analytics/integration.php', 'zahlen.example.org', 'example.com', true),
+    $src('/analytics/setup.php', 'localhost:8010', ''),
+    $src('/analytics/integration.php', 'evil"><script>', 'example.com'),
+], [
+    '/analytics/tracker.js?v=9.9.9',
+    '/analytics/tracker.js?v=9.9.9',
+    '/statistik/zahlen/tracker.js?v=9.9.9',
+    'https://zahlen.example.org/analytics/tracker.js?v=9.9.9',
+    '/analytics/tracker.js?v=9.9.9',
+    '/analytics/tracker.js?v=9.9.9',
+], 'Tracking-Code: Pfad folgt dem Ordner, andere Domain bekommt die volle Adresse');
+$_SERVER = $srv;
+
+$T->eq([analytics_access_probe(), trim((string)@file_get_contents($app . '/data/zugriffstest.txt'))], ['data/zugriffstest.txt', ANALYTICS_ACCESS_PROBE], 'Zugriffstest: Testdatei im Datenordner angelegt');
+
+// ---------------------------------------------------------------------------
+$T->section('Über HTTP (Server mit ' . basename(PHP_BINARY) . ')');
+// ---------------------------------------------------------------------------
+
+$server = QcServer::start($root);
+$base = $server->base . '/analytics';
+$q = 'from=2025-05-01&to=2025-06-30&tz=Europe/Berlin';
+$anon = new QcHttp();
+$user = new QcHttp();
+
+$r = $anon->get("$base/api.php?$q");
+$T->eq($r->code, 401, 'API ohne Anmeldung gesperrt');
+$r = $user->post("$base/dashboard", ['password' => 'falsch']);
+$T->eq($r->code, 200, 'falsches Passwort: keine Anmeldung');
+$r = $user->post("$base/dashboard", ['password' => $password]);
+$T->eq($r->code, 302, 'Anmeldung mit richtigem Passwort');
+$r = $user->get("$base/api.php?$q");
+$api = json_decode($r->body, true);
+$T->eq([$r->code, $api['kpis']['sessions'] ?? null, $api['demo'] ?? null], [200, 5, false], 'API liefert die bekannten Zahlen');
+$T->eq(isset($api['previous']['kpis']) && isset($api['previous']['goals']), true, 'API liefert den Vorzeitraum mit Zielen');
+$T->eq($api['first_run'] ?? null, false, 'mit gespeicherten Besuchen keine Erst-Anleitung');
+$r = $user->get("$base/api.php?$q&f_country=Deutschland&f_unbekannt=1");
+$T->eq(json_decode($r->body, true)['kpis']['sessions'] ?? null, 2, 'API mit Filter');
+$r = $user->get("$base/api.php?from=2025-05-31&to=2025-05-31&tz=Europe/Berlin");
+$T->eq([$r->code, json_decode($r->body, true)['series_granularity'] ?? null], [200, 'hour'], 'API für einen einzelnen Tag (nach Stunden)');
+
+$T->eq($anon->get("$base/api.php?$q&share=$shareToken")->code, 200, 'Teilen-Link öffnet die Zahlen');
+$T->eq($anon->get("$base/api.php?$q&share={$shareToken}0")->code, 401, 'falscher Teilen-Link gesperrt');
+$T->eq($anon->get("$base/export.php?$q&share=$shareToken")->code, 401, 'Teilen-Link: kein Export');
+$T->eq($anon->post("$base/backup.php?share=$shareToken", [])->code, 401, 'Teilen-Link: kein Backup');
+$r = $anon->get("$base/integration?share=$shareToken");
+$T->ok($r->code === 302 || $r->code === 401 || ($r->code === 200 && strpos($r->body, 'name="password"') !== false), 'Teilen-Link: keine Einstellungen', "HTTP {$r->code}");
+$r = $anon->get("$base/dashboard?share=$shareToken");
+$T->ok($r->code === 200 && strpos($r->body, '"readOnly":true') !== false && strpos($r->body, 'id="exportCsv"') === false && strpos($r->body, 'href="integration"') === false, 'Teilen-Link: Dashboard nur zum Lesen');
+$T->ok(stripos($r->head, 'X-Frame-Options') === false && stripos($r->head, 'X-Robots-Tag: noindex') !== false, 'Teilen-Link: Ansicht lässt sich einbetten, bleibt aber aus Suchmaschinen heraus');
+$T->ok(stripos($anon->get("$base/dashboard")->head, 'X-Frame-Options: SAMEORIGIN') !== false, 'Anmeldeseite lässt sich nicht in fremde Seiten einbetten');
+
+$all = $user->get("$base/export.php?$q");
+$de = $user->get("$base/export.php?$q&f_country=Deutschland");
+$rowsAll = count(array_filter(explode("\n", trim($all->body))));
+$rowsDe = count(array_filter(explode("\n", trim($de->body))));
+$T->eq($rowsAll - 1, $seed->countBetween('2025-05-01', '2025-06-30'), 'CSV-Export enthält alle Ereignisse');
+$T->ok($rowsDe > 1 && $rowsDe < $rowsAll, 'CSV-Export übernimmt die Filter', "$rowsDe von $rowsAll Zeilen");
+
+// Export ohne technische Signale: keine Herzschläge und Messwerte, Ladezeit in der Zeile des Seitenaufrufs.
+$techFile = $app . '/data/events-2024-03.ndjson';
+$tech = [
+    QcSeed::event('pageview', '2024-03-05 10:00:00', 'tech-1', 'tv-1', '/start'),
+    QcSeed::event('perf', '2024-03-05 10:00:02', 'tech-1', 'tv-1', '/start', ['metrics' => ['load_time' => 812]]),
+    QcSeed::event('heartbeat', '2024-03-05 10:00:30', 'tech-1', 'tv-1', '/start', ['metrics' => ['duration' => 30]]),
+    QcSeed::event('pageleave', '2024-03-05 10:00:45', 'tech-1', 'tv-1', '/start', ['metrics' => ['duration' => 45, 'scroll_depth' => 80]]),
+    QcSeed::event('pageview', '2024-03-05 10:00:46', 'tech-1', 'tv-1', '/preise'),
+    QcSeed::event('click', '2024-03-05 10:01:10', 'tech-1', 'tv-1', '/preise', ['event' => ['name' => 'outbound']]),
+    QcSeed::event('pageview', '2024-03-05 10:09:00', 'tech-1', 'tv-1', '/kontakt'),
+    QcSeed::event('perf', '2024-03-05 10:09:01', 'tech-1', 'tv-1', '/kontakt', ['metrics' => ['load_time' => 640]]),
+];
+file_put_contents($techFile, implode("\n", array_map('json_encode', $tech)) . "\n");
+$csv = array_map(function ($l) { return str_getcsv($l, ';', '"', '\\'); }, array_filter(explode("\n", trim($user->get("$base/export.php?from=2024-03-05&to=2024-03-05&tz=Europe/Berlin")->body))));
+$T->eq(array_map(function ($r) { return [$r[1], $r[2], $r[19]]; }, array_slice($csv, 1)), [
+    ['pageview', '/start', '812'],
+    ['pageleave', '/start', ''],
+    ['pageview', '/preise', ''],
+    ['click', '/preise', ''],
+    ['pageview', '/kontakt', '640'],
+], 'CSV-Export ohne Herzschläge und Messwerte, Ladezeit beim Seitenaufruf');
+unlink($techFile);
+clearstatcache();
+
+$T->eq($anon->get("$base/data/events-2025-05.ndjson")->code, 403, 'Datenordner von außen gesperrt');
+$T->eq($anon->get("$base/data/zugriffstest.txt")->code, 403, 'Zugriffstest: Testdatei von außen gesperrt');
+$page = $user->get("$base/integration")->body;
+$T->ok(strpos($page, 'id="accessWarning"') !== false && strpos($page, '"data\/zugriffstest.txt"') !== false && strpos($user->get("$base/dashboard")->body, 'id="accessWarning"') !== false
+    && strpos($anon->get("$base/dashboard?share=$shareToken")->body, 'accessWarning') === false, 'Zugriffstest: Warnhinweis in Dashboard und Integration vorbereitet, nicht im Teilen-Link');
+
+$T->eq([$anon->postJson("$base/collect.php", QcSeed::payload('/dnt-kopf', 'DNT'), ['DNT: 1'])->code, $anon->postJson("$base/collect.php", QcSeed::payload('/gpc-kopf', 'GPC'), ['Sec-GPC: 1'])->code,
+    strpos((string)@file_get_contents(analytics_events_file_for_ts(time())), '-kopf') === false], [204, 204, true], 'Do-Not-Track und Global Privacy Control: Aufruf wird nicht gespeichert');
+
+$pv = QcSeed::payload('/http-test', 'HTTP-Test');
+$r = $anon->postJson("$base/collect.php", $pv);
+$T->eq($r->code, 204, 'Tracker-Endpunkt nimmt Aufrufe an');
+$T->ok(strpos((string)@file_get_contents(analytics_events_file_for_ts(time())), '/http-test') !== false, 'Aufruf landet in der Monatsdatei');
+$httpLine = '';
+foreach (explode("\n", (string)@file_get_contents(analytics_events_file_for_ts(time()))) as $l) if (strpos($l, '/http-test') !== false) $httpLine = $l;
+$T->ok($httpLine !== '' && strpos($httpLine, '""') === false && strpos($httpLine, 'null') === false && strpos($httpLine, '"ts":"') !== false, 'neue Events werden ohne leere Felder gespeichert', $httpLine);
+$stored = array_values(array_filter(array_map('json_decode', file(analytics_events_file_for_ts(time()))), function ($e) { return $e && ($e->path ?? '') === '/http-test'; }));
+$T->eq([count($stored), isset($stored[0]->ip_hash), isset($stored[0]->ua_hash), !empty($stored[0]->visitor_hash)], [1, false, false, true], 'keine dauerhaften Prüfsummen von IP und Browser gespeichert');
+$T->eq($anon->postJson("$base/collect.php", 'kein json')->code >= 400, true, 'ungültige Daten werden abgelehnt');
+
+// Bot-Filter: für diese Prüfungen werden Bots ignoriert (Standard), sonst sind sie im Test erlaubt.
+$configBefore = file_get_contents($app . '/config.php');
+qc_set_consts($app . '/config.php', ['IGNORE_BOTS' => true]);
+$monitor = new QcHttp('Mozilla/5.0 (compatible; UptimeRobot/2.0; http://www.uptimerobot.com/)');
+$anon->postJson("$base/collect.php", QcSeed::payload('/bot-mensch', 'Mensch'));
+$anon->postJson("$base/collect.php", QcSeed::payload('/bot-automat', 'Automat') + ['automated' => true]);
+$monitor->postJson("$base/collect.php", QcSeed::payload('/bot-monitor', 'Monitor'));
+$stored = (string)@file_get_contents(analytics_events_file_for_ts(time()));
+$T->eq([strpos($stored, '/bot-mensch') !== false, strpos($stored, '/bot-automat') !== false, strpos($stored, '/bot-monitor') !== false], [true, false, false], 'Bots: Mensch gezählt, ferngesteuerter Browser und Uptime-Monitor nicht');
+file_put_contents($app . '/config.php', $configBefore);
+
+$r = $user->post("$base/integration", ['action' => 'goal_add', 'csrf' => 'falsch', 'goal_name' => 'Böse', 'goal_type' => 'page', 'goal_value' => '/x']);
+clearstatcache();
+$T->eq(file_get_contents($app . '/config.php'), $configBefore, 'Ziel ohne gültige Sicherheitsprüfung wird nicht gespeichert');
+$page = $user->get("$base/integration");
+preg_match('/name="csrf" value="([a-f0-9]+)"/', $page->body, $m);
+$r = $user->post("$base/integration", ['action' => 'goal_add', 'csrf' => $m[1] ?? '', 'goal_name' => "Test \"'</script>", 'goal_type' => 'page', 'goal_value' => "/x'); echo 1; //"]);
+clearstatcache();
+$lint = [];
+exec(escapeshellarg(PHP_BINARY) . ' -l ' . escapeshellarg($app . '/config.php') . ' 2>&1', $lint, $lintCode);
+$T->ok($lintCode === 0 && file_get_contents($app . '/config.php') !== $configBefore, 'Ziel mit Sonderzeichen gespeichert, config.php bleibt gültig', implode(' ', $lint));
+$page = $user->get("$base/integration");
+$T->ok(strpos($page->body, "</script>\"") === false && strpos($page->body, 'Test &quot;') !== false, 'Ziel-Name wird geschützt angezeigt');
+file_put_contents($app . '/config.php', $configBefore);
+
+// Einstellungen speichern: Tracking-Code, eigener Datenordner, Zahl der Config-Backups.
+$page = $user->get("$base/integration")->body;
+$T->ok(strpos($page, 'src=&quot;' . $server->base . '/analytics/tracker.js?v=') !== false && strpos($page, 'data-respect-dnt=') === false, 'Tracking-Code: volle Adresse, wenn QuietCount nicht auf der Projekt-Domain läuft');
+$customData = $root . '/eigene-daten';
+@mkdir($customData, 0755, true);
+foreach (glob($app . '/data/*') ?: [] as $df) if (is_file($df)) copy($df, $customData . '/' . basename($df));
+qc_set_consts($app . '/config.php', ['RESPECT_DO_NOT_TRACK' => false]);
+file_put_contents($app . '/config.php', str_replace("const DATA_DIR = __DIR__ . '/data';", 'const DATA_DIR = ' . var_export($customData, true) . ';', file_get_contents($app . '/config.php'), $dirSet));
+for ($i = 0; $i < 12; $i++) file_put_contents($app . '/backup/config-backup-2020-01-' . sprintf('%02d', $i + 1) . '-000000.php', "<?php\n");
+$page = $user->get("$base/integration");
+preg_match('/name="csrf" value="([a-f0-9]+)"/', $page->body, $m);
+$T->ok(strpos($page->body, 'data-respect-dnt=&quot;0&quot;') !== false, 'Tracking-Code: data-respect-dnt="0", wenn Do-Not-Track abgeschaltet ist');
+$r = $user->post("$base/integration", ['action' => 'save_config', 'csrf' => $m[1] ?? '', 'project_domain' => 'example.com', 'timezone' => 'Europe/Berlin', 'default_days' => '30', 'retention' => '0']);
+clearstatcache();
+$saved = (string)file_get_contents($app . '/config.php');
+$T->eq([$dirSet, strpos($saved, 'const DATA_DIR = ' . var_export($customData, true) . ';') !== false, strpos($saved, "const BACKUP_DIR = __DIR__ . '/backup';") !== false, strpos($saved, 'const RESPECT_DO_NOT_TRACK = false;') !== false, strpos($saved, 'const DASHBOARD_DEFAULT_DAYS = 30;') !== false],
+    [1, true, true, true, true], 'Einstellungen speichern: eigener Datenordner und von Hand gesetzte Werte bleiben erhalten');
+$T->eq(count(glob($app . '/backup/config-backup-*.php') ?: []), 10, 'nur die zehn neuesten Config-Backups bleiben');
+foreach (glob($app . '/backup/config-backup-*.php') ?: [] as $bf) unlink($bf);
+file_put_contents($app . '/config.php', $configBefore);
+qc_rmdir($customData);
+clearstatcache();
+
+// Datenschutztext folgt den Einstellungen.
+$privacyOf = function ($body) { preg_match_all('~data-plain="([^"]*)"~', $body, $m); return array_map(function ($t) { return html_entity_decode($t, ENT_QUOTES, 'UTF-8'); }, $m[1]); };
+[$plain, $plainReturning] = $privacyOf($user->get("$base/integration")->body) + [null, null];
+$T->eq([strpos($plain, 'nicht an Dritte übermittelt') !== false, strpos($plain, 'ipwho') === false, strpos($plain, 'localStorage) eine zufällige Kennung') === false, strpos($plainReturning, 'localStorage) eine zufällige Kennung') !== false, strpos($plain, '/?rum=disable') !== false],
+    [true, true, true, true, true], 'Datenschutztext: ohne Städte keine Weitergabe, Kennung im localStorage nur bei wiederkehrenden Besuchern');
+$configBefore = file_get_contents($app . '/config.php');
+qc_set_consts($app . '/config.php', ['ENABLE_GEO_LOOKUP' => true, 'DATA_RETENTION_MONTHS' => 25]);
+[$plain] = $privacyOf($user->get("$base/integration")->body);
+$T->eq([strpos($plain, 'an den Dienst ipwho.is übermittelt') !== false, strpos($plain, 'nach 25 Monaten automatisch gelöscht') !== false, strpos($plain, 'nicht an Dritte übermittelt') === false], [true, true, true], 'Datenschutztext: Städte-Dienst und Aufbewahrungsfrist aus den Einstellungen');
+file_put_contents($app . '/config.php', $configBefore);
+
+foreach (['dashboard', 'integration', 'hilfe', 'setup'] as $p) {
+    $T->eq($user->get("$base/$p")->code, 200, "Seite $p");
+}
+
+// Jede Karte und Kennzahl im Dashboard muss auf der Hilfe-Seite erklärt sein.
+$dashHtml = $user->get("$base/dashboard")->body;
+$helpText = html_entity_decode(strip_tags($user->get("$base/hilfe")->body), ENT_QUOTES, 'UTF-8');
+preg_match_all('~class="(?:card-title|metric-label)">(?:<span[^>]*></span>)?([^<]+)<~', $dashHtml, $m);
+$names = array_unique(array_map(function ($t) { return trim(html_entity_decode($t, ENT_QUOTES, 'UTF-8')); }, $m[1]));
+$missing = array_values(array_filter($names, function ($t) use ($helpText) { return strpos($helpText, $t) === false; }));
+$T->eq([count($names) > 30, $missing], [true, []], 'Hilfe erklärt alle ' . count($names) . ' Karten und Kennzahlen des Dashboards');
+
+// ---------------------------------------------------------------------------
+$T->section('Tracker im Browser');
+// ---------------------------------------------------------------------------
+
+$chrome = isset($opts['ohne-browser']) ? null : qc_find_chrome();
+if (!$chrome) {
+    $T->skip(isset($opts['ohne-browser']) ? 'mit --ohne-browser abgeschaltet' : 'kein Chrome/Chromium gefunden (QUIETCOUNT_TEST_CHROME setzen)');
+} else {
+    qc_tracker_pages($root . '/t');
+    $runs = [
+        'links' => '/t/links.html',
+        'nf-titel' => '/t/nf-titel.html',
+        'nf-attribut' => '/t/nf-attribut.html',
+        'nf-aus' => '/t/nf-aus.html',
+        'normal' => '/t/normal.html',
+        'skip-anker' => '/t/skip-anker.html#box#qc-skip',
+        'skip-anker2' => '/t/skip-anker2.html#qc-skip#box',
+        'skip-und' => '/t/skip-und.html#box&qc-skip',
+        'skip-app' => '/t/skip-app.html#box&qc-skip',
+        'skip' => '/t/skip.html#qc-skip',
+        'kein-skip' => '/t/kein-skip.html#qc-skipper',
+        'dnt' => '/t/dnt.html',
+        'dnt-aus' => '/t/dnt-aus.html',
+        'gpc' => '/t/gpc.html',
+    ];
+    $dom = [];
+    foreach ($runs as $name => $path) $dom[$name] = qc_chrome_dom($chrome, $server->base . $path, $root . '/chrome-' . $name);
+    usleep(300000);
+    $ev = qc_tracked_events($app . '/data', '/t/');
+    $byPage = function ($file) use (&$ev) {
+        return array_values(array_filter($ev, function ($e) use ($file) { return strpos((string)$e['path'], '/t/' . $file) === 0; }));
+    };
+    $pvs = function ($file) use ($byPage) {
+        return array_values(array_filter($byPage($file), function ($e) { return $e['type'] === 'pageview'; }));
+    };
+    $T->eq(count($pvs('links.html')), 1, 'Seitenaufruf wird gezählt');
+    $clicks = [];
+    foreach ($byPage('links.html') as $e) {
+        if ($e['type'] === 'click') $clicks[$e['event']['name']] = [$e['event']['category'], $e['event']['label']];
+    }
+    ksort($clicks);
+    $T->eq($clicks, [
+        'Download: Katalog 2025.pdf' => ['Download', $server->base . '/get'],
+        'Download: preisliste.pdf' => ['Download', $server->base . '/files/preisliste.pdf'],
+        'E-Mail: info@example.com' => ['E-Mail', 'mailto:info@example.com'],
+        'Klick: /kontakt' => ['Klick', '/kontakt'],
+        'Outbound: partner.de' => ['Outbound-Klick', 'https://www.partner.de/seite'],
+        'Telefon: +49221123456' => ['Telefon', 'tel:+49221123456'],
+    ], 'Klicks: E-Mail, Telefon, Downloads, ausgehend ohne Parameter, interner Link');
+    $nfFlag = function ($file) use ($pvs) {
+        $p = $pvs($file);
+        return count($p) === 1 ? (($p[0]['event']['category'] ?? '') === '404') : 'Aufrufe: ' . count($p);
+    };
+    $T->eq($nfFlag('nf-titel.html'), true, '404 am Seitentitel erkannt');
+    $T->eq($nfFlag('nf-attribut.html'), true, '404 über data-not-found');
+    $T->eq($nfFlag('nf-aus.html'), false, 'data-not-found="false" verhindert 404');
+    $T->eq($nfFlag('normal.html'), false, 'normale Seite ist keine 404');
+    $scrollOf = function ($dom) { return preg_match('/data-scroll="([^"]*)"/', $dom, $m) ? $m[1] : 'kein Ergebnis'; };
+    foreach (['skip-anker' => '#box', 'skip-anker2' => '#box', 'skip-und' => '#box', 'skip' => ''] as $name => $hash) {
+        $T->eq([count($byPage($name . '.html')), qc_dom_hash($dom[$name]), $scrollOf($dom[$name])], [0, $hash, $hash !== '' ? 'unten' : 'oben'], "#qc-skip: $runs[$name] nicht gezählt, Anker bleibt" . ($hash !== '' ? ', Seite springt zum Anker' : ''));
+    }
+    $T->eq([count($byPage('skip-app.html')), qc_dom_hash($dom['skip-app']), preg_match('/data-app="([^"]*)"/', $dom['skip-app'], $m) ? html_entity_decode($m[1]) : 'kein Ergebnis'], [0, '#box', '#box'],
+        '#qc-skip: Seite, die den Anker vor dem Tracker liest, bekommt den bereinigten Anker per hashchange');
+    $T->eq(count($pvs('kein-skip.html')), 1, '#qc-skipper ist keine Markierung und wird gezählt');
+    $T->eq([count($byPage('dnt.html')), count($byPage('gpc.html')), count($pvs('dnt-aus.html'))], [0, 0, 1], 'Do-Not-Track und Global Privacy Control im Browser: nicht gezählt, mit data-respect-dnt="0" schon');
+
+    // Ferngesteuerter Browser (navigator.webdriver): mit normalem Browser-Kennzeichen, Bots werden ignoriert.
+    $configBefore = file_get_contents($app . '/config.php');
+    qc_set_consts($app . '/config.php', ['IGNORE_BOTS' => true]);
+    $normalUa = '--user-agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+    qc_chrome_dom($chrome, $server->base . '/t/mensch.html', $root . '/chrome-mensch', [$normalUa]);
+    qc_chrome_dom($chrome, $server->base . '/t/automat.html', $root . '/chrome-automat', [$normalUa, '--enable-automation']);
+    file_put_contents($app . '/config.php', $configBefore);
+    usleep(300000);
+    $ev = qc_tracked_events($app . '/data', '/t/');
+    $T->eq([count($pvs('mensch.html')), count($pvs('automat.html'))], [1, 0], 'ferngesteuerter Browser wird nicht gezählt, normaler schon');
+}
+
+$T->eq($server->problems(), [], 'Server-Log ohne Warnungen und Fehler');
+$server->stop();
+
+// ---------------------------------------------------------------------------
+$T->section('Neuinstallation');
+// ---------------------------------------------------------------------------
+
+$newRoot = $root . '/neu';
+qc_copy_app($source, $newRoot . '/analytics');
+@mkdir($newRoot . '/tools', 0755, true);
+copy($projectDir . '/tools/dev-router.php', $newRoot . '/tools/dev-router.php');
+$newServer = QcServer::start($newRoot);
+$newBase = $newServer->base . '/analytics';
+$fresh = new QcHttp();
+$r = $fresh->get("$newBase/dashboard");
+$T->eq([$r->code, strpos($r->body, 'Jetzt einrichten') !== false, strpos($r->body, 'name="password"') !== false], [200, true, false], 'frische Installation führt zum Setup statt zum Login');
+$newPassword = bin2hex(random_bytes(8));
+$r = $fresh->post("$newBase/setup", ['project_domain' => 'https://Neu.example.com/', 'password' => $newPassword, 'timezone' => 'Europe/Berlin', 'track_hash' => '1']);
+$T->eq([$r->code, strpos($r->body, 'Fast geschafft') !== false, strpos($r->body, 'data-site=&quot;neu.example.com&quot;') !== false], [200, true, true], 'Setup speichert und zeigt den Tracking-Code');
+$r = $fresh->get("$newBase/api.php?from=2026-01-01&to=2026-01-07&tz=Europe/Berlin");
+$api = json_decode($r->body, true);
+$T->eq([$r->code, $api['demo'] ?? null, $api['first_run'] ?? null], [200, false, true], 'nach dem Setup gleich angemeldet, ohne Demo-Daten mit Erst-Anleitung');
+$r = (new QcHttp())->post("$newBase/setup", ['project_domain' => 'boese.example.com', 'password' => 'xxxxxxxxxx', 'timezone' => 'UTC']);
+$T->eq([strpos($r->body, 'gesperrt') !== false, strpos((string)file_get_contents($newRoot . '/analytics/config.php'), 'neu.example.com') !== false], [true, true], 'zweites Setup ist gesperrt, Konfiguration bleibt');
+$r = (new QcHttp())->post("$newBase/dashboard", ['password' => $newPassword]);
+$T->eq($r->code, 302, 'Anmeldung mit dem Passwort aus dem Setup');
+$T->eq($newServer->problems(), [], 'Server-Log der Neuinstallation ohne Warnungen und Fehler');
+$newServer->stop();
+
+// ---------------------------------------------------------------------------
+$T->section('Aufräumen');
+// ---------------------------------------------------------------------------
+
+$out = [];
+$script = 'chdir($argv[1]); require "lib.php"; $z = new DateTimeZone("Europe/Berlin");'
+    . ' analytics_stats_for_range((new DateTime("2025-01-01", $z))->getTimestamp(), (new DateTime("2025-04-30 23:59:59", $z))->getTimestamp(), "Europe/Berlin", "day", [], []);'
+    . ' $before = count(glob(analytics_stats_cache_dir() . "/stats-*.json")); analytics_apply_retention(true);'
+    . ' echo $before > 0 ? "ja" : "nein", " ", count(glob(analytics_stats_cache_dir() . "/stats-*.json")), " ", count(glob("data/events-2025-*.ndjson"));';
+$retApp = $root . '/retention/analytics';
+qc_copy_app($app, $retApp, true);
+qc_set_consts($retApp . '/config.php', ['DATA_RETENTION_MONTHS' => 6]);
+exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($script) . ' ' . escapeshellarg($retApp) . ' 2>&1', $out);
+$T->eq(trim(implode('', $out)), 'ja 0 0', 'Aufbewahrungsfrist löscht alte Monate und leert den Zwischenspeicher');
+// Städte-Dienst: Liefert er einen Ort, kommt auch das Land aus seiner Antwort (keine Abfrage ins Netz, Antworten im Geo-Cache).
+$geoApp = $root . '/geo/analytics';
+qc_copy_app($app, $geoApp, true);
+qc_set_consts($geoApp . '/config.php', ['ENABLE_GEO_LOOKUP' => true]);
+$script = 'chdir($argv[1]); require "lib.php";'
+    . ' $file = analytics_config("GEO_CACHE_FILE", analytics_config("DATA_DIR") . "/geo_cache.json");'
+    . ' $put = function ($ip, $v) { return [analytics_hash("geo|de|" . $ip) => ["expires" => time() + 3600, "value" => $v + ["lat" => null, "lon" => null, "timezone" => ""]]]; };'
+    . ' file_put_contents($file, json_encode($put("8.8.8.8", ["country" => "Deutschland", "country_code" => "DE", "region" => "Nordrhein-Westfalen", "city" => "Köln"])'
+    . ' + $put("193.0.0.1", ["country" => "Deutschland", "country_code" => "", "region" => "Baden-Württemberg", "city" => "Stuttgart"])'
+    . ' + $put("1.1.1.1", ["country" => "Deutschland", "country_code" => "DE", "region" => "", "city" => "Unbekannt"])));'
+    . ' $out = []; foreach (["8.8.8.8", "193.0.0.1", "1.1.1.1"] as $ip) { $g = analytics_geo_lookup($ip); $out[] = $g["city"] . ", " . $g["country"] . " (" . $g["country_code"] . ")"; }'
+    . ' echo json_encode($out, JSON_UNESCAPED_UNICODE);';
+$out = [];
+exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($script) . ' ' . escapeshellarg($geoApp) . ' 2>&1', $out);
+$T->eq(json_decode(implode('', $out), true), ['Köln, Germany (DE)', 'Stuttgart, Germany (DE)', 'Unbekannt, Australia (AU)'], 'Städte-Dienst: Stadt und Land kommen aus derselben Antwort', implode('', $out));
+
+$failed = [];
+analytics_delete_stats($failed);
+$T->eq([$failed, count(glob(analytics_stats_cache_dir() . '/stats-*.json')), count(glob($app . '/data/events-*.ndjson'))], [[], 0, 0], '„Statistiken löschen“ leert alles');
+
+$T->finish(microtime(true) - $started);
+
+// ===========================================================================
+// Hilfsfunktionen
+// ===========================================================================
+
+class QcTest {
+    private $passed = 0;
+    private $failed = [];
+    private $skipped = 0;
+    private $section = '';
+
+    function section($name) { $this->section = $name; echo "\n$name\n"; }
+
+    function ok($cond, $label, $detail = '') {
+        if ($cond) {
+            $this->passed++;
+            echo "  ok    $label\n";
+            return;
+        }
+        $this->failed[] = $this->section . ': ' . $label;
+        echo "  FEHLER $label\n";
+        if ($detail !== '') echo '         ' . str_replace("\n", "\n         ", $detail) . "\n";
+    }
+
+    function eq($actual, $expected, $label) {
+        $this->ok($actual === $expected, $label, 'erwartet: ' . qc_show($expected) . "\nerhalten: " . qc_show($actual));
+    }
+
+    // Wie eq, nennt bei Abweichung aber nur die ersten unterschiedlichen Stellen.
+    function same($actual, $expected, $label) {
+        $diff = [];
+        qc_diff($expected, $actual, '', $diff);
+        $this->ok(!$diff, $label, implode("\n", array_slice($diff, 0, 5)));
+    }
+
+    function skip($why) { $this->skipped++; echo "  --    übersprungen: $why\n"; }
+
+    function finish($seconds) {
+        $total = $this->passed + count($this->failed);
+        echo "\n" . str_repeat('-', 60) . "\n";
+        if ($this->failed) {
+            echo count($this->failed) . " von $total Tests fehlgeschlagen:\n";
+            foreach ($this->failed as $f) echo "  - $f\n";
+        } else {
+            echo "Alle $total Tests bestanden";
+            if ($this->skipped) echo " ($this->skipped Bereich übersprungen)";
+            echo ".\n";
+        }
+        printf("Dauer: %.1f s\n", $seconds);
+        exit($this->failed ? 1 : 0);
+    }
+}
+
+function qc_show($v) {
+    $s = json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    return strlen($s) > 600 ? substr($s, 0, 600) . ' …' : $s;
+}
+
+function qc_diff($a, $b, $path, &$out) {
+    if (is_array($a) && is_array($b)) {
+        foreach (array_unique(array_merge(array_keys($a), array_keys($b))) as $k) {
+            if (!array_key_exists($k, $a)) { $out[] = "$path.$k: zusätzlich " . qc_show($b[$k]); continue; }
+            if (!array_key_exists($k, $b)) { $out[] = "$path.$k: fehlt (erwartet " . qc_show($a[$k]) . ')'; continue; }
+            qc_diff($a[$k], $b[$k], "$path.$k", $out);
+        }
+        return;
+    }
+    if ($a !== $b) $out[] = "$path: erwartet " . qc_show($a) . ', erhalten ' . qc_show($b);
+}
+
+// Kopiert analytics/ ohne config.php und ohne Inhalte von data/ und backup/.
+// Mit $withData werden config.php und data/ mitkopiert (für Tests auf einer zweiten Kopie).
+function qc_copy_app($from, $to, $withData = false) {
+    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($from, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST);
+    @mkdir($to, 0755, true);
+    foreach ($it as $file) {
+        $rel = substr($file->getPathname(), strlen($from) + 1);
+        $rel = str_replace('\\', '/', $rel);
+        if (!$withData) {
+            if ($rel === 'config.php') continue;
+            if (preg_match('#^(data|backup)/(.+)$#', $rel, $m) && !in_array($m[2], ['.htaccess', '.gitkeep'], true)) continue;
+        } elseif (preg_match('#^(data/cache|backup)/#', $rel)) {
+            continue;
+        }
+        if ($file->isDir()) @mkdir("$to/$rel", 0755, true);
+        else copy($file->getPathname(), "$to/$rel");
+    }
+}
+
+function qc_rmdir($dir) {
+    if (!is_dir($dir)) return;
+    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+    foreach ($it as $f) $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
+    @rmdir($dir);
+}
+
+function qc_php_files($dir) {
+    $out = [];
+    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS));
+    foreach ($it as $f) if (substr($f->getFilename(), -4) === '.php') $out[] = $f->getPathname();
+    sort($out);
+    return $out;
+}
+
+function qc_write_config($app, $values) {
+    copy($app . '/config.example.php', $app . '/config.php');
+    qc_set_consts($app . '/config.php', $values);
+}
+
+// Ersetzt "const NAME = ...;" in einer Konfiguration durch den angegebenen Wert.
+function qc_set_consts($file, $values) {
+    $src = file_get_contents($file);
+    foreach ($values as $name => $value) {
+        $code = var_export($value, true);
+        $pattern = '/^const ' . preg_quote($name, '/') . ' = .*?;([ \t]*\/\/[^\n]*)?$/ms';
+        if (preg_match($pattern, $src)) {
+            $src = preg_replace_callback($pattern, function () use ($name, $code) { return "const $name = $code;"; }, $src, 1);
+        } else {
+            $src .= "\nconst $name = $code;\n";
+        }
+    }
+    file_put_contents($file, $src);
+}
+
+class QcSeed {
+    private $dir;
+    private $events = [];
+
+    function __construct($dir) { $this->dir = $dir; }
+
+    // Ein gespeichertes Ereignis im Format von collect.php. $local: Ortszeit Berlin.
+    static function event($type, $local, $sid, $vid, $path, $extra = []) {
+        $ts = (new DateTimeImmutable($local, new DateTimeZone('Europe/Berlin')))->setTimezone(new DateTimeZone('UTC'));
+        $e = [
+            'id' => 't-' . substr(sha1($sid . $local . $path . $type . json_encode($extra)), 0, 16),
+            'ts' => $ts->format('c'),
+            'site' => 'example.com',
+            'type' => $type,
+            'url' => 'https://example.com' . $path,
+            'path' => $path,
+            'title' => 'Testseite',
+            'referrer' => '',
+            'referrer_domain' => '',
+            'source_type' => 'Direkt',
+            'source_name' => 'Direkt',
+            'utm' => ['source' => '', 'medium' => '', 'campaign' => '', 'term' => '', 'content' => ''],
+            'browser' => 'Firefox',
+            'os' => 'Linux',
+            'device' => 'Desktop',
+            'geo' => ['country' => 'Deutschland', 'region' => 'Berlin', 'city' => 'Berlin', 'lat' => null, 'lon' => null, 'timezone' => 'Europe/Berlin'],
+            'client' => ['language' => 'de-DE', 'timezone' => 'Europe/Berlin', 'screen' => '1440x900', 'viewport' => '1280x760', 'color_depth' => '24'],
+            'metrics' => ['duration' => null, 'scroll_depth' => null, 'load_time' => null, 'fcp' => null, 'lcp' => null, 'cls' => null, 'inp' => null],
+            'event' => ['name' => '', 'category' => '', 'label' => '', 'value' => null],
+            'error' => ['message' => '', 'source' => '', 'line' => null, 'column' => null],
+            'session_hash' => hash('sha256', 'session|' . $sid),
+            'visitor_hash' => substr(hash('sha256', 'visitor|' . $vid), 0, 11),
+            'ip_hash' => hash('sha256', 'ip|' . $vid),
+            'ua_hash' => hash('sha256', 'ua|' . $vid),
+            'returning' => false,
+        ];
+        return array_replace_recursive($e, $extra);
+    }
+
+    // Daten, wie der Tracker sie an collect.php schickt.
+    static function payload($path, $title) {
+        return [
+            'site' => 'example.com', 'type' => 'pageview', 'url' => 'https://example.com' . $path, 'path' => $path, 'title' => $title,
+            'referrer' => '', 'session_id' => 'http-test-session', 'visitor_id' => 'http-test-visitor',
+            'client' => ['language' => 'de-DE', 'timezone' => 'Europe/Berlin', 'screen' => '1440x900', 'viewport' => '1280x760'],
+        ];
+    }
+
+    function add($type, $local, $sid, $vid, $path, $extra = []) {
+        $this->events[] = self::event($type, $local, $sid, $vid, $path, $extra);
+    }
+
+    static function source($kind) {
+        $map = [
+            'direkt' => [],
+            'google' => ['referrer' => 'https://www.google.com/', 'referrer_domain' => 'google.com', 'source_type' => 'Suche', 'source_name' => 'Google'],
+            'instagram' => ['referrer' => 'https://instagram.com/', 'referrer_domain' => 'instagram.com', 'source_type' => 'Social', 'source_name' => 'Instagram'],
+            'newsletter' => ['referrer' => 'https://mail.example.com/', 'referrer_domain' => 'mail.example.com', 'source_type' => 'Email', 'source_name' => 'Newsletter',
+                'utm' => ['source' => 'newsletter', 'medium' => 'email', 'campaign' => 'fruehling', 'term' => '', 'content' => '']],
+            'partner' => ['referrer' => 'https://partner.de/', 'referrer_domain' => 'partner.de', 'source_type' => 'Referral', 'source_name' => 'partner.de'],
+        ];
+        return $map[$kind];
+    }
+
+    static function place($country) {
+        $map = [
+            'Germany' => ['Germany', 'North Rhine-Westphalia', 'Cologne'],
+            'Austria' => ['Austria', 'Vienna', 'Vienna'],
+            'Switzerland' => ['Switzerland', 'Zurich', 'Zurich'],
+            'Netherlands' => ['Netherlands', 'North Holland', 'Amsterdam'],
+        ];
+        [$c, $r, $city] = $map[$country];
+        return ['geo' => ['country' => $c, 'region' => $r, 'city' => $city]];
+    }
+
+    static function click($cat, $name, $label) {
+        return ['event' => ['category' => $cat, 'name' => $name, 'label' => $label, 'value' => null]];
+    }
+
+    // Januar bis 29. April 2025 (Besuche über Mitternacht enden noch im April): zufällige, aber bei jedem Lauf gleiche Besuche, auch über Monatsgrenzen.
+    function bulk() {
+        mt_srand(4711);
+        $pages = ['/', '/preise', '/kontakt', '/blog', '/blog/analytics', '/about', '/shop/artikel-1', '/shop/artikel-2'];
+        $sources = ['direkt', 'google', 'instagram', 'newsletter', 'partner'];
+        $countries = ['Germany', 'Germany', 'Austria', 'Switzerland', 'Netherlands'];
+        $devices = [['Desktop', 'Firefox', 'Linux'], ['Mobile', 'Safari', 'iOS / iPadOS'], ['Mobile', 'Chrome', 'Android'], ['Desktop', 'Chrome', 'Windows'], ['Tablet', 'Safari', 'iOS / iPadOS']];
+        $links = [
+            ['Telefon', 'Telefon: +49221123456', 'tel:+49221123456'],
+            ['E-Mail', 'E-Mail: info@example.com', 'mailto:info@example.com'],
+            ['Download', 'Download: preisliste.pdf', 'https://example.com/files/preisliste.pdf'],
+            ['Outbound-Klick', 'Outbound: partner.de', 'https://partner.de/angebot'],
+            ['Klick', 'Klick: Menü', '/kontakt'],
+        ];
+        $start = new DateTimeImmutable('2025-01-01 00:00:00', new DateTimeZone('Europe/Berlin'));
+        $n = 0;
+        for ($d = 0; $d < 119; $d++) {
+            $day = $start->modify("+$d days");
+            $sessions = mt_rand(8, 16);
+            for ($i = 0; $i < $sessions; $i++) {
+                $n++;
+                $sid = "bulk-$n";
+                $vid = 'bulk-v' . mt_rand(1, 400);
+                // Einige Besuche beginnen kurz vor Mitternacht, damit manche über ein Monatsende laufen.
+                $t = $i === 0 ? $day->setTime(23, 40 + mt_rand(0, 15)) : $day->setTime(mt_rand(7, 22), mt_rand(0, 59));
+                $base = array_replace_recursive(self::source($sources[mt_rand(0, 4)]), self::place($countries[mt_rand(0, 4)]));
+                [$dev, $br, $os] = $devices[mt_rand(0, 4)];
+                $base += ['device' => $dev, 'browser' => $br, 'os' => $os];
+                $views = mt_rand(1, 5);
+                for ($v = 0; $v < $views; $v++) {
+                    $path = $pages[mt_rand(0, count($pages) - 1)];
+                    $extra = $v === 0 ? $base : array_diff_key($base, ['referrer' => 1, 'referrer_domain' => 1, 'source_type' => 1, 'source_name' => 1, 'utm' => 1]) + ['source_type' => 'Intern', 'source_name' => 'Intern'];
+                    $extra['metrics'] = ['load_time' => mt_rand(300, 3000), 'scroll_depth' => mt_rand(10, 100), 'duration' => mt_rand(5, 300)];
+                    if (mt_rand(1, 40) === 1) {
+                        $extra['event'] = ['name' => '404', 'category' => '404', 'label' => '', 'value' => null];
+                        $extra['referrer'] = 'https://example.com/blog';
+                        $path = '/alt/' . mt_rand(1, 3);
+                    }
+                    $this->add('pageview', $t->format('Y-m-d H:i:s'), $sid, $vid, $path, $extra);
+                    if (mt_rand(1, 6) === 1) {
+                        $l = $links[mt_rand(0, count($links) - 1)];
+                        $this->add('click', $t->modify('+20 seconds')->format('Y-m-d H:i:s'), $sid, $vid, $path, $base + self::click($l[0], $l[1], $l[2]));
+                    }
+                    $t = $t->modify('+' . mt_rand(1, 9) . ' minutes');
+                }
+                if (mt_rand(1, 12) === 1) $this->add('pageview', $t->format('Y-m-d H:i:s'), $sid, $vid, mt_rand(0, 1) ? '/danke' : '/danke/', $base);
+                if (mt_rand(1, 15) === 1) $this->add('event', $t->modify('+30 seconds')->format('Y-m-d H:i:s'), $sid, $vid, '/kontakt', $base + self::click('Form', 'Kontaktformular', '/kontakt'));
+            }
+        }
+    }
+
+    // Mai und Juni 2025: fünf Besuche, deren Ergebnis feststeht.
+    function handmade() {
+        $de = self::place('Germany') + ['device' => 'Mobile', 'browser' => 'Safari', 'os' => 'iOS / iPadOS'];
+        // S1: Instagram, Deutschland; /preise, /danke/ (Ziel Anfrage), Anruf (Ziel Anruf)
+        $s1 = self::source('instagram') + $de;
+        $this->add('pageview', '2025-05-10 10:00:00', 's1', 'v1', '/', $s1);
+        $this->add('pageview', '2025-05-10 10:01:00', 's1', 'v1', '/preise', $s1);
+        $this->add('pageview', '2025-05-10 10:03:00', 's1', 'v1', '/danke/', $s1);
+        $this->add('click', '2025-05-10 10:04:00', 's1', 'v1', '/danke/', $s1 + self::click('Telefon', 'Telefon: +49221123456', 'tel:+49221123456'));
+        // S2: direkt, Österreich; Blog, Klick nach draußen, Download, Formular in Großbuchstaben
+        $s2 = self::place('Austria');
+        $this->add('pageview', '2025-05-11 12:00:00', 's2', 'v2', '/blog', $s2);
+        $this->add('click', '2025-05-11 12:01:00', 's2', 'v2', '/blog', $s2 + self::click('Outbound-Klick', 'Outbound: partner.de', 'https://partner.de/x'));
+        $this->add('click', '2025-05-11 12:02:00', 's2', 'v2', '/blog', $s2 + self::click('Download', 'Download: preisliste.pdf', 'https://example.com/files/preisliste.pdf'));
+        $this->add('event', '2025-05-11 12:03:00', 's2', 'v2', '/blog', $s2 + self::click('Form', 'KONTAKTFORMULAR', '/blog'));
+        // S3: Besucher aus S1 kommt über Google wieder; landet auf einer 404 über einen internen Link
+        $s3 = self::source('google') + $de + ['returning' => true];
+        $this->add('pageview', '2025-05-12 09:00:00', 's3', 'v1', '/blog', $s3);
+        $this->add('pageview', '2025-05-12 09:01:00', 's3', 'v1', '/gibts-nicht', ['referrer' => 'https://example.com/blog', 'event' => ['name' => '404', 'category' => '404']] + $de);
+        // S4: Schweiz, über Mitternacht vom 31. Mai in den 1. Juni, endet auf /danke
+        $s4 = self::place('Switzerland');
+        $this->add('pageview', '2025-05-31 23:50:00', 's4', 'v3', '/preise', $s4);
+        $this->add('pageview', '2025-06-01 00:10:00', 's4', 'v3', '/kontakt', $s4);
+        $this->add('pageview', '2025-06-01 00:12:00', 's4', 'v3', '/danke', $s4);
+        // S5: Niederlande; 404 über eine andere Website; alter Mail-Klick ohne Kategorie
+        $s5 = self::place('Netherlands');
+        $this->add('pageview', '2025-06-03 15:00:00', 's5', 'v4', '/alter-link', ['referrer' => 'https://www.altseite.de/link', 'referrer_domain' => 'altseite.de', 'source_type' => 'Referral', 'source_name' => 'altseite.de', 'event' => ['name' => '404', 'category' => '404']] + $s5);
+        $this->add('click', '2025-06-03 15:01:00', 's5', 'v4', '/alter-link', $s5 + self::click('', 'Klick: Mail', 'mailto:Info@Example.com?subject=Hallo'));
+    }
+
+    function write() {
+        usort($this->events, function ($a, $b) { return strcmp($a['ts'], $b['ts']); });
+        $files = [];
+        foreach ($this->events as $e) {
+            $files['events-' . gmdate('Y-m', strtotime($e['ts'])) . '.ndjson'][] = json_encode($e, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        }
+        foreach ($files as $name => $lines) file_put_contents($this->dir . '/' . $name, implode("\n", $lines) . "\n");
+    }
+
+    function countBetween($from, $to) {
+        [$f, $t] = qc_range($from, $to);
+        $n = 0;
+        foreach ($this->events as $e) {
+            $ts = strtotime($e['ts']);
+            if ($ts >= $f && $ts <= $t) $n++;
+        }
+        return $n;
+    }
+}
+
+class QcHttp {
+    private $cookies = [];
+    private $ua;
+
+    function __construct($ua = 'Mozilla/5.0 (X11; Linux x86_64) QuietCountTest/1.0') { $this->ua = $ua; }
+
+    function get($url) { return $this->request('GET', $url, null, null); }
+    function post($url, $fields) { return $this->request('POST', $url, http_build_query($fields), 'application/x-www-form-urlencoded'); }
+    function postJson($url, $data, $extra = []) { return $this->request('POST', $url, is_string($data) ? $data : json_encode($data), 'application/json', $extra); }
+
+    private function request($method, $url, $body, $type, $extra = []) {
+        $headers = array_merge(['User-Agent: ' . $this->ua, 'Origin: http://example.com'], $extra);
+        if ($this->cookies) $headers[] = 'Cookie: ' . implode('; ', array_map(function ($k, $v) { return "$k=$v"; }, array_keys($this->cookies), $this->cookies));
+        if ($type) $headers[] = "Content-Type: $type";
+        $ctx = stream_context_create(['http' => [
+            'method' => $method, 'header' => implode("\r\n", $headers), 'content' => $body ?? '',
+            'ignore_errors' => true, 'follow_location' => 0, 'timeout' => 30,
+        ]]);
+        $res = @file_get_contents($url, false, $ctx);
+        $head = function_exists('http_get_last_response_headers') ? (http_get_last_response_headers() ?? []) : ($http_response_header ?? []);
+        $code = 0;
+        foreach ($head as $h) {
+            if (preg_match('#^HTTP/\S+ (\d+)#', $h, $m)) $code = (int)$m[1];
+            if (preg_match('/^Set-Cookie:\s*([^=;]+)=([^;]*)/i', $h, $m)) {
+                if ($m[2] === '' || $m[2] === 'deleted') unset($this->cookies[$m[1]]);
+                else $this->cookies[$m[1]] = $m[2];
+            }
+        }
+        return (object)['code' => $code, 'body' => (string)$res, 'head' => implode("\n", $head)];
+    }
+}
+
+class QcServer {
+    public $base;
+    private $proc;
+    private $log;
+    private static $all = [];
+
+    static function start($root) {
+        $s = new self();
+        $port = 0;
+        for ($i = 0; $i < 20 && !$port; $i++) {
+            $try = mt_rand(20000, 40000);
+            $sock = @stream_socket_server("tcp://127.0.0.1:$try");
+            if ($sock) { fclose($sock); $port = $try; }
+        }
+        $s->base = "http://127.0.0.1:$port";
+        $s->log = $root . '/server.log';
+        $cmd = [PHP_BINARY, '-d', 'error_reporting=E_ALL', '-d', 'display_errors=0', '-d', 'log_errors=1', '-d', 'error_log=' . $s->log,
+            '-S', "127.0.0.1:$port", '-t', $root, $root . '/tools/dev-router.php'];
+        $cmdline = 'exec ' . implode(' ', array_map('escapeshellarg', $cmd));
+        $s->proc = proc_open($cmdline, [0 => ['pipe', 'r'], 1 => ['file', $root . '/server.out', 'a'], 2 => ['file', $root . '/server.out', 'a']], $pipes);
+        self::$all[] = $s;
+        for ($i = 0; $i < 50; $i++) {
+            $c = @fsockopen('127.0.0.1', $port, $en, $es, 0.2);
+            if ($c) { fclose($c); break; }
+            usleep(100000);
+        }
+        return $s;
+    }
+
+    function problems() {
+        $log = (string)@file_get_contents($this->log);
+        preg_match_all('/^.*(Warning|Notice|Deprecated|Fatal error|Parse error).*$/mi', $log, $m);
+        return array_values(array_unique($m[0]));
+    }
+
+    function stop() {
+        if ($this->proc) {
+            $st = proc_get_status($this->proc);
+            if (!empty($st['pid'])) {
+                // php -S startet sich unter sh; den Prozess samt Kindern beenden.
+                @exec('pkill -P ' . (int)$st['pid'] . ' 2>/dev/null');
+            }
+            @proc_terminate($this->proc);
+            @proc_close($this->proc);
+            $this->proc = null;
+        }
+    }
+
+    static function stopAll() { foreach (self::$all as $s) $s->stop(); }
+}
+
+function qc_find_chrome() {
+    $env = getenv('QUIETCOUNT_TEST_CHROME');
+    if ($env && is_file($env)) return $env;
+    foreach (['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium'] as $p) {
+        if (is_file($p)) return $p;
+    }
+    foreach (['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'] as $bin) {
+        $p = trim((string)@shell_exec('command -v ' . escapeshellarg($bin) . ' 2>/dev/null'));
+        if ($p !== '') return $p;
+    }
+    return null;
+}
+
+// Öffnet eine Seite im Browser ohne Fenster und gibt den DOM nach dem Laden zurück.
+function qc_chrome_dom($chrome, $url, $profile, $extra = []) {
+    $cmd = array_merge([$chrome, '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
+        '--user-data-dir=' . $profile, '--virtual-time-budget=4000', '--dump-dom'], $extra, [$url]);
+    $out = (string)shell_exec(implode(' ', array_map('escapeshellarg', $cmd)) . ' 2>/dev/null');
+    qc_rmdir($profile);
+    return $out;
+}
+
+function qc_dom_hash($dom) {
+    return preg_match('/data-hash="([^"]*)"/', $dom, $m) ? html_entity_decode($m[1]) : 'kein Ergebnis';
+}
+
+function qc_tracked_events($dataDir, $prefix) {
+    $out = [];
+    foreach (glob($dataDir . '/events-*.ndjson') ?: [] as $f) {
+        foreach (file($f, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+            $e = json_decode($line, true);
+            if (is_array($e) && strpos((string)($e['path'] ?? ''), $prefix) === 0) $out[] = $e;
+        }
+    }
+    return $out;
+}
+
+// Testseiten für den Tracker. Klicks werden per Skript ausgelöst; die Seite selbst wird dabei nicht verlassen.
+function qc_tracker_pages($dir) {
+    @mkdir($dir, 0755, true);
+    $tracker = '<script defer src="/analytics/tracker.js" data-site="example.com"%s></script>';
+    $report = '<script>window.addEventListener("load",function(){setTimeout(function(){document.body.setAttribute("data-hash",location.hash);document.body.setAttribute("data-scroll",window.scrollY>500?"unten":"oben");},300);});</script>';
+    $page = function ($title, $attr, $body) use ($tracker, $report) {
+        return "<!doctype html><html><head><meta charset=\"utf-8\"><title>$title</title>" . sprintf($tracker, $attr) . "</head><body>$body$report</body></html>";
+    };
+    $links = '<a data-t href="mailto:Info@Example.com?subject=Hallo">Mail</a>'
+        . '<a data-t href="tel:+49 221 / 123456">Anrufen</a>'
+        . '<a data-t href="/files/preisliste.pdf?v=2">PDF</a>'
+        . '<a data-t href="/get?id=5" download="Katalog 2025.pdf">Katalog</a>'
+        . '<a data-t href="https://www.partner.de/seite?utm_source=test">Partner</a>'
+        . '<a data-t href="/kontakt">Kontakt</a>'
+        . '<script>window.addEventListener("click",function(e){e.preventDefault();});'
+        . 'window.addEventListener("load",function(){setTimeout(function(){document.querySelectorAll("a[data-t]").forEach(function(a){a.click();});},200);});</script>';
+    file_put_contents("$dir/links.html", $page('Startseite', '', $links));
+    file_put_contents("$dir/nf-titel.html", $page('Seite nicht gefunden – Test', '', '<p>404</p>'));
+    file_put_contents("$dir/nf-attribut.html", $page('Hoppla', ' data-not-found', '<p>Fehler</p>'));
+    file_put_contents("$dir/nf-aus.html", $page('Seite nicht gefunden', ' data-not-found="false"', '<p>Eine Seite über das Finden</p>'));
+    file_put_contents("$dir/normal.html", $page('Über uns', '', '<p>Hallo</p>'));
+    file_put_contents("$dir/mensch.html", $page('Mensch', '', '<p>Hallo</p>'));
+    file_put_contents("$dir/automat.html", $page('Automat', '', '<p>Hallo</p>'));
+    foreach (['skip-anker', 'skip-anker2', 'skip-und', 'skip', 'kein-skip'] as $name) {
+        file_put_contents("$dir/$name.html", $page('Skip-Test', '', '<div id="box" style="margin-top:2000px">Box</div>'));
+    }
+    $dnt = '<script>Object.defineProperty(Navigator.prototype, "doNotTrack", {get: function () { return "1"; }});</script>';
+    file_put_contents("$dir/dnt.html", $page('DNT', '', '<p>Hallo</p>' . $dnt));
+    file_put_contents("$dir/dnt-aus.html", $page('DNT aus', ' data-respect-dnt="0"', '<p>Hallo</p>' . $dnt));
+    file_put_contents("$dir/gpc.html", $page('GPC', '', '<p>Hallo</p><script>Object.defineProperty(Navigator.prototype, "globalPrivacyControl", {get: function () { return true; }});</script>'));
+    // Wie eine Web-App mit Ankern als Adressen: liest den Anker sofort (vor dem Tracker) und bei hashchange.
+    file_put_contents("$dir/skip-app.html", $page('Skip-App', '', '<div id="box" style="margin-top:2000px">Box</div>'
+        . '<script>var seen = [location.hash]; window.addEventListener("hashchange", function () { seen.push(location.hash); });'
+        . 'window.addEventListener("load", function () { setTimeout(function () { document.body.setAttribute("data-app", seen[seen.length - 1]); }, 300); });</script>'));
+}

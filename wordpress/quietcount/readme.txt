@@ -1,0 +1,34 @@
+=== QuietCount ===
+Contributors: 117lab
+Tags: analytics, statistics, privacy, cookieless, self-hosted
+Requires at least: 5.0
+Tested up to: 7.2
+Requires PHP: 7.4
+Stable tag: 2.0.0
+License: MIT
+License URI: https://opensource.org/licenses/MIT
+
+Bindet QuietCount Web Analytics unkompliziert in deine WordPress-Installation ein.
+
+== Description ==
+
+QuietCount ist eine selbst gehostete Web-Analyse ohne Cookies, ohne Datenbank und ohne Daten bei Dritten. Dieses Plugin verbindet eine WordPress-Website mit einer QuietCount-Installation:
+
+* fügt den Tracking-Code auf allen Seiten ein (mit `defer`, Site-ID und festem Endpunkt),
+* zählt eingeloggte Benutzer auf Wunsch nicht mit (Standard),
+* erkennt eine QuietCount-Installation auf demselben Server automatisch und übernimmt deren Version, damit Browser nach einem Update den neuen Tracker laden,
+* zeigt im Menü „QuietCount“ den Status und einen Link zum Dashboard,
+* meldet neue Plugin-Versionen wie andere Plugins unter „Aktualisierungen“ (ab WordPress 5.8). Dafür fragt der Server etwa zweimal am Tag bei GitHub nach, ohne Besucherdaten.
+
+QuietCount selbst wird separat installiert (Ordner `analytics` aus dem QuietCount-ZIP). Das Dashboard hat ein eigenes Passwort.
+
+== Installation ==
+
+1. Den Ordner `analytics` aus dem QuietCount-ZIP per FTP ins Hauptverzeichnis der Website laden (neben `wp-admin`) und `/analytics/setup` aufrufen.
+2. Dieses Plugin unter „Plugins → Installieren → Plugin hochladen“ einspielen und aktivieren.
+3. Unter „QuietCount“ prüfen, ob die Installation gefunden wurde. Liegt QuietCount auf einer anderen Domain, deren Adresse eintragen.
+
+== Changelog ==
+
+= 2.0.0 =
+* Erste stabile Version.

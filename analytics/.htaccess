@@ -1,0 +1,39 @@
+# Saubere Adressen: /analytics/dashboard statt /analytics/dashboard.php
+# (auch integration, setup und hilfe). Ohne mod_rewrite bleiben die .php-Adressen aktiv.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^ - [E=QUIETCOUNT_CLEAN_URLS:1]
+
+  # Ordneraufruf /analytics/ direkt zum Dashboard (statt Dateiliste)
+  RewriteCond %{REQUEST_URI} ^(.*/)$
+  RewriteRule ^$ %1dashboard [R=302,L]
+
+  # Adressen mit angehängtem Rest (z. B. /analytics/dashboard/setup oder /analytics/setup/) auf die Seite selbst
+  RewriteCond %{REQUEST_URI} ^(.*/)(dashboard|integration|setup|hilfe)(\.php)?/.*$
+  RewriteRule ^ %1%2 [R=302,L]
+
+  # Adressen mit .php per Browser-Aufruf auf die saubere Adresse umleiten
+  RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+  RewriteCond %{THE_REQUEST} \s[^\s?]*/(dashboard|integration|setup|hilfe)\.php[\s?]
+  RewriteCond %{REQUEST_URI} ^(.*/)(dashboard|integration|setup|hilfe)\.php$
+  RewriteRule ^ %1%2 [R=302,L]
+
+  # Saubere Adresse intern auf die PHP-Datei abbilden
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^(dashboard|integration|setup|hilfe)$ $1.php [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  <FilesMatch "(dashboard|integration|setup|hilfe|api|export|backup|collect)\.php$">
+    Header set X-Robots-Tag "noindex, nofollow"
+  </FilesMatch>
+</IfModule>
+
+<IfModule mod_headers.c>
+  <FilesMatch "^tracker\.js$">
+    Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+    Header set Pragma "no-cache"
+    Header set Expires "0"
+  </FilesMatch>
+</IfModule>

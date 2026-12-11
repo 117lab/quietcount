@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Sicherheitslücke melden
+    url: https://github.com/117lab/quietcount/security/advisories/new
+    about: Bitte vertraulich melden, nicht als öffentliches Issue.
+  - name: Anleitung (README)
+    url: https://github.com/117lab/quietcount#readme
+    about: Installation, Einstellungen, WordPress und häufige Fragen.

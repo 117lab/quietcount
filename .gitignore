@@ -1,0 +1,26 @@
+# --- Zugangsdaten & Konfiguration der eigenen Installation (nie committen) ---
+analytics/config.php
+analytics/config.php.tmp
+
+# --- Live-Daten und Backups ---
+analytics/data/*
+!analytics/data/.gitkeep
+!analytics/data/.htaccess
+analytics/backup/*
+!analytics/backup/.gitkeep
+!analytics/backup/.htaccess
+
+# --- Fertige Update-Pakete (gehoeren in GitHub Releases, nicht ins Repository) ---
+releases/
+*.zip
+
+# --- System & Editor ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.tmp
+
+# --- Lokale Entwicklungs-Einstellungen ---
+.claude/

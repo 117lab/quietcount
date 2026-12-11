@@ -1,0 +1,49 @@
+name: Fehler melden
+description: Etwas funktioniert in QuietCount oder im WordPress-Plugin nicht wie erwartet.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke fürs Melden! Sicherheitslücken bitte **nicht** hier, sondern vertraulich melden, siehe [SECURITY.md](https://github.com/117lab/quietcount/blob/main/SECURITY.md).
+        Bitte keine Passwörter, Teilen-Links oder Inhalte der `config.php` einfügen.
+  - type: textarea
+    id: was
+    attributes:
+      label: Was ist passiert?
+      description: Was hast du gemacht, was hast du erwartet, was ist stattdessen passiert?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: QuietCount-Version
+      description: Steht auf der Integrationsseite unter „Über QuietCount“.
+      placeholder: z. B. 2.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: wo
+    attributes:
+      label: Wo tritt der Fehler auf?
+      options:
+        - Dashboard
+        - Integration / Einstellungen
+        - Setup
+        - Tracker auf der Website (Zahlen fehlen oder stimmen nicht)
+        - Update per Klick
+        - WordPress-Plugin
+        - Anderes
+    validations:
+      required: true
+  - type: input
+    id: umgebung
+    attributes:
+      label: Umgebung
+      description: PHP-Version (steht im Systemstatus), Webhoster oder Server, bei WordPress die WordPress-Version.
+      placeholder: z. B. PHP 8.2, Apache bei Hoster X, WordPress 6.7
+  - type: textarea
+    id: details
+    attributes:
+      label: Weitere Hinweise
+      description: Fehlermeldungen, Screenshots, Zeilen aus dem Systemstatus.
