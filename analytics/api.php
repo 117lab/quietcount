@@ -44,6 +44,9 @@ $goals = analytics_goals();
 $stats = analytics_stats_output(analytics_stats_for_range($fromTs, $toTs, $tz, $seriesMode, $filters, $goals), $fromTs, $toTs, false, $tz, $seriesMode, $goals);
 $demoStats = function ($seed) use ($fromTs, $toTs, $tz, $seriesMode, $filters, $goals) {
     $events = analytics_demo_events($fromTs, $toTs, $seed);
+    // Ausgeblendete Länder gelten auch hier, damit man das Ausblenden mit Beispieldaten ausprobieren kann.
+    $excluded = analytics_excluded_countries();
+    if ($excluded) $events = iterator_to_array(analytics_without_countries($events, $excluded), false);
     usort($events, function ($a, $b) { return strcmp($a['ts'], $b['ts']); });
     if ($filters) $events = analytics_filter_by_sessions($events, analytics_filter_session_ids($events, $filters, $goals, $tz));
     return analytics_build_stats($events, $fromTs, $toTs, true, $tz, $seriesMode, $goals);
@@ -54,6 +57,7 @@ if ((int)$stats['kpis']['pageviews'] === 0 && analytics_config('DEMO_WHEN_EMPTY'
 // Noch nie ein Besuch gespeichert (frische Installation ohne Demo-Daten): Das Dashboard zeigt dann eine Anleitung.
 $stats['first_run'] = empty($stats['demo']) && (int)$stats['kpis']['pageviews'] === 0 && !analytics_has_real_events();
 $stats['filters'] = (object)$filters;
+$stats['excluded_countries'] = analytics_excluded_countries_info();
 
 // Vorzeitraum gleicher Länge direkt davor, für "+12 % gegenüber vorher" an den Kennzahlen.
 // Ohne Daten im Vorzeitraum (z. B. kurz nach der Installation) gibt es keinen Vergleich.

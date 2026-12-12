@@ -10,8 +10,8 @@
 //
 // Aufbau von country.bin:
 //   "QCG1", uint32 BE Anzahl IPv4-Eintraege, uint32 BE Anzahl IPv6-Eintraege,
-//   IPv4: je 4 Byte Bereichsanfang + 2 Byte Laendercode,
-//   IPv6: je 8 Byte Bereichsanfang (/64-Praefix) + 2 Byte Laendercode.
+//   IPv4: Je 4 Byte Bereichsanfang + 2 Byte Laendercode,
+//   IPv6: Je 8 Byte Bereichsanfang (/64-Praefix) + 2 Byte Laendercode.
 //   Ein Eintrag gilt bis zum naechsten; Luecken stehen als "--" (unbekannt) drin.
 
 declare(strict_types=1);

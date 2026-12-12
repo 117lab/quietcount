@@ -97,7 +97,7 @@ function quietcount_wp_defaults() {
 function quietcount_wp_settings() {
     $saved = get_option(QUIETCOUNT_WP_OPTION, []);
     $settings = array_merge(quietcount_wp_defaults(), is_array($saved) ? array_filter($saved, function ($v) { return $v !== null; }) : []);
-    // Leere Adresse aus der Datenbank: lokale Installation verwenden, falls vorhanden.
+    // Leere Adresse aus der Datenbank: Lokale Installation verwenden, falls vorhanden.
     if ($settings['url'] === '') {
         $settings['url'] = quietcount_wp_defaults()['url'];
     }
@@ -136,7 +136,7 @@ add_filter('script_loader_tag', function ($tag, $handle) {
     $attrs = ' defer data-site="' . esc_attr($s['site_id']) . '"'
         . ' data-endpoint="' . esc_url(trailingslashit($s['url']) . 'collect.php') . '"'
         . ' data-no-optimize="1" data-no-minify="1" data-cfasync="false"';
-    // Do-Not-Track in der Installation auf diesem Server abgeschaltet: auch dem Tracker mitteilen.
+    // Do-Not-Track in der Installation auf diesem Server abgeschaltet: Auch dem Tracker mitteilen.
     $local = quietcount_wp_detect_local();
     if ($local && trailingslashit($local['url']) === trailingslashit($s['url']) && quietcount_wp_local_dnt_off($local['dir'])) {
         $attrs .= ' data-respect-dnt="0"';
@@ -153,7 +153,7 @@ add_filter('script_loader_tag', function ($tag, $handle) {
  * ------------------------------------------------------------------------- */
 
 add_action('admin_menu', function () {
-    // Menü-Icon: das QuietCount-"Q" als einfarbiges SVG; WordPress färbt es passend zum Admin-Farbschema ein.
+    // Menü-Icon: Das QuietCount-"Q" als einfarbiges SVG; WordPress färbt es passend zum Admin-Farbschema ein.
     $icon = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMCAyMCI+PHBhdGggZmlsbD0iYmxhY2siIGQ9Ik05LjgwIDIuMzMgQTYuOSA2LjkgMCAwIDEgMTUuNjggNi44NCBMMTMuMzMgNy43MCBBNC40IDQuNCAwIDAgMCA5LjU4IDQuODIgWiIvPjxwYXRoIGZpbGw9ImJsYWNrIiBkPSJNMTYuMDAgOC4wMCBBNi45IDYuOSAwIDEgMSA4LjYwIDIuMzMgTDguODIgNC44MiBBNC40IDQuNCAwIDEgMCAxMy41MyA4LjQ0IFoiLz48cmVjdCB4PSIxMC43MCIgeT0iMTEuNjAiIHdpZHRoPSI3LjA2IiBoZWlnaHQ9IjIuNDAiIHJ4PSIxLjIwIiB0cmFuc2Zvcm09InJvdGF0ZSgzNS4zOSAxMS45MCAxMi44MCkiIGZpbGw9ImJsYWNrIi8+PC9zdmc+';
     // Ohne Position steht QuietCount unten bei den anderen Plugins, nach „Einstellungen“.
     add_menu_page('QuietCount', 'QuietCount', 'manage_options', 'quietcount', 'quietcount_wp_render_page', $icon);

@@ -2,7 +2,7 @@
 
 **Web Analytics. Einfach. Lokal.** – zählt leise und datenschutzfreundlich.
 
-Self-hosted Web Analytics für einfachen PHP-Webspace: keine Cookies, keine Datenbank, keine Daten bei Dritten.
+Self-hosted Web Analytics für einfachen PHP-Webspace: Keine Cookies, keine Datenbank, keine Daten bei Dritten.
 
 ![QuietCount-Dashboard mit Besuchern, Sessions, Seitenaufrufen, Live-Besuchern und Traffic-Verlauf](docs/screenshot-dashboard.png)
 
@@ -175,14 +175,18 @@ Das WordPress-Plugin setzt das Attribut auf Fehlerseiten automatisch.
 
 Unter Integration > "Ziele" lassen sich bis zu 20 Ziele anlegen (`GOALS` in `config.php`):
 
-- **Seite aufgerufen**: ein Pfad wie `/danke` (mit oder ohne `/` am Ende); mit `*` am Ende zählen alle Unterseiten, z. B. `/shop/*`.
-- **Event ausgelöst**: der Name eines Events, wie er unter "Events & Klicks" erscheint, oder ein Eintrag aus den Karten "Ausgehende Links", "Downloads" und "E-Mail & Telefon" (z. B. `Telefon: +49221123456` oder `preisliste.pdf`). Groß- und Kleinschreibung spielt keine Rolle.
+- **Seite aufgerufen**: Ein Pfad wie `/danke` (mit oder ohne `/` am Ende); mit `*` am Ende zählen alle Unterseiten, z. B. `/shop/*`.
+- **Event ausgelöst**: Der Name eines Events, wie er unter "Events & Klicks" erscheint, oder ein Eintrag aus den Karten "Ausgehende Links", "Downloads" und "E-Mail & Telefon" (z. B. `Telefon: +49221123456` oder `preisliste.pdf`). Groß- und Kleinschreibung spielt keine Rolle.
 
 Das Dashboard zeigt für jedes Ziel die Abschlüsse (Besuche, die das Ziel erreicht haben), die Conversion-Rate, die Veränderung zum Vorzeitraum und die beste Quelle.
 
 ## Teilen-Link
 
 Unter Integration > "Teilen-Link" erzeugt QuietCount einen geheimen Link (`SHARE_TOKEN` in `config.php`). Wer ihn hat, sieht das Dashboard ohne Passwort und kann Zeitraum und Filter wählen. Export, Backup, Integration und Einstellungen bleiben gesperrt. "Neuer Link" macht den alten Link ungültig, "Ausschalten" sperrt ihn ganz. Gib den Link nur an Personen weiter, die die Zahlen sehen dürfen.
+
+## Länder ausblenden
+
+Unter Integration > "Ausschlüsse" oder direkt in der Karte "Länder" (beim Überfahren einer Zeile das Auge rechts) lassen sich Länder ausblenden (`EXCLUDED_COUNTRIES` in `config.php`, Ländercodes wie `['CN', 'BR']`). Besuche aus diesen Ländern zählen dann in keiner Zahl mit, auch nicht im Teilen-Link und im CSV-Export. Gespeichert bleiben sie trotzdem: Wird ein Land wieder herausgenommen, ist alles wieder da, auch rückwirkend. Das hilft gegen Bots aus Ländern, aus denen sonst niemand die Website besucht; echte Besucher von dort verschwinden allerdings mit.
 
 ## Dunkles Design
 

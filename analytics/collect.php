@@ -32,7 +32,7 @@ if (!is_array($payload)) {
     analytics_json_response(['error' => 'invalid_json'], 400);
 }
 
-// Vom Tracker als ferngesteuerter Browser gemeldet (navigator.webdriver): wie ein Bot behandeln.
+// Vom Tracker als ferngesteuerter Browser gemeldet (navigator.webdriver): Wie ein Bot behandeln.
 if (analytics_config('IGNORE_BOTS', true) && !empty($payload['automated'])) {
     http_response_code(204);
     exit;

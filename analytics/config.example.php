@@ -56,6 +56,9 @@ const UPDATE_CHECK = true;
 // Ziele: Seitenaufrufe oder Events, die als Abschluss zählen. Am einfachsten unter Integration → Ziele pflegen.
 // Beispiel: [['name' => 'Kontakt', 'type' => 'page', 'value' => '/danke'], ['name' => 'Newsletter', 'type' => 'event', 'value' => 'Newsletter']]
 const GOALS = [];
+// Länder, die in keiner Auswertung mitzählen (Ländercodes, z. B. ['CN', 'BR']). Am einfachsten unter
+// Integration → Ausschlüsse pflegen. Die Besuche bleiben gespeichert und zählen wieder, sobald das Land fehlt.
+const EXCLUDED_COUNTRIES = [];
 // Teilen-Link nur zum Lesen (Integration → Teilen-Link). Leer = ausgeschaltet.
 const SHARE_TOKEN = '';
 ?>

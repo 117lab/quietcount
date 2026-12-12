@@ -13,10 +13,10 @@ $full = [
     ['circle', 46, 46, 18, '0b1f3a', 1.0],
     ['line', 58, 63, 78, 77, 11, 'ffffff', 1.0],
 ];
-// iOS rundet selbst ab und füllt Transparenz schwarz: volles Quadrat ohne Rundung.
+// iOS rundet selbst ab und füllt Transparenz schwarz: Volles Quadrat ohne Rundung.
 $apple = $full;
 $apple[0][5] = 0;
-// Vereinfachte Fassung für 16/32 px: kräftigerer Ring, größeres Segment, weniger Rand.
+// Vereinfachte Fassung für 16/32 px: Kräftigerer Ring, größeres Segment, weniger Rand.
 $small = [
     ['rrect', 0, 0, 100, 100, 20, '0b1f3a', 1.0],
     ['circle', 46, 46, 32, 'ffffff', 1.0],
@@ -25,7 +25,7 @@ $small = [
     ['line', 59, 65, 81, 80, 15, 'ffffff', 1.0],
 ];
 
-// Maskierbar (Android): volle Fläche ohne Rundung, Motiv auf 70 % verkleinert in die sichere Mitte,
+// Maskierbar (Android): Volle Fläche ohne Rundung, Motiv auf 70 % verkleinert in die sichere Mitte,
 // damit runde oder abgerundete Masken des Systems nichts vom "Q" abschneiden.
 $maskable = [['rrect', 0, 0, 100, 100, 0, '0b1f3a', 1.0]];
 foreach (array_slice($full, 1) as $s) {
@@ -78,7 +78,7 @@ function render($shapes, $size) {
         [, $x, $y, $w, $h, $r, $hex, $op] = $s;
         $c = color($img, $hex, $op);
         $x1 = $x * $u; $y1 = $y * $u; $x2 = ($x + $w) * $u - 1; $y2 = ($y + $h) * $u - 1; $rr = $r * $u;
-        // Abgerundetes Rechteck: zwei Rechtecke + vier Viertelkreise (deckend, daher keine Doppel-Überlagerung nötig).
+        // Abgerundetes Rechteck: Zwei Rechtecke + vier Viertelkreise (deckend, daher keine Doppel-Überlagerung nötig).
         imagefilledrectangle($img, (int)round($x1 + $rr), (int)round($y1), (int)round($x2 - $rr), (int)round($y2), $c);
         imagefilledrectangle($img, (int)round($x1), (int)round($y1 + $rr), (int)round($x1 + $rr) - 1, (int)round($y2 - $rr), $c);
         imagefilledrectangle($img, (int)round($x2 - $rr) + 1, (int)round($y1 + $rr), (int)round($x2), (int)round($y2 - $rr), $c);

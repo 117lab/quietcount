@@ -52,7 +52,7 @@ function quietcount_request_is_https() {
         || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower((string)$_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https');
 }
 
-// Adresse der Website für Links (z. B. Opt-out): normalerweise https. Läuft QuietCount auf derselben
+// Adresse der Website für Links (z. B. Opt-out): Normalerweise https. Läuft QuietCount auf derselben
 // Domain und wird gerade ohne https aufgerufen, gilt http, sonst führten die Links ins Leere.
 function quietcount_site_origin($domain) {
     $domain = strtolower(trim((string)$domain));
@@ -64,7 +64,7 @@ function quietcount_site_origin($domain) {
     return ($same && !quietcount_request_is_https() ? 'http' : 'https') . '://' . $domain;
 }
 
-// Auswahl der Zeitzone: die im deutschsprachigen Raum üblichen zuerst, darunter alle übrigen.
+// Auswahl der Zeitzone: Die im deutschsprachigen Raum üblichen zuerst, darunter alle übrigen.
 function quietcount_timezone_options($current) {
     $common = ['Europe/Berlin', 'Europe/Vienna', 'Europe/Zurich', 'UTC'];
     $all = timezone_identifiers_list();

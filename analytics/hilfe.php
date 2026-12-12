@@ -28,8 +28,8 @@ $sections = [
     ['id' => 'zeitraum', 'icon' => 'bi-calendar3', 'title' => 'Zeitraum und Verlauf', 'terms' => [
         ['Zeitraum', 'Oben im Dashboard: 24 Stunden, 3, 7, 30 oder 90 Tage, 6 Monate, 1 Jahr oder „Manuell“ mit eigenem Start- und Enddatum. Ein einzelner Tag wird nach Stunden gezeigt.'],
         ['Traffic-Verlauf', 'Seitenaufrufe und Besucher pro Tag (bei einem Tag pro Stunde). Beim Darüberfahren erscheinen die genauen Werte.'],
-        ['Aktivität nach Wochentag und Uhrzeit', 'Wann Besucher kommen: je dunkler das Feld, desto mehr Seitenaufrufe in dieser Stunde. Hilft z. B. bei der Wahl, wann ein Newsletter rausgeht.'],
-        ['Letzte Besuche', 'Die neuesten Seitenaufrufe mit Gerät, Ort, Quelle und Browser.'],
+        ['Aktivität nach Wochentag und Uhrzeit', 'Wann Besucher kommen: Je dunkler das Feld, desto mehr Seitenaufrufe in dieser Stunde. Hilft z. B. bei der Wahl, wann ein Newsletter rausgeht.'],
+        ['Letzte Besuche', 'Die fünf neuesten Besuche (Sessions), je Besuch eine Zeile: Einstiegsseite → letzte Seite, Zahl der Seiten, Dauer, Gerät, Ort, Quelle und Browser. Ein Klick zeigt den Weg durch die Seiten, mit gesendeten Formularen, Downloads, E-Mail- und Telefon-Links und Links zu anderen Websites. „live“ heißt: In den letzten 5 Minuten eine Seite aufgerufen. Ein Fähnchen zeigt erreichte Ziele.'],
     ]],
     ['id' => 'filter', 'icon' => 'bi-funnel', 'title' => 'Filter', 'terms' => [
         ['Filtern per Klick', 'Ein Klick auf eine Seite, eine Quelle, ein Land, ein Gerät, einen Browser, ein Event, einen Link oder ein Ziel filtert das ganze Dashboard danach. Mehrere Filter lassen sich kombinieren.'],
@@ -47,8 +47,9 @@ $sections = [
     ]],
     ['id' => 'publikum', 'icon' => 'bi-people', 'title' => 'Publikum', 'terms' => [
         ['Länder', 'Ermittelt lokal aus der IP-Adresse mit einer mitgelieferten Datenbank, ohne Anfrage bei Dritten. Die IP selbst wird nicht gespeichert.'],
+        ['Länder ausblenden', 'Unter Integration → Ausschlüsse oder direkt in der Karte „Länder“ (beim Überfahren einer Zeile das Auge rechts). Besuche aus ausgeblendeten Ländern zählen in keiner Zahl mit, auch nicht im Teilen-Link und im CSV-Export; oben im Dashboard steht dann „… ausgeblendet“. Gespeichert bleiben sie trotzdem: Nimmst du ein Land wieder heraus, ist alles wieder da, auch rückwirkend. Praktisch gegen Bots aus Ländern, aus denen sonst niemand kommt; echte Besucher von dort verschwinden allerdings mit.'],
         ['Städte', 'Nur sichtbar, wenn auf der Integrationsseite „Städte über externen Dienst“ eingeschaltet ist. Dafür gehen IP-Adressen an diesen Dienst. Kennt der Dienst den Ort, kommt auch das Land aus seiner Antwort, sonst aus der lokalen Datenbank.'],
-        ['Geräte', 'Desktop, Mobil (Smartphone) oder Tablet, erkannt am Browser-Kennzeichen.'],
+        ['Geräte', 'Desktop, Mobil (Smartphone) oder Tablet, erkannt am Browser-Kennzeichen. Beim Überfahren eines Abschnitts im Ringdiagramm erscheinen Name, Zahl und Anteil; auf dem Handy per Tippen.'],
         ['Browser, Betriebssysteme, Sprachen', 'Ebenfalls aus den Angaben des Browsers. Die Sprache ist die im Browser eingestellte, z. B. <code>de-DE</code>.'],
     ]],
     ['id' => 'inhalte', 'icon' => 'bi-file-earmark-text', 'title' => 'Inhalte', 'terms' => [
@@ -102,7 +103,7 @@ $sections = [
     ]],
     ['id' => 'tracker', 'icon' => 'bi-code-slash', 'title' => 'Tracker-Optionen für Entwickler', 'terms' => [
         ['<code>data-site</code>', 'Kennung der Website in QuietCount, meist die Domain.'],
-        ['<code>data-track-event="Name"</code>', 'An einem Button, Link oder Formular: zählt Klicks oder Absenden unter diesem Namen.'],
+        ['<code>data-track-event="Name"</code>', 'An einem Button, Link oder Formular: Zählt Klicks oder Absenden unter diesem Namen.'],
         ['<code>data-track-label="Text"</code>', 'Eigene Beschriftung für einen Klick statt des sichtbaren Texts.'],
         ['<code>data-track-ignore</code>', 'Klicks in diesem Bereich werden nicht gezählt.'],
         ['<code>data-not-found</code>', 'Am Tracker-Code einer Fehlerseite: Der Aufruf zählt unter „Nicht gefundene Seiten“.'],
@@ -225,7 +226,7 @@ function hilfe_h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
   document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeMenu(); });
   document.querySelectorAll('.nav a').forEach(function(a){ a.addEventListener('click', closeMenu); });
 
-  // Suche: blendet Begriffe aus, in denen das Wort nicht vorkommt, und markiert Treffer im Begriff.
+  // Suche: Blendet Begriffe aus, in denen das Wort nicht vorkommt, und markiert Treffer im Begriff.
   var input = document.getElementById('helpSearch');
   var empty = document.getElementById('helpEmpty');
   var items = [].slice.call(document.querySelectorAll('.help-item'));

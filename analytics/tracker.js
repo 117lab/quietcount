@@ -71,7 +71,7 @@
     try { window.sessionStorage.setItem(skipTabKey, '1'); } catch (e) {}
     var restHash = location.hash.slice(0, skipMatch.index) + location.hash.slice(skipMatch.index + skipMatch[0].length);
     if (restHash && restHash.charAt(0) !== '#') restHash = '#' + restHash.slice(1);
-    // Bleibt ein Anker übrig, wird er über location.replace gesetzt: ohne Neuladen und ohne neuen
+    // Bleibt ein Anker übrig, wird er über location.replace gesetzt: Ohne Neuladen und ohne neuen
     // Verlaufseintrag, aber mit einem echten hashchange und dem Sprung zum Anker. So reagieren auch
     // Seiten, die den Anker schon vor dem Tracker gelesen haben (z. B. #eintrag-123&qc-skip als
     // Ganzes) und auf hashchange hören. replaceState allein löst kein hashchange aus.
@@ -86,7 +86,7 @@
   }
   try { if (window.sessionStorage && sessionStorage.getItem(skipTabKey) === '1') return; } catch (e) {}
 
-  // Do-Not-Track und Global Privacy Control: nichts speichern, nichts senden. Mit data-respect-dnt="0"
+  // Do-Not-Track und Global Privacy Control: Nichts speichern, nichts senden. Mit data-respect-dnt="0"
   // (und RESPECT_DO_NOT_TRACK = false in config.php) lässt sich das abschalten.
   var respectDnt = script.getAttribute('data-respect-dnt') !== '0';
   if (respectDnt && (navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true)) return;
@@ -272,7 +272,7 @@
     if (!sentLeave) return;
     sentLeave = false;
     segmentStartedAt = Date.now();
-    // Rückkehr nach mehr als 30 Minuten: neue Sitzung mit eigenem Seitenaufruf, sonst ginge der Besuch verloren.
+    // Rückkehr nach mehr als 30 Minuten: Neue Sitzung mit eigenem Seitenaufruf, sonst ginge der Besuch verloren.
     if (sessionSeen && segmentStartedAt - sessionSeen > sessionTimeoutMs) {
       pageStartedAt = segmentStartedAt;
       maxScroll = 0;
@@ -498,7 +498,7 @@
 
   
 
-  // Nicht gefundene Seiten (404): ausdrücklich per data-not-found am Skript oder window.quietcountNotFound,
+  // Nicht gefundene Seiten (404): Ausdrücklich per data-not-found am Skript oder window.quietcountNotFound,
   // sonst anhand eines typischen Seitentitels ("404", "Seite nicht gefunden", "Page not found").
   function isNotFoundPage() {
     try {

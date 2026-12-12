@@ -265,6 +265,12 @@ h3.card-title { font-size: 15px; }
 .donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 .donut-center strong { font-size: 30px; font-weight: 600; line-height: 1.1; color: var(--ink); font-variant-numeric: tabular-nums; }
 .donut-center small { font-size: 12px; color: var(--muted); }
+.donut-tip { position: absolute; z-index: 5; transform: translate(-50%, calc(-100% - 12px)); display: flex; align-items: center; gap: 7px; padding: 6px 10px; border-radius: 8px; background: var(--brand-surface); color: #fff; font-size: 12.5px; white-space: nowrap; pointer-events: none; box-shadow: 0 6px 18px rgba(11,31,58,.18); }
+.donut-tip[hidden] { display: none; }
+.donut-tip strong { font-weight: 600; }
+.donut-tip span:last-child { color: rgba(255,255,255,.78); font-variant-numeric: tabular-nums; }
+.donut-tip .legend-dot { box-shadow: 0 0 0 1.5px rgba(255,255,255,.85); }
+.legend-row.is-hover { background: var(--line-soft); border-radius: 8px; }
 .legend-wrap { flex: 1 1 200px; max-width: 340px; min-width: 0; }
 .donut-stack { flex-direction: column; justify-content: center; gap: 24px; }
 .donut-stack .donut { width: min(190px, 70%); }
@@ -286,6 +292,16 @@ h3.card-title { font-size: 15px; }
 .bar-label, .bar-value { position: relative; z-index: 1; }
 .bar-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
 .bar-value { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
+.bar-hide { position: relative; z-index: 1; margin-left: auto; margin-right: -6px; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .12s; font-size: 14px; }
+.bar-row:hover .bar-hide, .bar-hide:focus-visible { opacity: 1; }
+.bar-hide:hover, .bar-hide:focus-visible { background: var(--card); color: var(--ink); }
+@media (hover: none) { .bar-hide { opacity: .55; } }
+.bar-confirm { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 0 4px 0 10px; border-radius: 8px; background: var(--card); box-shadow: 0 0 0 1px var(--line); cursor: default; }
+.bar-confirm-text { margin-right: auto; font-size: 13px; font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-confirm .btn-sm { height: 26px; padding: 0 10px; font-size: 12.5px; border-radius: 7px; }
+.bar-confirm .bar-confirm-no { width: 26px; padding: 0; justify-content: center; font-size: 11px; }
+.excluded-note { margin: 0; font-size: 12.5px; color: var(--faint); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.excluded-note a { margin-left: 4px; }
 .country-text, .icon-bar-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .country-flag { font-size: 15px; line-height: 1; }
 .referrer-icon, .marketing-icon {
@@ -343,6 +359,25 @@ h3.card-title { font-size: 15px; }
 .recent-icon { width: 36px; height: 36px; flex: 0 0 36px; border-radius: 10px; background: var(--seg-bg); color: var(--ink); display: flex; align-items: center; justify-content: center; font-size: 16px; }
 .recent-title { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recent-meta { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.visit { border-bottom: 1px solid var(--line-soft); }
+.visit:last-child { border-bottom: 0; }
+.visit-list .visit-row { width: 100%; border: 0; border-bottom: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.visit-row:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 8px; }
+.visit-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.visit-arrow { color: var(--muted); font-weight: 400; }
+.visit-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: 0 0 auto; }
+.visit-live { background: var(--amber-soft); color: var(--amber-ink); }
+.visit-live .live-dot { width: 6px; height: 6px; box-shadow: none; }
+.visit-chevron { color: var(--muted); font-size: 12px; transition: transform .15s ease; }
+.visit.is-open .visit-chevron { transform: rotate(180deg); }
+.visit-steps { margin: -2px 0 10px 17px; padding: 2px 0 4px 31px; border-left: 1px solid var(--line); }
+.visit-step { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 12.5px; min-width: 0; }
+.visit-step > a, .visit-step > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.visit-event, .visit-more { color: var(--muted); }
+.visit-event .bi { margin-right: 2px; }
+.visit-step-time { color: var(--muted); flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+@media (min-width: 1420px) { .card-donut .donut-layout:not(.donut-stack) .donut { width: 236px; } }
+@media (max-width: 560px) { .visit-steps { margin-left: 0; padding-left: 14px; } .visit-chevron { display: none; } .visit-row .recent-title, .visit-row .recent-meta { white-space: normal; overflow-wrap: anywhere; } }
 
 /* Performance */
 .perf-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }

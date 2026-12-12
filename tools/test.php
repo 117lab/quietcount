@@ -95,7 +95,7 @@ function qc_stats($from, $to, $filters = [], $mode = 'day') {
     return $o;
 }
 
-// Vergleichswert ohne Zwischenspeicher: der ganze Zeitraum in einem Durchgang.
+// Vergleichswert ohne Zwischenspeicher: Der ganze Zeitraum in einem Durchgang.
 function qc_stats_direct($from, $to, $filters = [], $mode = 'day') {
     global $tz, $goalList;
     [$f, $t] = qc_range($from, $to);
@@ -159,6 +159,55 @@ $T->eq($jun['kpis']['sessions'], 2, 'Juni allein');
 $T->eq($mj['kpis']['sessions'], 5, 'Mai bis Juni zählt den Besuch einmal');
 $T->eq(qc_stats_direct('2025-05-01', '2025-06-30')['kpis']['sessions'], 5, 'ohne Zwischenspeicher ebenso');
 
+$T->section('Länder ausblenden');
+$T->eq(analytics_clean_country_codes(['br', ' CN ', 'BR', 'Deutschland', '', 'x1', 'AT']), ['AT', 'BR', 'CN'], 'Ländercodes: Groß, ohne Doppelte, nur gültige, sortiert');
+$exEvents = [
+    ['geo' => ['country' => 'China', 'country_code' => 'CN'], 'path' => '/a'],
+    ['geo' => ['country' => 'Brazil'], 'path' => '/b'],
+    ['geo' => ['country' => 'Brasilien'], 'path' => '/c'],
+    ['geo' => ['country' => 'Germany', 'country_code' => 'DE'], 'path' => '/d'],
+    ['geo' => ['country' => 'Unbekannt'], 'path' => '/e'],
+];
+$T->eq(array_column(iterator_to_array(analytics_without_countries($exEvents, ['BR', 'CN']), false), 'path'), ['/d', '/e'], 'ausgeblendete Länder: Per Code, englischem oder deutschem Namen; Unbekannt bleibt');
+$T->section('Letzte Besuche');
+$visit = function ($o, $entry) { foreach ($o['recent'] as $v) if ($v['entry'] === $entry && $v['pageviews'] === 3) return $v; return null; };
+$T->eq(array_map(function ($v) { return $v['entry']; }, $mj['recent']), ['/alter-link', '/preise', '/blog', '/blog', '/'], 'je Besuch eine Zeile, zuletzt aktiver zuerst');
+$v4 = $visit($mj, '/preise');
+$T->eq([$v4['start'] ?? null, $v4['time'] ?? null, $v4['exit'] ?? null, array_column($v4['steps'] ?? [], 'path'), $v4['goals'] ?? null],
+    ['2025-05-31 23:50', '2025-06-01 00:12', '/danke', ['/preise', '/kontakt', '/danke'], ['Anfrage']], 'Besuch über die Monatsgrenze ist ein Besuch mit ganzem Weg');
+$T->same(qc_stats_direct('2025-05-01', '2025-06-30')['recent'], $mj['recent'], 'ohne Zwischenspeicher dieselben Besuche');
+$T->eq(array_column($mj['recent'][3]['steps'], 'event'), ['Link zu partner.de', 'Download: preisliste.pdf', 'KONTAKTFORMULAR'], 'Weg zeigt Links, Downloads und Formulare');
+$T->eq(array_column($mj['recent'][0]['steps'], 'event'), ['E-Mail: info@example.com'], 'einfacher Klick auf eine E-Mail-Adresse erscheint mit Adresse');
+
+// Langer Besuch: Höchstens 20 Schritte, auch wenn er über Mitternacht in zwei Teilen gerechnet wird.
+$long = [];
+$startLong = new DateTimeImmutable('2025-03-10 23:40:00', new DateTimeZone($tz));
+for ($i = 0; $i < 25; $i++) $long[] = analytics_clean_stored_event(QcSeed::event('pageview', $startLong->modify('+' . $i . ' minutes')->format('Y-m-d H:i:s'), 'lang-1', 'lang-v1', '/seite-' . $i));
+foreach ($long as &$ev) $ev['_t'] = strtotime($ev['ts']);
+unset($ev);
+$midnight = (new DateTimeImmutable('2025-03-11 00:00:00', new DateTimeZone($tz)))->getTimestamp();
+$whole = analytics_stats_output(analytics_stats_collect($long, $tz, 'day', [], [$midnight - 86400, $midnight + 86399]), 0, 0, false, $tz);
+$before = array_values(array_filter($long, function ($e) use ($midnight) { return $e['_t'] < $midnight; }));
+$afterE = array_values(array_filter($long, function ($e) use ($midnight) { return $e['_t'] >= $midnight; }));
+$joinedLong = analytics_stats_output(analytics_stats_merge(
+    analytics_stats_collect($before, $tz, 'day', [], [$midnight - 86400, $midnight - 1]),
+    analytics_stats_collect($afterE, $tz, 'day', [], [$midnight, $midnight + 86399])), 0, 0, false, $tz);
+$lv = $whole['recent'][0] ?? [];
+$T->eq([count($whole['recent']), $lv['pageviews'] ?? null, count($lv['steps'] ?? []), $lv['more'] ?? null, $lv['steps'][0]['path'] ?? null, $lv['entry'] ?? null, $lv['exit'] ?? null],
+    [1, 25, 20, 5, '/seite-5', '/seite-0', '/seite-24'], 'langer Besuch: Die letzten 20 Schritte, die früheren gezählt');
+$T->same($joinedLong['recent'], $whole['recent'], 'langer Besuch über Mitternacht: Zusammengefügt gleich');
+
+// Viele Besuche: Höchstens 5; live nur mit Seitenaufruf in den letzten 5 Minuten.
+$many = [];
+for ($i = 0; $i < 15; $i++) {
+    $e = analytics_clean_stored_event(QcSeed::event('pageview', '2025-03-12 10:00:00', 'viele-' . $i, 'viele-v' . $i, '/p' . $i));
+    $e['_t'] = time() - 60 * ($i * 3 + 1);
+    $many[] = $e;
+}
+usort($many, function ($a, $b) { return $a['_t'] <=> $b['_t']; });
+$mo = analytics_build_stats($many, 0, 0, false, $tz);
+$T->eq([count($mo['recent']), $mo['recent'][0]['entry'], array_column(array_slice($mo['recent'], 0, 3), 'live')], [5, '/p0', [true, true, false]], 'höchstens 5 Besuche, „live“ bis 5 Minuten');
+
 $T->section('Filter');
 $T->eq(qc_stats('2025-05-01', '2025-06-30', ['country' => 'Deutschland'])['kpis']['sessions'], 2, 'Land (Name wie im Dashboard)');
 $T->eq(qc_stats('2025-05-01', '2025-06-30', ['page' => '/blog'])['kpis']['sessions'], 2, 'Seite');
@@ -167,10 +216,10 @@ $T->eq(qc_stats('2025-05-01', '2025-06-30', ['link' => 'Telefon: +49221123456'])
 $T->eq(qc_stats('2025-05-01', '2025-06-30', ['link' => 'partner.de', 'country' => 'Österreich'])['kpis']['sessions'], 1, 'zwei Filter zusammen');
 $T->eq(qc_stats('2025-05-01', '2025-06-30', ['country' => 'Deutschland', 'device' => 'Desktop'])['kpis']['sessions'], 0, 'Filter ohne Treffer');
 $T->eq([qc_top($mj, 'devices'), qc_stats('2025-05-01', '2025-06-30', ['device' => 'Mobil'])['kpis']['sessions']], [['Desktop' => 3, 'Mobil' => 2], 2], 'Gerät „Mobil“ auch bei der Schreibweise „Mobile“');
-$T->eq(analytics_filters_from_request(['f_country' => ' Deutschland ', 'f_unbekannt' => 'x', 'f_page' => '', 'f_link' => ['x'], 'f_device' => 'Mobile']), ['country' => 'Deutschland', 'device' => 'Mobil'], 'Filter aus der Adresse: nur bekannte, nicht leere Felder');
+$T->eq(analytics_filters_from_request(['f_country' => ' Deutschland ', 'f_unbekannt' => 'x', 'f_page' => '', 'f_link' => ['x'], 'f_device' => 'Mobile']), ['country' => 'Deutschland', 'device' => 'Mobil'], 'Filter aus der Adresse: Nur bekannte, nicht leere Felder');
 
 // ---------------------------------------------------------------------------
-$T->section('Zwischenspeicher: gleiche Zahlen wie ohne');
+$T->section('Zwischenspeicher: Gleiche Zahlen wie ohne');
 // ---------------------------------------------------------------------------
 
 $cases = [
@@ -194,14 +243,14 @@ foreach ($cases as [$from, $to, $filters]) {
     $direct = qc_stats_direct($from, $to, $filters);
     $cold = qc_stats($from, $to, $filters);
     $warm = qc_stats($from, $to, $filters);
-    $T->same($cold, $direct, "$label: erster Aufruf");
-    $T->same($warm, $direct, "$label: aus dem Zwischenspeicher");
+    $T->same($cold, $direct, "$label: Erster Aufruf");
+    $T->same($warm, $direct, "$label: Aus dem Zwischenspeicher");
 }
 $bulk = qc_stats_direct('2025-01-01', '2025-04-30');
 $T->ok($bulk['kpis']['sessions'] > 1000 && $bulk['kpis']['pageviews'] > $bulk['kpis']['sessions'], 'Beispieldaten sind umfangreich genug', json_encode($bulk['kpis']));
 $T->ok(count(glob(analytics_stats_cache_dir() . '/stats-*.json')) > 0, 'Zwischenspeicher wurde angelegt');
 
-// Geänderte Monatsdatei: der Monat wird neu gerechnet.
+// Geänderte Monatsdatei: Der Monat wird neu gerechnet.
 $before = qc_stats('2025-02-01', '2025-02-28');
 $feb = $app . '/data/events-2025-02.ndjson';
 $extra = QcSeed::event('pageview', '2025-02-14 12:00:00', 'neu-1', 'neu-v1', '/nachtrag');
@@ -211,7 +260,7 @@ touch($feb, time() + 5);
 $after = qc_stats('2025-02-01', '2025-02-28');
 $T->eq($after['kpis']['pageviews'], $before['kpis']['pageviews'] + 1, 'geänderte Monatsdatei wird neu gerechnet');
 
-// Angebrochene Monate: jeder abgeschlossene Tag wird einzeln gemerkt.
+// Angebrochene Monate: Jeder abgeschlossene Tag wird einzeln gemerkt.
 analytics_stats_cache_clear();
 qc_stats('2025-02-10', '2025-03-05');
 $segments = array_map(function ($f) { return json_decode((string)file_get_contents($f), true)['segment'] ?? ''; }, glob(analytics_stats_cache_dir() . '/stats-*.json') ?: []);
@@ -233,17 +282,17 @@ $nowLocal = $now->modify('-3 minutes')->format('Y-m-d H:i:s');
 file_put_contents($fileFor($nowLocal), json_encode(QcSeed::event('pageview', $nowLocal, 'lauf-2', 'lauf-v2', '/heute')) . "\n", FILE_APPEND);
 clearstatcache();
 $second = qc_stats($dayOld->format('Y-m-d'), $now->format('Y-m-d'));
-$T->eq([$cacheCount, $second['kpis']['pageviews'] - $first['kpis']['pageviews'], count(glob(analytics_stats_cache_dir() . '/stats-*.json'))], [2, 1, 2], 'neuer Besuch heute: vergangene Tage bleiben gemerkt, heute wird frisch gezählt');
-$T->same($second, qc_stats_direct($dayOld->format('Y-m-d'), $now->format('Y-m-d')), 'laufender Monat: gleiche Zahlen wie ohne Zwischenspeicher');
+$T->eq([$cacheCount, $second['kpis']['pageviews'] - $first['kpis']['pageviews'], count(glob(analytics_stats_cache_dir() . '/stats-*.json'))], [2, 1, 2], 'neuer Besuch heute: Vergangene Tage bleiben gemerkt, heute wird frisch gezählt');
+$T->same($second, qc_stats_direct($dayOld->format('Y-m-d'), $now->format('Y-m-d')), 'laufender Monat: Gleiche Zahlen wie ohne Zwischenspeicher');
 
-// Gemerkter Abschnitt mit laufender Monatsdatei: gilt, solange sie nicht kleiner geworden ist.
+// Gemerkter Abschnitt mit laufender Monatsdatei: Gilt, solange sie nicht kleiner geworden ist.
 analytics_stats_cache_put('pruefung', 'x', ['pageviews' => 7], ['events-2099-01.ndjson' => 100]);
 $T->eq([
     analytics_stats_cache_get('pruefung', ['events-2099-01.ndjson' => 100])['pageviews'] ?? null,
     analytics_stats_cache_get('pruefung', ['events-2099-01.ndjson' => 250])['pageviews'] ?? null,
     analytics_stats_cache_get('pruefung', ['events-2099-01.ndjson' => 40]),
     analytics_stats_cache_get('pruefung', []),
-], [7, 7, null, null], 'laufende Monatsdatei: gewachsen gilt, kleiner oder fehlend nicht');
+], [7, 7, null, null], 'laufende Monatsdatei: Gewachsen gilt, kleiner oder fehlend nicht');
 analytics_stats_cache_clear();
 
 // Schlankes Speicherformat: Dieselben Events ohne leere Felder ergeben genau dieselben Zahlen.
@@ -264,8 +313,8 @@ $leanSame = [];
 foreach ($cases as $i => [$from, $to, $filters]) $leanSame[] = qc_stats_direct($from, $to, $filters) == $lean[$i] && qc_stats($from, $to, $filters) == $lean[$i];
 $leanSize = array_sum(array_map('filesize', array_keys($originals)));
 $fullSize = array_sum(array_map('strlen', $originals));
-$T->ok(!in_array(false, $leanSame, true), 'schlankes Speicherformat: gleiche Zahlen wie mit allen Feldern', json_encode($leanSame));
-$T->ok($leanSize < $fullSize * 0.85, 'schlankes Speicherformat: deutlich kleiner', $leanSize . ' statt ' . $fullSize . ' Bytes');
+$T->ok(!in_array(false, $leanSame, true), 'schlankes Speicherformat: Gleiche Zahlen wie mit allen Feldern', json_encode($leanSame));
+$T->ok($leanSize < $fullSize * 0.85, 'schlankes Speicherformat: Deutlich kleiner', $leanSize . ' statt ' . $fullSize . ' Bytes');
 foreach ($originals as $f => $content) file_put_contents($f, $content);
 clearstatcache();
 analytics_stats_cache_clear();
@@ -358,9 +407,9 @@ $T->eq([
 
 $T->eq(analytics_top(['/b' => 2, '/a' => 2, '/c' => 5, '/d' => 1], 3), [
     ['label' => '/c', 'value' => 5], ['label' => '/a', 'value' => 2], ['label' => '/b', 'value' => 2],
-], 'Ranglisten: bei Gleichstand alphabetisch');
+], 'Ranglisten: Bei Gleichstand alphabetisch');
 
-$T->ok(analytics_share_valid($shareToken) && !analytics_share_valid($shareToken . 'x') && !analytics_share_valid('') && !analytics_share_valid(strtoupper($shareToken) . '!'), 'Teilen-Link: nur der richtige Schlüssel gilt');
+$T->ok(analytics_share_valid($shareToken) && !analytics_share_valid($shareToken . 'x') && !analytics_share_valid('') && !analytics_share_valid(strtoupper($shareToken) . '!'), 'Teilen-Link: Nur der richtige Schlüssel gilt');
 
 $ua = function ($s) { return analytics_detect_browser($s); };
 $T->eq([
@@ -387,7 +436,7 @@ $T->eq([$origin('example.com', 'example.com', true), $origin('www.example.com', 
 $_SERVER = $srv0;
 $tzOpts = quietcount_timezone_options('America/New_York');
 $T->eq([substr_count($tzOpts, ' selected'), strpos($tzOpts, '<option value="America/New_York" selected>') !== false, substr_count($tzOpts, 'value="Europe/Berlin"'), substr_count(quietcount_timezone_options('Unsinn/Ort'), '<option value="Europe/Berlin" selected>'), substr_count($tzOpts, '<option') > 300],
-    [1, true, 1, 1, true], 'Zeitzonen: alle wählbar, die üblichen zuerst, genau eine ausgewählt');
+    [1, true, 1, 1, true], 'Zeitzonen: Alle wählbar, die üblichen zuerst, genau eine ausgewählt');
 $demoLive = analytics_build_stats((function () { $e = analytics_demo_events(time() - 86400 * 7, time(), 23); usort($e, function ($a, $b) { return strcmp($a['ts'], $b['ts']); }); return $e; })(), time() - 86400 * 7, time(), true, 'Europe/Berlin', 'day', []);
 $T->ok(($demoLive['kpis']['live'] ?? 0) >= 4, 'Beispieldaten zeigen Live-Besucher');
 
@@ -428,7 +477,7 @@ $user = new QcHttp();
 $r = $anon->get("$base/api.php?$q");
 $T->eq($r->code, 401, 'API ohne Anmeldung gesperrt');
 $r = $user->post("$base/dashboard", ['password' => 'falsch']);
-$T->eq($r->code, 200, 'falsches Passwort: keine Anmeldung');
+$T->eq($r->code, 200, 'falsches Passwort: Keine Anmeldung');
 $r = $user->post("$base/dashboard", ['password' => $password]);
 $T->eq($r->code, 302, 'Anmeldung mit richtigem Passwort');
 $r = $user->get("$base/api.php?$q");
@@ -443,10 +492,10 @@ $T->eq([$r->code, json_decode($r->body, true)['series_granularity'] ?? null], [2
 
 $T->eq($anon->get("$base/api.php?$q&share=$shareToken")->code, 200, 'Teilen-Link öffnet die Zahlen');
 $T->eq($anon->get("$base/api.php?$q&share={$shareToken}0")->code, 401, 'falscher Teilen-Link gesperrt');
-$T->eq($anon->get("$base/export.php?$q&share=$shareToken")->code, 401, 'Teilen-Link: kein Export');
-$T->eq($anon->post("$base/backup.php?share=$shareToken", [])->code, 401, 'Teilen-Link: kein Backup');
+$T->eq($anon->get("$base/export.php?$q&share=$shareToken")->code, 401, 'Teilen-Link: Kein Export');
+$T->eq($anon->post("$base/backup.php?share=$shareToken", [])->code, 401, 'Teilen-Link: Kein Backup');
 $r = $anon->get("$base/integration?share=$shareToken");
-$T->ok($r->code === 302 || $r->code === 401 || ($r->code === 200 && strpos($r->body, 'name="password"') !== false), 'Teilen-Link: keine Einstellungen', "HTTP {$r->code}");
+$T->ok($r->code === 302 || $r->code === 401 || ($r->code === 200 && strpos($r->body, 'name="password"') !== false), 'Teilen-Link: Keine Einstellungen', "HTTP {$r->code}");
 $r = $anon->get("$base/dashboard?share=$shareToken");
 $T->ok($r->code === 200 && strpos($r->body, '"readOnly":true') !== false && strpos($r->body, 'id="exportCsv"') === false && strpos($r->body, 'href="integration"') === false, 'Teilen-Link: Dashboard nur zum Lesen');
 $T->ok(stripos($r->head, 'X-Frame-Options') === false && stripos($r->head, 'X-Robots-Tag: noindex') !== false, 'Teilen-Link: Ansicht lässt sich einbetten, bleibt aber aus Suchmaschinen heraus');
@@ -459,7 +508,7 @@ $rowsDe = count(array_filter(explode("\n", trim($de->body))));
 $T->eq($rowsAll - 1, $seed->countBetween('2025-05-01', '2025-06-30'), 'CSV-Export enthält alle Ereignisse');
 $T->ok($rowsDe > 1 && $rowsDe < $rowsAll, 'CSV-Export übernimmt die Filter', "$rowsDe von $rowsAll Zeilen");
 
-// Export ohne technische Signale: keine Herzschläge und Messwerte, Ladezeit in der Zeile des Seitenaufrufs.
+// Export ohne technische Signale: Keine Herzschläge und Messwerte, Ladezeit in der Zeile des Seitenaufrufs.
 $techFile = $app . '/data/events-2024-03.ndjson';
 $tech = [
     QcSeed::event('pageview', '2024-03-05 10:00:00', 'tech-1', 'tv-1', '/start'),
@@ -504,9 +553,9 @@ $T->eq([count($stored), isset($stored[0]->ip_hash), isset($stored[0]->ua_hash), 
 $T->eq($anon->postJson("$base/collect.php", 'kein json')->code >= 400, true, 'ungültige Daten werden abgelehnt');
 $T->eq([analytics_site_allowed('example.com', []), analytics_site_allowed('example.com', ['www.example.com']), analytics_site_allowed('WWW.Example.com', ['example.com']),
     analytics_site_allowed('shop.example.com', ['example.com']), analytics_site_allowed('andere.de', ['example.com', 'website'])],
-    [true, true, true, false, false], 'Site-ID: leere Liste erlaubt alle, „www.“ und Schreibweise egal, fremde Kennung abgelehnt');
+    [true, true, true, false, false], 'Site-ID: Leere Liste erlaubt alle, „www.“ und Schreibweise egal, fremde Kennung abgelehnt');
 
-// Bot-Filter: für diese Prüfungen werden Bots ignoriert (Standard), sonst sind sie im Test erlaubt.
+// Bot-Filter: Für diese Prüfungen werden Bots ignoriert (Standard), sonst sind sie im Test erlaubt.
 $configBefore = file_get_contents($app . '/config.php');
 qc_set_consts($app . '/config.php', ['IGNORE_BOTS' => true]);
 $monitor = new QcHttp('Mozilla/5.0 (compatible; UptimeRobot/2.0; http://www.uptimerobot.com/)');
@@ -531,9 +580,47 @@ $page = $user->get("$base/integration");
 $T->ok(strpos($page->body, "</script>\"") === false && strpos($page->body, 'Test &quot;') !== false, 'Ziel-Name wird geschützt angezeigt');
 file_put_contents($app . '/config.php', $configBefore);
 
+// Länder ausblenden: Aus dem Dashboard (ajax) und über die Integrationsseite, wirkt sofort und rückwirkend.
+$dash = $user->get("$base/dashboard")->body;
+preg_match('/"csrf":"([a-f0-9]+)"/', $dash, $m);
+$dashCsrf = $m[1] ?? '';
+$T->ok($dashCsrf !== '' && strpos($anon->get("$base/dashboard?share=$shareToken")->body, '"csrf":""') !== false, 'Dashboard kennt die Sicherheitsprüfung zum Ausblenden, der Teilen-Link nicht');
+$r = $user->post("$base/integration", ['action' => 'exclude_add', 'country' => 'NL', 'csrf' => 'falsch', 'ajax' => '1']);
+clearstatcache();
+$T->eq([$r->code, json_decode($r->body, true)['ok'] ?? null, file_get_contents($app . '/config.php') === $configBefore], [400, false, true], 'Ausblenden ohne gültige Sicherheitsprüfung: Nichts gespeichert');
+$r = $anon->post("$base/integration", ['action' => 'exclude_add', 'country' => 'NL', 'csrf' => $dashCsrf, 'ajax' => '1']);
+clearstatcache();
+$T->eq(file_get_contents($app . '/config.php') === $configBefore, true, 'Ausblenden ohne Anmeldung: Nichts gespeichert');
+$r = $user->post("$base/integration", ['action' => 'exclude_add', 'country' => 'nl', 'csrf' => $dashCsrf, 'ajax' => '1']);
+clearstatcache();
+$out = json_decode($r->body, true);
+$lint = [];
+exec(escapeshellarg(PHP_BINARY) . ' -l ' . escapeshellarg($app . '/config.php') . ' 2>&1', $lint, $lintCode);
+$T->eq([$r->code, $out['ok'] ?? null, $out['excluded_countries'] ?? null, $lintCode, strpos((string)file_get_contents($app . '/config.php'), "const EXCLUDED_COUNTRIES = array (\n  0 => 'NL',\n);") !== false],
+    [200, true, [['code' => 'NL', 'name' => 'Niederlande']], 0, true], 'Land aus dem Dashboard ausblenden: gespeichert, config.php gültig');
+$api = json_decode($user->get("$base/api.php?$q")->body, true);
+$T->eq([$api['kpis']['sessions'] ?? null, array_key_exists('Niederlande', qc_top($api, 'countries')), $api['excluded_countries'] ?? null, isset($api['previous'])],
+    [4, false, [['code' => 'NL', 'name' => 'Niederlande']], true], 'ausgeblendetes Land zählt nicht mehr mit, sofort und rückwirkend');
+$T->eq(json_decode($anon->get("$base/api.php?$q&share=$shareToken")->body, true)['kpis']['sessions'] ?? null, 4, 'Teilen-Link rechnet ebenfalls ohne');
+$csvRows = count(array_filter(explode("\n", trim($user->get("$base/export.php?$q")->body))));
+$T->eq($csvRows - 1, $seed->countBetween('2025-05-01', '2025-06-30') - 2, 'CSV-Export ohne ausgeblendetes Land');
+$stored = '';
+foreach (glob($app . '/data/events-2025-06.ndjson') ?: [] as $df) $stored .= file_get_contents($df);
+$T->ok(strpos($stored, 'Netherlands') !== false || strpos($stored, '"NL"') !== false, 'Besuche aus dem ausgeblendeten Land bleiben gespeichert');
+$page = $user->get("$base/integration")->body;
+$T->ok(strpos($page, 'id="ausschluesse"') !== false && strpos($page, 'value="exclude_remove"') !== false && strpos($page, '<option value="DE">Deutschland (') !== false && strpos($page, '<option value="NL"') === false, 'Integration: Land als Chip, Auswahl mit Ländern aus den Daten, ohne das ausgeblendete');
+$r = $user->post("$base/integration", ['action' => 'exclude_add', 'country' => 'ZZ', 'csrf' => $dashCsrf, 'ajax' => '1']);
+$T->eq($r->code, 400, 'unbekannter Ländercode wird abgelehnt');
+$r = $user->post("$base/integration", ['action' => 'exclude_remove', 'country' => 'NL', 'csrf' => $dashCsrf]);
+clearstatcache();
+$api = json_decode($user->get("$base/api.php?$q")->body, true);
+$T->eq([$r->code, $api['kpis']['sessions'] ?? null, $api['excluded_countries'] ?? null], [302, 5, []], 'Land wieder mitzählen: Alles wieder da');
+file_put_contents($app . '/config.php', $configBefore);
+clearstatcache();
+
 // Einstellungen speichern: Tracking-Code, eigener Datenordner, Zahl der Config-Backups.
 $page = $user->get("$base/integration")->body;
-$T->ok(strpos($page, 'src=&quot;' . $server->base . '/analytics/tracker.js?v=') !== false && strpos($page, 'data-respect-dnt=') === false, 'Tracking-Code: volle Adresse, wenn QuietCount nicht auf der Projekt-Domain läuft');
+$T->ok(strpos($page, 'src=&quot;' . $server->base . '/analytics/tracker.js?v=') !== false && strpos($page, 'data-respect-dnt=') === false, 'Tracking-Code: Volle Adresse, wenn QuietCount nicht auf der Projekt-Domain läuft');
 $customData = $root . '/eigene-daten';
 @mkdir($customData, 0755, true);
 foreach (glob($app . '/data/*') ?: [] as $df) if (is_file($df)) copy($df, $customData . '/' . basename($df));
@@ -547,7 +634,7 @@ $r = $user->post("$base/integration", ['action' => 'save_config', 'csrf' => $m[1
 clearstatcache();
 $saved = (string)file_get_contents($app . '/config.php');
 $T->eq([$dirSet, strpos($saved, 'const DATA_DIR = ' . var_export($customData, true) . ';') !== false, strpos($saved, "const BACKUP_DIR = __DIR__ . '/backup';") !== false, strpos($saved, 'const RESPECT_DO_NOT_TRACK = false;') !== false, strpos($saved, 'const DASHBOARD_DEFAULT_DAYS = 30;') !== false],
-    [1, true, true, true, true], 'Einstellungen speichern: eigener Datenordner und von Hand gesetzte Werte bleiben erhalten');
+    [1, true, true, true, true], 'Einstellungen speichern: Eigener Datenordner und von Hand gesetzte Werte bleiben erhalten');
 $T->eq(count(glob($app . '/backup/config-backup-*.php') ?: []), 10, 'nur die zehn neuesten Config-Backups bleiben');
 foreach (glob($app . '/backup/config-backup-*.php') ?: [] as $bf) unlink($bf);
 file_put_contents($app . '/config.php', $configBefore);
@@ -558,7 +645,7 @@ clearstatcache();
 $privacyOf = function ($body) { preg_match_all('~data-plain="([^"]*)"~', $body, $m); return array_map(function ($t) { return html_entity_decode($t, ENT_QUOTES, 'UTF-8'); }, $m[1]); };
 [$plain, $plainReturning] = $privacyOf($user->get("$base/integration")->body) + [null, null];
 $T->eq([strpos($plain, 'nicht an Dritte übermittelt') !== false, strpos($plain, 'ipwho') === false, strpos($plain, 'localStorage) eine zufällige Kennung') === false, strpos($plainReturning, 'localStorage) eine zufällige Kennung') !== false, strpos($plain, '/?rum=disable') !== false],
-    [true, true, true, true, true], 'Datenschutztext: ohne Städte keine Weitergabe, Kennung im localStorage nur bei wiederkehrenden Besuchern');
+    [true, true, true, true, true], 'Datenschutztext: Ohne Städte keine Weitergabe, Kennung im localStorage nur bei wiederkehrenden Besuchern');
 $configBefore = file_get_contents($app . '/config.php');
 qc_set_consts($app . '/config.php', ['ENABLE_GEO_LOOKUP' => true, 'DATA_RETENTION_MONTHS' => 25]);
 [$plain] = $privacyOf($user->get("$base/integration")->body);
@@ -653,9 +740,9 @@ if (!$chrome) {
     sort($formEvents);
     $T->eq($formEvents, ['click Anfrage-Knopf', 'click Klick: Leer senden', 'formsubmit anfrage', 'formsubmit kontakt'],
         'Formular: Absenden zählt einmal (ohne Klick auf den Knopf); Klick zählt, wenn nichts gesendet wird oder der Knopf einen eigenen Namen hat');
-    $T->eq([count($byPage('dnt.html')), count($byPage('gpc.html')), count($pvs('dnt-aus.html'))], [0, 0, 1], 'Do-Not-Track und Global Privacy Control im Browser: nicht gezählt, mit data-respect-dnt="0" schon');
+    $T->eq([count($byPage('dnt.html')), count($byPage('gpc.html')), count($pvs('dnt-aus.html'))], [0, 0, 1], 'Do-Not-Track und Global Privacy Control im Browser: Nicht gezählt, mit data-respect-dnt="0" schon');
 
-    // Ferngesteuerter Browser (navigator.webdriver): mit normalem Browser-Kennzeichen, Bots werden ignoriert.
+    // Ferngesteuerter Browser (navigator.webdriver): Mit normalem Browser-Kennzeichen, Bots werden ignoriert.
     $configBefore = file_get_contents($app . '/config.php');
     qc_set_consts($app . '/config.php', ['IGNORE_BOTS' => true]);
     $normalUa = '--user-agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
@@ -689,6 +776,16 @@ $T->eq([$r->code, strpos($r->body, 'Fast geschafft') !== false, strpos($r->body,
 $r = $fresh->get("$newBase/api.php?from=2026-01-01&to=2026-01-07&tz=Europe/Berlin");
 $api = json_decode($r->body, true);
 $T->eq([$r->code, $api['demo'] ?? null, $api['first_run'] ?? null], [200, false, true], 'nach dem Setup gleich angemeldet, ohne Demo-Daten mit Erst-Anleitung');
+$newConfig = $newRoot . '/analytics/config.php';
+$newConfigBefore = file_get_contents($newConfig);
+$weekQ = 'from=' . date('Y-m-d', time() - 6 * 86400) . '&to=' . date('Y-m-d') . '&tz=Europe/Berlin';
+qc_set_consts($newConfig, ['DEMO_WHEN_EMPTY' => true]);
+$demoAll = json_decode($fresh->get("$newBase/api.php?$weekQ")->body, true);
+qc_set_consts($newConfig, ['EXCLUDED_COUNTRIES' => ['FR']]);
+$demoEx = json_decode($fresh->get("$newBase/api.php?$weekQ")->body, true);
+$T->eq([$demoAll['demo'] ?? null, array_key_exists('Frankreich', qc_top($demoAll, 'countries')), $demoEx['demo'] ?? null, array_key_exists('Frankreich', qc_top($demoEx, 'countries')), $demoEx['excluded_countries'] ?? null, ($demoEx['kpis']['sessions'] ?? 0) < ($demoAll['kpis']['sessions'] ?? 0)],
+    [true, true, true, false, [['code' => 'FR', 'name' => 'Frankreich']], true], 'Beispieldaten: Ausgeblendetes Land fehlt dort ebenfalls');
+file_put_contents($newConfig, $newConfigBefore);
 $r = (new QcHttp())->post("$newBase/setup", ['project_domain' => 'boese.example.com', 'password' => 'xxxxxxxxxx', 'timezone' => 'UTC']);
 $T->eq([strpos($r->body, 'gesperrt') !== false, strpos((string)file_get_contents($newRoot . '/analytics/config.php'), 'neu.example.com') !== false], [true, true], 'zweites Setup ist gesperrt, Konfiguration bleibt');
 $r = (new QcHttp())->post("$newBase/dashboard", ['password' => $newPassword]);
@@ -792,13 +889,13 @@ function qc_show($v) {
 function qc_diff($a, $b, $path, &$out) {
     if (is_array($a) && is_array($b)) {
         foreach (array_unique(array_merge(array_keys($a), array_keys($b))) as $k) {
-            if (!array_key_exists($k, $a)) { $out[] = "$path.$k: zusätzlich " . qc_show($b[$k]); continue; }
-            if (!array_key_exists($k, $b)) { $out[] = "$path.$k: fehlt (erwartet " . qc_show($a[$k]) . ')'; continue; }
+            if (!array_key_exists($k, $a)) { $out[] = "$path.$k: Zusätzlich " . qc_show($b[$k]); continue; }
+            if (!array_key_exists($k, $b)) { $out[] = "$path.$k: Fehlt (erwartet " . qc_show($a[$k]) . ')'; continue; }
             qc_diff($a[$k], $b[$k], "$path.$k", $out);
         }
         return;
     }
-    if ($a !== $b) $out[] = "$path: erwartet " . qc_show($a) . ', erhalten ' . qc_show($b);
+    if ($a !== $b) $out[] = "$path: Erwartet " . qc_show($a) . ', erhalten ' . qc_show($b);
 }
 
 // Kopiert analytics/ ohne config.php und ohne Inhalte von data/ und backup/.
@@ -934,7 +1031,7 @@ class QcSeed {
         return ['event' => ['category' => $cat, 'name' => $name, 'label' => $label, 'value' => null]];
     }
 
-    // Januar bis 29. April 2025 (Besuche über Mitternacht enden noch im April): zufällige, aber bei jedem Lauf gleiche Besuche, auch über Monatsgrenzen.
+    // Januar bis 29. April 2025 (Besuche über Mitternacht enden noch im April): Zufällige, aber bei jedem Lauf gleiche Besuche, auch über Monatsgrenzen.
     function bulk() {
         mt_srand(4711);
         $pages = ['/', '/preise', '/kontakt', '/blog', '/blog/analytics', '/about', '/shop/artikel-1', '/shop/artikel-2'];
@@ -985,7 +1082,7 @@ class QcSeed {
         }
     }
 
-    // Mai und Juni 2025: fünf Besuche, deren Ergebnis feststeht.
+    // Mai und Juni 2025: Fünf Besuche, deren Ergebnis feststeht.
     function handmade() {
         $de = self::place('Germany') + ['device' => 'Mobile', 'browser' => 'Safari', 'os' => 'iOS / iPadOS'];
         // S1: Instagram, Deutschland; /preise, /danke/ (Ziel Anfrage), Anruf (Ziel Anruf)
@@ -994,7 +1091,7 @@ class QcSeed {
         $this->add('pageview', '2025-05-10 10:01:00', 's1', 'v1', '/preise', $s1);
         $this->add('pageview', '2025-05-10 10:03:00', 's1', 'v1', '/danke/', $s1);
         $this->add('click', '2025-05-10 10:04:00', 's1', 'v1', '/danke/', $s1 + self::click('Telefon', 'Telefon: +49221123456', 'tel:+49221123456'));
-        // S2: direkt, Österreich; Blog, Klick nach draußen, Download, Formular in Großbuchstaben
+        // S2: Direkt, Österreich; Blog, Klick nach draußen, Download, Formular in Großbuchstaben
         $s2 = self::place('Austria');
         $this->add('pageview', '2025-05-11 12:00:00', 's2', 'v2', '/blog', $s2);
         $this->add('click', '2025-05-11 12:01:00', 's2', 'v2', '/blog', $s2 + self::click('Outbound-Klick', 'Outbound: partner.de', 'https://partner.de/x'));
@@ -1188,14 +1285,14 @@ function qc_tracker_pages($dir) {
     file_put_contents("$dir/dnt.html", $page('DNT', '', '<p>Hallo</p>' . $dnt));
     file_put_contents("$dir/dnt-aus.html", $page('DNT aus', ' data-respect-dnt="0"', '<p>Hallo</p>' . $dnt));
     file_put_contents("$dir/rum.html", $page('Opt-out', '', '<div id="box">Box</div><script>window.addEventListener("load",function(){setTimeout(function(){document.body.setAttribute("data-url",location.pathname+location.search+location.hash);},300);});</script>'));
-    // Drei Formulare: normal gesendet; Pflichtfeld leer (wird nicht gesendet); Knopf mit eigenem Namen.
+    // Drei Formulare: Normal gesendet; Pflichtfeld leer (wird nicht gesendet); Knopf mit eigenem Namen.
     file_put_contents("$dir/formular.html", $page('Formular', '', '<form id="kontakt"><input name="a" value="x"><button id="b1">Senden</button></form>'
         . '<form id="leer"><input name="b" required><button id="b2">Leer senden</button></form>'
         . '<form id="anfrage"><input name="c" value="x"><button id="b3" data-track-event="Anfrage-Knopf">Anfragen</button></form>'
         . '<script>document.addEventListener("submit",function(e){e.preventDefault();});'
         . 'window.addEventListener("load",function(){setTimeout(function(){["b1","b2","b3"].forEach(function(id,i){setTimeout(function(){document.getElementById(id).click();},i*150);});},200);});</script>'));
     file_put_contents("$dir/gpc.html", $page('GPC', '', '<p>Hallo</p><script>Object.defineProperty(Navigator.prototype, "globalPrivacyControl", {get: function () { return true; }});</script>'));
-    // Wie eine Web-App mit Ankern als Adressen: liest den Anker sofort (vor dem Tracker) und bei hashchange.
+    // Wie eine Web-App mit Ankern als Adressen: Liest den Anker sofort (vor dem Tracker) und bei hashchange.
     file_put_contents("$dir/skip-app.html", $page('Skip-App', '', '<div id="box" style="margin-top:2000px">Box</div>'
         . '<script>var seen = [location.hash]; window.addEventListener("hashchange", function () { seen.push(location.hash); });'
         . 'window.addEventListener("load", function () { setTimeout(function () { document.body.setAttribute("data-app", seen[seen.length - 1]); }, 300); });</script>'));

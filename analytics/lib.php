@@ -1,13 +1,13 @@
 <?php
 require_once __DIR__ . '/version.php';
 require_once __DIR__ . '/pages.php';
-// Vor dem Setup gibt es noch keine config.php: dann mit der Vorlage starten, damit Dashboard
+// Vor dem Setup gibt es noch keine config.php: Dann mit der Vorlage starten, damit Dashboard
 // und Tracker nicht abstürzen. Ein Login ist damit nicht möglich (Platzhalter-Passwort).
 require_once is_file(__DIR__ . '/config.php') ? __DIR__ . '/config.php' : __DIR__ . '/config.example.php';
 
 date_default_timezone_set('UTC');
 
-// Für jede Antwort: nicht in Suchmaschinen, nicht in fremden Seiten einbettbar, Dateityp nicht raten.
+// Für jede Antwort: Nicht in Suchmaschinen, nicht in fremden Seiten einbettbar, Dateityp nicht raten.
 // Steht hier und nicht nur in der .htaccess, weil nicht jeder Server deren Kopfzeilen übernimmt.
 if (PHP_SAPI !== 'cli' && !headers_sent()) {
     header('X-Robots-Tag: noindex, nofollow');
@@ -79,7 +79,7 @@ function analytics_privacy_text($domain, $returning = false) {
     $out = [];
     $out[] = ['h' => 'Webanalyse mit QuietCount'];
     $out[] = ['p' => 'Um zu verstehen, wie unsere Website genutzt wird, und sie zu verbessern, setzen wir die Analyse-Software QuietCount ein. QuietCount läuft auf unserem eigenen Webserver; die erfassten Daten werden dort gespeichert und ' . ($geo ? 'nur für die unten beschriebene Standortabfrage an Dritte übermittelt.' : 'nicht an Dritte übermittelt.')];
-    $out[] = ['p' => 'Beim Aufruf einer Seite werden erfasst: die aufgerufene Adresse' . ($query ? '' : ' (ohne Parameter)') . ' und der Seitentitel, der Zeitpunkt, die Website, von der Sie gekommen sind (Referrer), Kampagnen-Angaben in der Adresse (utm-Parameter), Browser, Betriebssystem und Gerätetyp, Spracheinstellung und Zeitzone des Browsers, Bildschirm- und Fenstergröße, Ladezeiten, Scrolltiefe und Verweildauer, Klicks auf Links, Schaltflächen und Downloads, das Absenden von Formularen (ohne deren Inhalt) sowie technische Fehlermeldungen des Browsers.'];
+    $out[] = ['p' => 'Beim Aufruf einer Seite werden erfasst: Die aufgerufene Adresse' . ($query ? '' : ' (ohne Parameter)') . ' und der Seitentitel, der Zeitpunkt, die Website, von der Sie gekommen sind (Referrer), Kampagnen-Angaben in der Adresse (utm-Parameter), Browser, Betriebssystem und Gerätetyp, Spracheinstellung und Zeitzone des Browsers, Bildschirm- und Fenstergröße, Ladezeiten, Scrolltiefe und Verweildauer, Klicks auf Links, Schaltflächen und Downloads, das Absenden von Formularen (ohne deren Inhalt) sowie technische Fehlermeldungen des Browsers.'];
     $out[] = ['p' => 'Ihre IP-Adresse wird nicht gespeichert. Sie wird beim Aufruf kurz verarbeitet, um daraus das Land zu bestimmen (mit einer Datenbank auf unserem Server, ohne Anfrage bei Dritten) und um pseudonyme Kennungen zu bilden: Aus IP-Adresse, Browserkennung und Datum entsteht mit einem geheimen Schlüssel eine Prüfsumme (Hash), mit der Seitenaufrufe zusammengefasst werden. Aus den gespeicherten Prüfsummen lässt sich die IP-Adresse nicht ablesen.'];
     if ($geo) {
         $out[] = ['p' => 'Um zusätzlich Region und Stadt zu bestimmen, wird Ihre IP-Adresse an den Dienst ' . $geoHost . ' übermittelt. Gespeichert werden nur Land, Region und Stadt, nicht die IP-Adresse.'];
@@ -371,7 +371,7 @@ function analytics_password_fingerprint($hash = null) {
     return substr(hash_hmac('sha256', 'pw|' . $hash, (string)analytics_config('SECRET_SALT', 'change-me')), 0, 32);
 }
 
-// Angemeldet bleiben: nach dem Login merkt sich das Gerät die Anmeldung 30 Tage lang in einem
+// Angemeldet bleiben: Nach dem Login merkt sich das Gerät die Anmeldung 30 Tage lang in einem
 // signierten Cookie, auch wenn der Browser oder die Home-Bildschirm-App geschlossen wird
 // (die PHP-Sitzung allein räumen viele Webhoster nach kurzer Zeit ab). Die Signatur enthält den
 // Passwort-Fingerabdruck: Nach einem Passwortwechsel sind alle gemerkten Geräte abgemeldet.
@@ -595,7 +595,7 @@ function analytics_client_ip() {
         return $cf;
     }
     if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-        // Von rechts lesen: der erste Eintrag, der kein vertrauter Proxy ist, ist der Client.
+        // Von rechts lesen: Der erste Eintrag, der kein vertrauter Proxy ist, ist der Client.
         $parts = array_reverse(array_map('trim', explode(',', (string)$_SERVER['HTTP_X_FORWARDED_FOR'])));
         foreach ($parts as $part) {
             if (!filter_var($part, FILTER_VALIDATE_IP)) break;
@@ -1394,7 +1394,7 @@ function analytics_line_ts($line) {
     return strlen($tsStr) === 25 && substr($tsStr, 19) === '+00:00' ? substr($tsStr, 0, 19) : null;
 }
 
-// Binärsuche in einer zeitlich sortierten Datei: eine Zeilengrenze, vor der nur Zeilen vor $targetStr
+// Binärsuche in einer zeitlich sortierten Datei: Eine Zeilengrenze, vor der nur Zeilen vor $targetStr
 // liegen. Hat eine geprüfte Zeile ein anderes Format, wird vorsichtshalber von vorn gelesen (0).
 function analytics_seek_offset($fh, $size, $targetStr) {
     $lo = 0;
@@ -1452,10 +1452,81 @@ function analytics_iter_event_files($files, $fromTs, $toTs) {
     }
 }
 
-// Die 12 neuesten Einträge für "Letzte Besuche", neueste zuerst (unabhängig von der Dateireihenfolge).
-function analytics_latest_recent($recent) {
-    usort($recent, function ($a, $b) { return $b['_t'] <=> $a['_t']; });
-    return array_slice($recent, 0, 12);
+// ---------- Letzte Besuche ----------
+// Die Karte "Letzte Besuche" zeigt je Besuch (Session) eine Zeile mit Einstiegs- und letzter Seite und
+// auf Klick den Weg durch die Seiten. Jeder Zwischenstand merkt sich dafür die neuesten Besuche und
+// zusätzlich alle Besuche am Rand seines Zeitraums, damit ein Besuch über Mitternacht oder ein
+// Monatsende beim Zusammenfügen wieder vollständig wird (wie bei den Kennzahlen).
+const ANALYTICS_RECENT_VISITS = 5;
+const ANALYTICS_VISIT_STEPS = 20;
+
+function analytics_visit_step(&$steps, $sid, $step) {
+    if (!isset($steps[$sid])) $steps[$sid] = ['s' => [], 'more' => 0];
+    $steps[$sid]['s'][] = $step;
+    if (count($steps[$sid]['s']) > ANALYTICS_VISIT_STEPS) {
+        array_shift($steps[$sid]['s']);
+        $steps[$sid]['more']++;
+    }
+}
+
+// Reihenfolge: Zuletzt aktive Seite zuerst; bei Gleichstand fest, damit Zwischenspeicher und
+// Rechnung ohne ihn dasselbe Ergebnis liefern.
+function analytics_visit_cmp($sa, $a, $sb, $b) {
+    return (($b['last'] ?? 0) <=> ($a['last'] ?? 0)) ?: (($b['first'] ?? 0) <=> ($a['first'] ?? 0)) ?: strcmp((string)$sa, (string)$sb);
+}
+
+// Behält die neuesten Besuche mit Seitenaufruf und alle Besuche, deren Kennung in $keep steht.
+function analytics_visits_trim($visits, $keep = []) {
+    $top = [];
+    foreach ($visits as $sid => $v) if (($v['pv'] ?? 0) > 0) $top[(string)$sid] = $v;
+    uksort($top, function ($x, $y) use ($top) { return analytics_visit_cmp($x, $top[$x], $y, $top[$y]); });
+    $out = array_slice($top, 0, ANALYTICS_RECENT_VISITS, true);
+    foreach ($keep as $sid => $unused) {
+        if (isset($visits[$sid]) && !isset($out[$sid])) $out[$sid] = $visits[$sid];
+    }
+    return $out;
+}
+
+// Zwei Teile desselben Besuchs ($a der frühere) zu einem zusammenfügen.
+function analytics_visit_join($a, $b) {
+    $out = $a;
+    if ($a['first'] === null) { $out['first'] = $b['first']; $out['entry'] = $b['entry']; $out['meta'] = $b['meta']; }
+    if ($b['last'] !== null) { $out['last'] = $b['last']; $out['exit'] = $b['exit']; }
+    $out['pv'] = $a['pv'] + $b['pv'];
+    $out['dur'] = $a['dur'] + $b['dur'];
+    $out['act'] = array_merge($a['act'], $b['act']);
+    $out['g'] = $a['g'] | $b['g'];
+    $steps = array_merge($a['steps'], $b['steps']);
+    $drop = max(0, count($steps) - ANALYTICS_VISIT_STEPS);
+    $out['steps'] = array_slice($steps, $drop);
+    $out['more'] = $a['more'] + $b['more'] + $drop;
+    return $out;
+}
+
+function analytics_visit_meta($first) {
+    if (!is_array($first)) return null;
+    $country = $first['geo']['country'] ?? 'Unbekannt';
+    return [
+        'source' => analytics_recent_source_label($first),
+        'country' => $country,
+        'country_code' => (string)analytics_geo_code_for_name($country),
+        'city' => $first['geo']['city'] ?? 'Unbekannt',
+        'device' => $first['device'] ?? 'Unbekannt',
+        'browser' => $first['browser'] ?? 'Unbekannt',
+    ];
+}
+
+// Beschriftung eines Ereignisses im Weg durch die Seiten, oder '' (wird nicht gezeigt).
+function analytics_visit_event_label($type, $name, $li) {
+    if ($li) {
+        if ($li['kind'] === 'outbound') return 'Link zu ' . $li['name'];
+        if ($li['kind'] === 'downloads') return 'Download: ' . $li['name'];
+        return $li['name'];
+    }
+    if (analytics_should_ignore_event_name($name)) return '';
+    // Einfache Klicks ("Klick: Menü") wären zu viele; Klicks mit eigenem Namen zählen.
+    if ($type === 'click' && ($name === 'Klick' || strpos($name, 'Klick: ') === 0)) return '';
+    return $name;
 }
 
 // Laufender Mittelwert ohne alle Einzelwerte zu speichern: [Summe, Anzahl].
@@ -1572,7 +1643,7 @@ function analytics_is_not_found($e) {
     return ($e['type'] ?? '') === 'pageview' && (($e['event']['category'] ?? '') === '404');
 }
 
-// Herkunft eines 404-Aufrufs: interne Seite (kaputter Link auf der eigenen Website), andere Website oder direkt.
+// Herkunft eines 404-Aufrufs: Interne Seite (kaputter Link auf der eigenen Website), andere Website oder direkt.
 function analytics_not_found_source($e) {
     $ref = (string)($e['referrer'] ?? '');
     if ($ref === '') return 'Direkt / unbekannt';
@@ -1656,7 +1727,7 @@ function analytics_goal_matches($goal, $type, $value) {
     return strcasecmp($value, $want) === 0 || strcasecmp($value, analytics_event_label($want)) === 0;
 }
 
-// Ziel-Bits eines Events: sein Name wie unter "Events & Klicks" und, bei Links, der Eintrag
+// Ziel-Bits eines Events: Sein Name wie unter "Events & Klicks" und, bei Links, der Eintrag
 // aus den Karten "Ausgehende Links", "Downloads" und "E-Mail & Telefon" (z. B. "Telefon: +49…").
 function analytics_event_goal_bits($goals, $e, $name) {
     $bits = analytics_goal_bits($goals, 'event', $name);
@@ -1799,10 +1870,63 @@ function analytics_filter_by_sessions($events, $ids) {
 // $window: Zeitraum, in dem geprüft wird, ob eine Sitzung passt. Er reicht bei Monatsstücken etwas über
 // die Monatsgrenze, damit ein Besuch über Mitternacht in beiden Monaten gleich beurteilt wird.
 function analytics_filtered_events($fromTs, $toTs, $filters, $goals, $tz, $window = null) {
-    if (!$filters) return analytics_iter_events($fromTs, $toTs);
+    if (!$filters) return analytics_counted_events($fromTs, $toTs);
     $window = $window ?: [$fromTs, $toTs];
-    $ids = analytics_filter_session_ids(analytics_iter_events($window[0], $window[1]), $filters, $goals, $tz);
-    return analytics_filter_by_sessions(analytics_iter_events($fromTs, $toTs), $ids);
+    $ids = analytics_filter_session_ids(analytics_counted_events($window[0], $window[1]), $filters, $goals, $tz);
+    return analytics_filter_by_sessions(analytics_counted_events($fromTs, $toTs), $ids);
+}
+
+// ---------- Ausgeblendete Länder ----------
+// Integration → Ausschlüsse: Besuche aus diesen Ländern zählen in keiner Auswertung mit (Dashboard,
+// Teilen-Link, CSV-Export). Gespeichert bleiben sie trotzdem; wird ein Land wieder herausgenommen,
+// ist alles wieder da, auch rückwirkend.
+const ANALYTICS_MAX_EXCLUDED_COUNTRIES = 60;
+
+function analytics_clean_country_codes($codes) {
+    $out = [];
+    foreach ((array)$codes as $c) {
+        $c = strtoupper(trim((string)$c));
+        if (preg_match('/^[A-Z]{2}$/', $c)) $out[$c] = true;
+    }
+    $out = array_keys($out);
+    sort($out);
+    return array_slice($out, 0, ANALYTICS_MAX_EXCLUDED_COUNTRIES);
+}
+
+function analytics_excluded_countries() {
+    return analytics_clean_country_codes(defined('EXCLUDED_COUNTRIES') && is_array(EXCLUDED_COUNTRIES) ? EXCLUDED_COUNTRIES : []);
+}
+
+// Ländercode eines gespeicherten Eintrags ('' = unbekannt).
+function analytics_event_country_code($e) {
+    $code = strtoupper((string)($e['geo']['country_code'] ?? ''));
+    if (preg_match('/^[A-Z]{2}$/', $code)) return $code;
+    return analytics_geo_code_for_name($e['geo']['country'] ?? '');
+}
+
+function analytics_without_countries($events, $codes) {
+    $skip = array_flip($codes);
+    foreach ($events as $e) {
+        if (!isset($skip[analytics_event_country_code($e)])) yield $e;
+    }
+}
+
+// Alle Einträge eines Zeitraums, die in der Auswertung mitzählen.
+function analytics_counted_events($fromTs = null, $toTs = null) {
+    $codes = analytics_excluded_countries();
+    $events = analytics_iter_events($fromTs, $toTs);
+    return $codes ? analytics_without_countries($events, $codes) : $events;
+}
+
+// Deutscher Name zu einem Ländercode, für Anzeige und Auswahl.
+function analytics_country_name_de($code) {
+    $de = analytics_geo_country_names_de();
+    $en = analytics_geo_country_names();
+    return (string)($de[$code] ?? ($en[$code] ?? $code));
+}
+
+function analytics_excluded_countries_info() {
+    return array_map(function ($c) { return ['code' => $c, 'name' => analytics_country_name_de($c)]; }, analytics_excluded_countries());
 }
 
 // ---------- Auswertung ----------
@@ -1904,6 +2028,7 @@ function analytics_stats_collect($events, $tz = 'UTC', $seriesMode = 'day', $goa
     $acc = $st['acc'];
     $sessions = [];
     $seriesVisitors = [];
+    $visitSteps = [];
 
     foreach ($events as $e) {
         $e = analytics_clean_stored_event($e);
@@ -1964,18 +2089,7 @@ function analytics_stats_collect($events, $tz = 'UTC', $seriesMode = 'day', $goa
             if (isset($m['cls']) && is_numeric($m['cls'])) analytics_acc_add($acc['cls'], $m['cls']);
             if (isset($m['inp']) && is_numeric($m['inp'])) analytics_acc_add($acc['inp'], $m['inp']);
 
-            $st['recent'][] = [
-                '_t' => $t,
-                'time' => date('Y-m-d H:i', $t),
-                'path' => $path,
-                'source' => analytics_recent_source_label($e),
-                'country' => $e['geo']['country'] ?? 'Unbekannt',
-                'country_code' => !empty($e['geo']['country_code']) ? $e['geo']['country_code'] : analytics_geo_code_for_name($e['geo']['country'] ?? ''),
-                'city' => $e['geo']['city'] ?? 'Unbekannt',
-                'device' => $e['device'] ?? 'Unbekannt',
-                'browser' => $e['browser'] ?? 'Unbekannt',
-            ];
-            if (count($st['recent']) > 48) $st['recent'] = analytics_latest_recent($st['recent']);
+            analytics_visit_step($visitSteps, $sid, [$t, 'p', $path]);
         } elseif ($type === 'pageleave') {
             $m = $e['metrics'] ?? [];
             if (isset($m['duration']) && is_numeric($m['duration'])) {
@@ -1994,6 +2108,8 @@ function analytics_stats_collect($events, $tz = 'UTC', $seriesMode = 'day', $goa
                 analytics_inc($c['events'], $name);
             }
             if ($goals) $sessions[$sid]['g'] |= analytics_event_goal_bits($goals, $e, $name);
+            $stepLabel = analytics_visit_event_label($type, $name, $li);
+            if ($stepLabel !== '') analytics_visit_step($visitSteps, $sid, [$t, 'e', analytics_truncate($stepLabel, 160)]);
         } elseif ($type === 'error') {
             $msg = $e['error']['message'] ?? 'JavaScript Error';
             analytics_inc($c['errors'], $msg);
@@ -2025,7 +2141,21 @@ function analytics_stats_collect($events, $tz = 'UTC', $seriesMode = 'day', $goa
     }
     $st['span'] = $bounds;
 
-    $st['recent'] = analytics_latest_recent($st['recent']);
+    // Letzte Besuche: Die neuesten und die am Rand des Zeitraums (siehe analytics_visits_trim).
+    $order = [];
+    foreach ($sessions as $sid => $s) if ($s['pageviews'] > 0) $order[(string)$sid] = ['last' => $s['last'], 'first' => $s['first']];
+    uksort($order, function ($x, $y) use ($order) { return analytics_visit_cmp($x, $order[$x], $y, $order[$y]); });
+    $pick = array_slice($order, 0, ANALYTICS_RECENT_VISITS, true) + $st['edge_start'] + $st['edge_end'];
+    foreach ($pick as $sid => $unused) {
+        if (!isset($sessions[$sid])) continue;
+        $s = $sessions[$sid];
+        $st['recent'][(string)$sid] = [
+            'first' => $s['first'], 'last' => $s['last'], 'entry' => $s['entry_path'], 'exit' => $s['last_path'],
+            'pv' => $s['pageviews'], 'dur' => $s['duration'], 'act' => $s['activity'], 'g' => $s['g'],
+            'steps' => $visitSteps[$sid]['s'] ?? [], 'more' => $visitSteps[$sid]['more'] ?? 0,
+            'meta' => analytics_visit_meta($s['first_event']),
+        ];
+    }
     date_default_timezone_set($origTz);
     return $st;
 }
@@ -2065,7 +2195,8 @@ function analytics_stats_merge($a, $b) {
     for ($d = 0; $d < 7; $d++) {
         for ($h = 0; $h < 24; $h++) $a['heat'][$d][$h] += $b['heat'][$d][$h] ?? 0;
     }
-    $a['recent'] = analytics_latest_recent(array_merge($a['recent'], $b['recent']));
+    $visits = $a['recent'];
+    foreach ($b['recent'] as $sid => $v) $visits[$sid] = isset($visits[$sid]) ? analytics_visit_join($visits[$sid], $v) : $v;
     $a['sessions'] += $b['sessions'];
     $a['bounces'] += $b['bounces'];
     $a['dur'][0] += $b['dur'][0];
@@ -2090,6 +2221,7 @@ function analytics_stats_merge($a, $b) {
     if (($a['span'] ?? null) === null) $edgeStart += ($b['edge_start'] ?? []);
     $a['edge_start'] = $edgeStart;
     $a['edge_end'] = $b['edge_end'] ?? [];
+    $a['recent'] = analytics_visits_trim($visits, $a['edge_start'] + $a['edge_end']);
     $a['span'] = [($a['span'][0] ?? ($b['span'][0] ?? null)), ($b['span'][1] ?? ($a['span'][1] ?? null))];
     if ($a['span'][0] === null && $a['span'][1] === null) $a['span'] = null;
     return $a;
@@ -2134,7 +2266,27 @@ function analytics_stats_output($st, $fromTs, $toTs, $demo = false, $tz = 'UTC',
     usort($slowOut, function ($a, $b) { return ($b['value'] <=> $a['value']) ?: strcmp($a['label'], $b['label']); });
     $slowOut = array_slice($slowOut, 0, 5);
 
-    $recent = array_map(function ($r) { unset($r['_t']); return $r; }, analytics_latest_recent($st['recent']));
+    $recent = [];
+    $nowTs = time();
+    foreach (array_slice(analytics_visits_trim($st['recent']), 0, ANALYTICS_RECENT_VISITS, true) as $sid => $v) {
+        $goalNames = [];
+        foreach ($goals as $i => $g) if ($v['g'] & (1 << $i)) $goalNames[] = $g['name'];
+        $recent[] = [
+            'id' => substr(md5('visit|' . $sid), 0, 12),
+            'time' => date('Y-m-d H:i', $v['last']),
+            'start' => date('Y-m-d H:i', $v['first']),
+            'entry' => (string)$v['entry'],
+            'exit' => (string)$v['exit'],
+            'pageviews' => (int)$v['pv'],
+            'duration' => (int)round(max((float)$v['dur'], analytics_active_seconds($v['act']))),
+            'live' => $v['last'] >= $nowTs - 300 && $v['last'] <= $nowTs,
+            'goals' => $goalNames,
+            'more' => (int)$v['more'],
+            'steps' => array_map(function ($s) {
+                return $s[1] === 'p' ? ['time' => date('Y-m-d H:i', $s[0]), 'path' => (string)$s[2]] : ['time' => date('Y-m-d H:i', $s[0]), 'event' => (string)$s[2]];
+            }, $v['steps']),
+        ] + ($v['meta'] ?: ['source' => 'Direkt', 'country' => 'Unbekannt', 'country_code' => '', 'city' => 'Unbekannt', 'device' => 'Unbekannt', 'browser' => 'Unbekannt']);
+    }
     $sessionCount = (int)$st['sessions'];
     $c = $st['c'];
     $acc = $st['acc'];
@@ -2224,7 +2376,7 @@ function analytics_stats_output($st, $fromTs, $toTs, $demo = false, $tz = 'UTC',
     ];
 }
 
-// Für Beispieldaten und einfache Aufrufe: alles in einem Schritt.
+// Für Beispieldaten und einfache Aufrufe: Alles in einem Schritt.
 function analytics_build_stats($events, $fromTs, $toTs, $demo = false, $tz = 'UTC', $seriesMode = 'day', $goals = []) {
     return analytics_stats_output(analytics_stats_collect($events, $tz, $seriesMode, $goals), $fromTs, $toTs, $demo, $tz, $seriesMode, $goals);
 }
@@ -2235,13 +2387,13 @@ function analytics_build_stats($events, $fromTs, $toTs, $demo = false, $tz = 'UT
 // laufenden) jedes abgeschlossenen Tages einmal berechnet und in data/cache/ abgelegt; frisch gerechnet
 // wird nur der Rest, meist der heutige Tag. Besuche über Mitternacht oder das Monatsende fügt
 // analytics_stats_merge wieder zusammen. Der Schlüssel enthält Zeitraum, Zeitzone, Filter, Ziele,
-// Einstellungen und die Datendateien: abgeschlossene Monatsdateien mit Größe und Änderungszeit, die
+// Einstellungen und die Datendateien: Abgeschlossene Monatsdateien mit Größe und Änderungszeit, die
 // laufende Monatsdatei nur mit Namen. In die laufende Datei kommen nur noch neue Events (mit der
 // aktuellen Uhrzeit), vergangene Tage ändern sich darin also nicht mehr; der Eintrag gilt, solange
 // sie nicht kleiner geworden ist als beim Speichern (siehe analytics_stats_cache_get).
 // Ändert sich die Auswertung selbst (andere Zahlen aus denselben Events), ANALYTICS_STATS_CACHE_FORMAT
 // erhöhen, sonst bleiben alte Zwischenstände gültig, auch über Updates hinweg.
-const ANALYTICS_STATS_CACHE_FORMAT = 6;
+const ANALYTICS_STATS_CACHE_FORMAT = 7;
 const ANALYTICS_STATS_CACHE_MAX_FILES = 1500;
 // Ein Abschnitt gilt erst als abgeschlossen, wenn sein Ende so viele Sekunden zurückliegt (laufende Schreibvorgänge).
 const ANALYTICS_STATS_CACHE_SETTLE = 120;
@@ -2295,7 +2447,7 @@ function analytics_cache_segments($fromTs, $toTs, $tz, $closedBefore) {
     return $out;
 }
 
-// Datendateien eines Abschnitts: abgeschlossene Monate mit Größe und Änderungszeit, die laufende
+// Datendateien eines Abschnitts: Abgeschlossene Monate mit Größe und Änderungszeit, die laufende
 // (und spätere) Monatsdatei nur mit Größe, die beim Lesen höchstens gewachsen sein darf.
 function analytics_stats_cache_files($window) {
     $closed = [];
@@ -2322,6 +2474,7 @@ function analytics_stats_cache_key($fromTs, $toTs, $tz, $filters, $goals, $windo
         ANALYTICS_STATS_CACHE_FORMAT, (int)$fromTs, (int)$toTs, $tz, $filters, $goals, $files,
         $window === [(int)$fromTs, (int)$toTs] ? null : [(int)$window[0], (int)$window[1]],
         (string)analytics_config('PROJECT_DOMAIN', ''), (bool)analytics_config('TREAT_SUBDOMAINS_AS_INTERNAL', false), (bool)analytics_config('ENABLE_GEO_LOOKUP', false),
+        analytics_excluded_countries(),
     ]));
 }
 
@@ -2365,7 +2518,7 @@ function analytics_stats_cache_clear() {
     return $removed;
 }
 
-// Zwischenstand für einen Zeitraum: abgeschlossene Monate und Tage aus dem Zwischenspeicher, der Rest frisch.
+// Zwischenstand für einen Zeitraum: Abgeschlossene Monate und Tage aus dem Zwischenspeicher, der Rest frisch.
 function analytics_stats_for_range($fromTs, $toTs, $tz, $seriesMode, $filters = [], $goals = []) {
     $groups = [];
     if ($seriesMode !== 'hour' && analytics_stats_cache_enabled()) {
@@ -2383,7 +2536,7 @@ function analytics_stats_for_range($fromTs, $toTs, $tz, $seriesMode, $filters = 
     $total = null;
     foreach ($groups as $g) {
         $part = null;
-        // Mit Filtern zählt die ganze Sitzung: auch die Minuten im Nachbarmonat (innerhalb des Zeitraums).
+        // Mit Filtern zählt die ganze Sitzung: Auch die Minuten im Nachbarmonat (innerhalb des Zeitraums).
         $window = $filters ? [max((int)$fromTs, $g[0] - ANALYTICS_SESSION_EDGE), min((int)$toTs, $g[1] + ANALYTICS_SESSION_EDGE)] : [$g[0], $g[1]];
         $files = $g[2] !== null ? analytics_stats_cache_files($window) : null;
         $key = $files ? analytics_stats_cache_key($g[0], $g[1], $tz, $filters, $goals, $window, $files) : '';
@@ -2397,7 +2550,7 @@ function analytics_stats_for_range($fromTs, $toTs, $tz, $seriesMode, $filters = 
     return $total ?? analytics_stats_empty();
 }
 
-// $seed: andere Werte ergeben eine andere, aber stabile Beispielreihe (z. B. für den Vorzeitraum).
+// $seed: Andere Werte ergeben eine andere, aber stabile Beispielreihe (z. B. für den Vorzeitraum).
 function analytics_demo_events($fromTs, $toTs, $seed = 23) {
     mt_srand((int)$seed);
     $pages = ['/', '/leistungen', '/preise', '/kontakt', '/blog', '/blog/analytics', '/about', '/demo'];
@@ -2727,7 +2880,7 @@ function analytics_update_rmdir($dir) {
     @rmdir($dir);
 }
 
-// Schreibt eine Datei möglichst atomar: erst daneben, dann umbenennen.
+// Schreibt eine Datei möglichst atomar: Erst daneben, dann umbenennen.
 function analytics_update_put($target, $content) {
     $dir = dirname($target);
     if (!is_dir($dir) && !@mkdir($dir, 0755, true)) return false;

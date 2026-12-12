@@ -114,7 +114,7 @@ function integration_config_content($settings) {
     $dashboardPassword = defined('DASHBOARD_PASSWORD') ? (string) DASHBOARD_PASSWORD : '';
     $dashboardPasswordHash = defined('DASHBOARD_PASSWORD_HASH') ? (string) DASHBOARD_PASSWORD_HASH : '';
     if (!empty($settings['password_hash'])) {
-        // Neues Passwort: nur der Hash wird gespeichert, ein altes Klartext-Passwort entfällt.
+        // Neues Passwort: Nur der Hash wird gespeichert, ein altes Klartext-Passwort entfällt.
         $dashboardPassword = '';
         $dashboardPasswordHash = (string)$settings['password_hash'];
     }
@@ -128,6 +128,7 @@ function integration_config_content($settings) {
     $goals = array_key_exists('goals', $settings) ? $settings['goals'] : analytics_goals();
     $goals = array_values(array_map(function ($g) { return ['name' => (string)$g['name'], 'type' => $g['type'] === 'event' ? 'event' : 'page', 'value' => (string)$g['value']]; }, $goals));
     $shareToken = array_key_exists('share_token', $settings) ? (string)$settings['share_token'] : analytics_share_token();
+    $excludedCountries = analytics_clean_country_codes(array_key_exists('excluded_countries', $settings) ? $settings['excluded_countries'] : analytics_excluded_countries());
 
     return "<?php\n\ndeclare(strict_types=1);\n\n" .
         "const ANALYTICS_VERSION = " . integration_quote(QUIETCOUNT_VERSION) . ";\n" .
@@ -162,6 +163,7 @@ function integration_config_content($settings) {
         "const UPDATE_CHECK = " . ($settings['update_check'] ? 'true' : 'false') . ";\n\n" .
         "const GOALS = " . var_export($goals, true) . ";\n" .
         "const SHARE_TOKEN = " . integration_quote($shareToken) . ";\n" .
+        "const EXCLUDED_COUNTRIES = " . var_export($excludedCountries, true) . ";\n" .
         "?>\n";
 }
 
@@ -182,7 +184,7 @@ function integration_current_settings() {
     ];
 }
 
-// Schreibt config.php sicher neu: erst Backup, dann temporäre Datei, dann austauschen.
+// Schreibt config.php sicher neu: Erst Backup, dann temporäre Datei, dann austauschen.
 function integration_write_config($settings, $configFile, $backupDir, &$errors) {
     if (!integration_backup_config($configFile, $backupDir, $errors)) return false;
     $tmp = $configFile . '.tmp';
@@ -324,6 +326,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['
     }
 }
 
+// Länder ausblenden und wieder zeigen. Auch aus dem Dashboard (Länder-Karte) mit ajax=1: Antwort als JSON.
+$excludeErrors = [];
+$excludeFlash = (string)($_GET['excluded'] ?? '');
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['exclude_add', 'exclude_remove'], true)) {
+    $ajax = ($_POST['ajax'] ?? '') === '1';
+    $code = strtoupper(trim((string)($_POST['country'] ?? '')));
+    $list = analytics_excluded_countries();
+    if (!hash_equals($_SESSION['integration_csrf'] ?? '', (string)($_POST['csrf'] ?? ''))) {
+        $excludeErrors[] = 'Sicherheitsprüfung fehlgeschlagen. Bitte Seite neu laden.';
+    } elseif (!is_writable($configFile)) {
+        $excludeErrors[] = 'config.php ist nicht beschreibbar.';
+    } elseif (!preg_match('/^[A-Z]{2}$/', $code) || !isset(analytics_geo_country_names()[$code])) {
+        $excludeErrors[] = 'Bitte ein Land auswählen.';
+    } elseif ($_POST['action'] === 'exclude_add') {
+        if (in_array($code, $list, true)) $excludeErrors[] = analytics_country_name_de($code) . ' ist schon ausgeblendet.';
+        elseif (count($list) >= ANALYTICS_MAX_EXCLUDED_COUNTRIES) $excludeErrors[] = 'Es sind höchstens ' . ANALYTICS_MAX_EXCLUDED_COUNTRIES . ' Länder möglich.';
+        else $list[] = $code;
+    } else {
+        $list = array_values(array_diff($list, [$code]));
+    }
+    $written = false;
+    if (!$excludeErrors) {
+        $settings = integration_current_settings();
+        $settings['excluded_countries'] = $list;
+        $written = integration_write_config($settings, $configFile, $backupDir, $excludeErrors);
+    }
+    if ($ajax) {
+        $list = analytics_clean_country_codes($list);
+        analytics_json_response($written
+            ? ['ok' => true, 'excluded_countries' => array_map(function ($c) { return ['code' => $c, 'name' => analytics_country_name_de($c)]; }, $list)]
+            : ['ok' => false, 'error' => implode(' ', $excludeErrors)], $written ? 200 : 400);
+    }
+    if ($written) {
+        header('Location: ' . quietcount_page_url('integration', '?excluded=' . ($_POST['action'] === 'exclude_add' ? 'added' : 'removed') . '&country=' . $code . '#ausschluesse'));
+        exit;
+    }
+}
+
 // Teilen-Link erzeugen oder ausschalten.
 $shareErrors = [];
 $shareFlash = (string)($_GET['shared'] ?? '');
@@ -342,7 +382,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['
     }
 }
 
-// Gefahrenzone: alle Statistiken löschen oder alles zurücksetzen. Vorher immer ein Backup.
+// Gefahrenzone: Alle Statistiken löschen oder alles zurücksetzen. Vorher immer ein Backup.
 $dangerErrors = [];
 $dangerScope = 'stats';
 $dangerFlash = $_SESSION['danger_flash'] ?? null;
@@ -501,7 +541,7 @@ $systemChecks = [
     ['Aktuelle Dateigröße', file_exists($currentEventsFile) ? number_format(filesize($currentEventsFile) / 1024, 1, ',', '.') . ' KB' : '0 KB', true],
     ['Letztes Event', integration_last_event_time(), true],
 ];
-// Geheimer Schlüssel (SECRET_SALT, schützt Besucher-Kennungen und Login-Cookies): nur zeigen, wenn noch der Standardwert drin ist.
+// Geheimer Schlüssel (SECRET_SALT, schützt Besucher-Kennungen und Login-Cookies): Nur zeigen, wenn noch der Standardwert drin ist.
 if (!integration_salt_is_custom()) $systemChecks[] = ['Geheimer Schlüssel', 'Standardwert – in config.php bei SECRET_SALT eine lange Zufallsfolge eintragen', false];
 // Update per Klick nur zeigen, wenn es auf diesem Webspace nicht geht.
 if ($oneClickProblems = analytics_self_update_problems()) $systemChecks[] = ['Update per Klick', 'nicht möglich: ' . implode(' ', $oneClickProblems), false];
@@ -569,6 +609,16 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
 .pair-row>.card{height:100%;min-width:0}
 .pair-row>.card>.card-inner{height:100%;display:flex;flex-direction:column}
 .goal-list{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.exclude-chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.exclude-empty{font-size:13px;color:var(--faint)}
+.exclude-chip{display:inline-flex;align-items:center;gap:8px;margin:0;padding:4px 4px 4px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:13.5px;color:var(--ink)}
+.exclude-flag{font-size:15px;line-height:1}
+.exclude-chip button{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;font-size:11px}
+.exclude-chip button:hover,.exclude-chip button:focus-visible{background:var(--line-soft);color:var(--ink)}
+.exclude-form{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-top:16px}
+.exclude-field{flex:1 1 260px;max-width:420px}
+.exclude-field .form-label{margin:0 0 6px}
+.exclude-hint{margin-top:12px}
 .goal-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--card)}
 .goal-item>.bi{font-size:18px;color:var(--ink);flex:0 0 auto}
 .goal-text{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
@@ -651,7 +701,7 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
       <div class="update-banner-icon"><i class="bi bi-check-circle"></i></div>
       <div class="update-banner-text">
         <strong>QuietCount wurde auf <?php echo integration_h($updateFlash['to']); ?> aktualisiert</strong> <span class="update-banner-current">vorher: <?php echo integration_h($updateFlash['from']); ?></span>
-        <small>Die bisherige Version ist gesichert in <code>analytics/backup/<?php echo integration_h($updateFlash['rollback']); ?></code>.<br>Falls sich der Tracker geändert hat: im Tracking-Code auf der Website <code>tracker.js?v=<?php echo integration_h(QUIETCOUNT_VERSION); ?></code> eintragen (das WordPress-Plugin erledigt das automatisch).</small>
+        <small>Die bisherige Version ist gesichert in <code>analytics/backup/<?php echo integration_h($updateFlash['rollback']); ?></code>.<br>Falls sich der Tracker geändert hat: Im Tracking-Code auf der Website <code>tracker.js?v=<?php echo integration_h(QUIETCOUNT_VERSION); ?></code> eintragen (das WordPress-Plugin erledigt das automatisch).</small>
       </div>
     </div>
     <?php endif; ?>
@@ -663,7 +713,7 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
         <strong>QuietCount <?php echo integration_h($rel['version']); ?> ist verfügbar</strong> <span class="update-banner-current">installiert: <?php echo integration_h(QUIETCOUNT_VERSION); ?></span>
         <?php if ($updateErrors && !$updateOneClick): ?><div class="settings-alert err"><?php echo integration_h(implode(' ', $updateErrors)); ?></div><?php endif; ?>
         <?php if (!$updateOneClick): ?>
-        <small>Update: den Ordner <code>analytics</code> ersetzen, <code>config.php</code>, <code>data/</code> und <code>backup/</code> bleiben erhalten. Details in den Release-Notizen.<?php if ($updateProblems): ?> Update per Klick ist hier nicht möglich: <?php echo integration_h(implode(' ', $updateProblems)); ?><?php endif; ?></small>
+        <small>Update: Den Ordner <code>analytics</code> ersetzen, <code>config.php</code>, <code>data/</code> und <code>backup/</code> bleiben erhalten. Details in den Release-Notizen.<?php if ($updateProblems): ?> Update per Klick ist hier nicht möglich: <?php echo integration_h(implode(' ', $updateProblems)); ?><?php endif; ?></small>
         <?php endif; ?>
       </div>
       <div class="update-banner-actions">
@@ -781,6 +831,49 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
       </div></article>
       </div>
 
+      <?php
+        $excludedNow = analytics_excluded_countries();
+        // Länder aus den Daten der letzten 90 Tage, meiste Besuche zuerst (ausgeblendete fehlen dort ohnehin).
+        $seenCountries = [];
+        $exTz = (string)analytics_config('DASHBOARD_TIMEZONE', 'UTC');
+        $exSt = analytics_stats_for_range(time() - 90 * 86400, time(), @timezone_open($exTz) ? $exTz : 'UTC', 'day', [], analytics_goals());
+        foreach ($exSt['c']['countries'] ?? [] as $name => $count) {
+            $code = analytics_geo_code_for_name($name);
+            if ($code !== '' && $count > 0 && !in_array($code, $excludedNow, true)) $seenCountries[$code] = ($seenCountries[$code] ?? 0) + (int)$count;
+        }
+        arsort($seenCountries);
+        unset($exSt);
+        $allCountries = [];
+        foreach (array_keys(analytics_geo_country_names()) as $code) if (!in_array($code, $excludedNow, true)) $allCountries[$code] = analytics_country_name_de($code);
+        if (class_exists('Collator')) { $coll = new Collator('de_DE'); uasort($allCountries, function ($a, $b) use ($coll) { return $coll->compare($a, $b); }); }
+        else uasort($allCountries, function ($a, $b) { return strcmp(strtr($a, ['Ä' => 'A', 'Ö' => 'O', 'Ü' => 'U', 'ä' => 'a', 'ö' => 'o', 'ü' => 'u']), strtr($b, ['Ä' => 'A', 'Ö' => 'O', 'Ü' => 'U', 'ä' => 'a', 'ö' => 'o', 'ü' => 'u'])); });
+        $flag = function ($code) { return '&#' . (127397 + ord($code[0])) . ';&#' . (127397 + ord($code[1])) . ';'; };
+        $flashCountry = strtoupper((string)($_GET['country'] ?? ''));
+        $flashName = preg_match('/^[A-Z]{2}$/', $flashCountry) ? analytics_country_name_de($flashCountry) : '';
+      ?>
+      <article class="card wide-card" id="ausschluesse"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-eye-slash"></i> Ausschlüsse</h2><span class="card-subtitle">Länder, die nicht mitzählen</span></div>
+        <?php if ($excludeFlash === 'added'): ?><div class="settings-alert ok"><i class="bi bi-check-circle"></i> <?php echo integration_h($flashName); ?> ist ausgeblendet. Das Dashboard rechnet ab sofort ohne, auch rückwirkend.</div><?php elseif ($excludeFlash === 'removed'): ?><div class="settings-alert ok"><i class="bi bi-check-circle"></i> <?php echo integration_h($flashName); ?> zählt wieder mit, auch rückwirkend.</div><?php endif; ?>
+        <?php if ($excludeErrors): ?><div class="settings-alert err"><?php echo integration_h(implode(' ', $excludeErrors)); ?></div><?php endif; ?>
+        <p class="integration-note">Besuche aus diesen Ländern zählen in keiner Zahl mit: Nicht im Dashboard, nicht im Teilen-Link und nicht im CSV-Export. Gespeichert bleiben sie trotzdem. Nimmst du ein Land wieder heraus, ist alles wieder da, auch für vergangene Tage. Praktisch gegen Bots aus Ländern, aus denen sonst niemand deine Website besucht. Echte Besucher von dort verschwinden allerdings mit.</p>
+        <div class="exclude-chips">
+          <?php if (!$excludedNow): ?><span class="exclude-empty">Noch keine Länder ausgeblendet.</span><?php endif; ?>
+          <?php foreach ($excludedNow as $code): ?>
+          <form method="post" action="<?php echo integration_h(quietcount_page_url('integration')); ?>#ausschluesse" class="exclude-chip"><input type="hidden" name="action" value="exclude_remove"><input type="hidden" name="csrf" value="<?php echo integration_h($csrfToken); ?>"><input type="hidden" name="country" value="<?php echo integration_h($code); ?>"><span class="exclude-flag" aria-hidden="true"><?php echo $flag($code); ?></span><span><?php echo integration_h(analytics_country_name_de($code)); ?></span><button type="submit" aria-label="<?php echo integration_h(analytics_country_name_de($code)); ?> wieder mitzählen" title="Wieder mitzählen"><i class="bi bi-x-lg"></i></button></form>
+          <?php endforeach; ?>
+        </div>
+        <?php if (count($excludedNow) < ANALYTICS_MAX_EXCLUDED_COUNTRIES): ?>
+        <form method="post" action="<?php echo integration_h(quietcount_page_url('integration')); ?>#ausschluesse" class="exclude-form"><input type="hidden" name="action" value="exclude_add"><input type="hidden" name="csrf" value="<?php echo integration_h($csrfToken); ?>">
+          <div class="exclude-field"><label class="form-label" for="exclude_country">Land ausblenden</label><select class="form-control" id="exclude_country" name="country" required>
+            <option value="">Land wählen …</option>
+            <?php if ($seenCountries): ?><optgroup label="In deinen Daten (letzte 90 Tage)"><?php foreach ($seenCountries as $code => $count): ?><option value="<?php echo integration_h($code); ?>"><?php echo integration_h(analytics_country_name_de($code) . ' (' . number_format($count, 0, ',', '.') . ')'); ?></option><?php endforeach; ?></optgroup><?php endif; ?>
+            <optgroup label="Alle Länder"><?php foreach ($allCountries as $code => $name): ?><option value="<?php echo integration_h($code); ?>"><?php echo integration_h($name); ?></option><?php endforeach; ?></optgroup>
+          </select></div>
+          <button class="btn btn-primary" type="submit"><i class="bi bi-eye-slash"></i> Ausblenden</button>
+        </form>
+        <p class="integration-note exclude-hint">Schneller geht es im Dashboard: In der Karte „Länder“ blendet das <i class="bi bi-eye-slash" aria-label="Auge"></i> rechts in einer Zeile das Land aus. Am Computer erscheint es beim Überfahren der Zeile.</p>
+        <?php endif; ?>
+      </div></article>
+
       <article class="card wide-card" id="status"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-list-check"></i> Systemstatus</h2><?php if (analytics_update_check_enabled()): ?><form method="post" action="<?php echo integration_h(quietcount_page_url('integration')); ?>" class="status-check-form"><input type="hidden" name="action" value="update_check_now"><input type="hidden" name="csrf" value="<?php echo integration_h($csrfToken); ?>"><button class="btn btn-sm" type="submit"><i class="bi bi-arrow-clockwise"></i> Jetzt nach Updates suchen</button></form><?php else: ?><span class="card-subtitle">Server & Dateien</span><?php endif; ?></div>
         <?php if ($updateCheckedNow): ?><div class="settings-alert <?php echo $updateStatus['state'] === 'unknown' ? 'err' : 'ok'; ?>"><?php echo $updateStatus['state'] === 'available' ? 'QuietCount ' . integration_h($updateStatus['release']['version']) . ' ist verfügbar, siehe Hinweis oben.' : ($updateStatus['state'] === 'current' ? 'Geprüft: QuietCount ' . integration_h(QUIETCOUNT_VERSION) . ' ist aktuell.' : 'GitHub ist gerade nicht erreichbar. Bitte später erneut versuchen.'); ?></div><?php endif; ?><table class="table integration-status-table"><thead><tr><th>Check</th><th>Wert</th><th>Status</th></tr></thead><tbody><?php foreach ($systemChecks as $c): ?><tr><td><?php echo integration_h($c[0]); ?></td><td><?php echo integration_h((string)$c[1]); ?></td><td><?php echo $c[2] ? '<span class="badge badge-success"><i class="bi bi-check-circle"></i> OK</span>' : '<span class="badge badge-danger"><i class="bi bi-x-circle"></i> Prüfen</span>'; ?></td></tr><?php endforeach; ?></tbody></table>
         <?php $statusProblem = false; foreach ($systemChecks as $c) { if (!$c[2] && in_array($c[0], ['Data-Ordner', 'Aktuelle Events-Datei', 'Backup-Ordner', 'Update per Klick'], true)) { $statusProblem = true; break; } } ?>
@@ -841,7 +934,7 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
   if(backdrop){ backdrop.addEventListener('click', closeMenu); }
   document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeMenu(); });
   document.querySelectorAll('.nav a').forEach(function(a){ a.addEventListener('click', closeMenu); });
-  // "Dieses Gerät nicht zählen": derselbe Speicher wie der Tracker, wirkt daher nur, wenn das Dashboard
+  // "Dieses Gerät nicht zählen": Derselbe Speicher wie der Tracker, wirkt daher nur, wenn das Dashboard
   // unter derselben Adresse läuft wie die Website (inklusive www).
   var ignore = document.getElementById('deviceIgnore');
   if (ignore) {

@@ -1,5 +1,11 @@
 # Änderungen
 
+## Unveröffentlicht
+
+- „Letzte Besuche“ zeigt jetzt wirklich Besuche statt einzelner Seitenaufrufe: Je Besuch eine Zeile mit Einstiegsseite → letzter Seite, Zahl der Seiten, Dauer, Ort, Quelle und Browser. Ein Klick zeigt den Weg durch die Seiten mit Uhrzeit, samt gesendeten Formularen, Downloads, E-Mail- und Telefon-Links und Links zu anderen Websites. Laufende Besuche tragen „live“, erreichte Ziele ein Fähnchen. Ein einzelner langer Besuch füllt die Karte nicht mehr allein.
+- Länder ausblenden: Unter Integration → Ausschlüsse oder direkt in der Länder-Karte (Auge beim Überfahren einer Zeile) lassen sich Länder ausblenden, etwa gegen Bots aus Ländern, aus denen sonst niemand kommt. Ihre Besuche zählen dann in keiner Zahl mit, auch nicht im Teilen-Link und im CSV-Export. Gespeichert bleiben sie trotzdem; wird ein Land wieder herausgenommen, ist alles wieder da, auch rückwirkend. Oben im Dashboard steht, welche Länder ausgeblendet sind.
+- Ringdiagramme „Quellen“ und „Geräte“: Beim Überfahren eines Abschnitts erscheint ein kleiner Hinweis mit Name, Zahl und Anteil, die passende Zeile der Legende wird hervorgehoben. Ein Klick auf den Abschnitt filtert wie ein Klick auf die Legende. Auf dem Handy zeigt das erste Tippen den Hinweis, das zweite filtert.
+
 ## 2.0.1
 
 - Formulare werden nicht mehr doppelt gezählt: Wird ein Formular gesendet, erscheint nur „Formular gesendet“ und nicht zusätzlich der Klick auf den Absende-Knopf. Wird nichts gesendet (etwa weil ein Pflichtfeld leer ist) oder hat der Knopf einen eigenen Namen über `data-track-event`, zählt der Klick wie gewohnt.
@@ -19,7 +25,7 @@ Erste stabile Version von QuietCount.
 - Klicks auf ausgehende Links, Downloads, E-Mail- und Telefon-Links, gesendete Formulare, nicht gefundene Seiten (404) und JavaScript-Fehler.
 - Ziele mit Conversion-Rate und bester Quelle; Filter per Klick auf Seite, Quelle, Land oder Gerät.
 - Ladezeiten und Web-Vitals (LCP, CLS, INP), gemessen in echten Browsern.
-- Datenschutzfreundlich: keine Cookies, keine gespeicherten IP-Adressen, Länder werden lokal erkannt, „Do Not Track“ und „Global Privacy Control“ werden respektiert, alte Daten werden automatisch gelöscht. Dazu ein Textvorschlag für die Datenschutzerklärung und Opt-out-Links.
+- Datenschutzfreundlich: Keine Cookies, keine gespeicherten IP-Adressen, Länder werden lokal erkannt, „Do Not Track“ und „Global Privacy Control“ werden respektiert, alte Daten werden automatisch gelöscht. Dazu ein Textvorschlag für die Datenschutzerklärung und Opt-out-Links.
 - Einrichtung im Browser, Hilfe-Seite mit allen Begriffen, Teilen-Link, CSV-Export, Backup und Update per Klick.
 - WordPress-Plugin, das den Tracking-Code einbindet und sich in WordPress aktualisieren lässt.
 - Läuft auf einfachem PHP-Webspace (PHP 7.4 oder neuer) ohne Datenbank.

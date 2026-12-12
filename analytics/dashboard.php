@@ -5,7 +5,7 @@ analytics_ensure_data_dir();
 analytics_auth_start();
 $error = '';
 $passwordConfigured = analytics_password_configured();
-// Frische Installation ohne eigenes Passwort: statt einer Fehlermeldung direkt zum Setup führen.
+// Frische Installation ohne eigenes Passwort: Statt einer Fehlermeldung direkt zum Setup führen.
 $setupAvailable = !$passwordConfigured && is_file(__DIR__ . '/setup.php');
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['password']) && $passwordConfigured) {
     $wait = analytics_login_locked_for();
@@ -202,6 +202,7 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
       </div>
 
       <div id="filterBar" class="filter-bar hidden" aria-live="polite"></div>
+      <p id="excludedNote" class="excluded-note hidden"></p>
       <p id="filterTip" class="filter-tip hidden"><i class="bi bi-funnel"></i> Tipp: Ein Klick auf eine Seite, eine Quelle, ein Land oder ein Gerät filtert das ganze Dashboard danach.</p>
 
       <div id="demoBanner" class="alert alert-demo hidden"><i class="bi bi-info-circle"></i> Es werden Demo-Daten angezeigt, weil noch keine echten Besuche erfasst wurden. Sobald der erste Besuch da ist, verschwinden sie.</div>
@@ -237,7 +238,7 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
           <div class="donut-layout"><div id="sourceDonut" class="donut" data-unit="Sessions"></div><div id="sourceLegend" class="legend-wrap"></div></div>
         </section>
         <section class="card">
-          <div class="card-header"><h2 class="card-title">Letzte Besuche</h2><span class="pill pill-amber">Neueste zuerst</span></div>
+          <div class="card-header"><h2 class="card-title">Letzte Besuche</h2></div>
           <div id="recentList"></div>
         </section>
       </div>
@@ -322,7 +323,7 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
     </main>
   </div>
   <script>
-    window.ANALYTICS_CONFIG = <?php echo json_encode(['apiUrl' => 'api.php', 'exportUrl' => 'export.php', 'backupUrl' => 'backup.php', 'defaultDays' => (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7), 'projectDomain' => $projectDomain, 'share' => $shareMode ? $shareGiven : '', 'readOnly' => $shareMode, 'integrationUrl' => quietcount_page_url('integration', '#goals')], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP); ?>;
+    window.ANALYTICS_CONFIG = <?php echo json_encode(['apiUrl' => 'api.php', 'exportUrl' => 'export.php', 'backupUrl' => 'backup.php', 'defaultDays' => (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7), 'projectDomain' => $projectDomain, 'share' => $shareMode ? $shareGiven : '', 'readOnly' => $shareMode, 'integrationUrl' => quietcount_page_url('integration', '#goals'), 'excludeUrl' => quietcount_page_url('integration'), 'excludeAdmin' => quietcount_page_url('integration', '#ausschluesse'), 'csrf' => $loggedIn ? ($_SESSION['integration_csrf'] ?? ($_SESSION['integration_csrf'] = bin2hex(random_bytes(16)))) : ''], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP); ?>;
   </script>
   <script><?php echo $js ?: ''; ?></script>
 <?php if ($loggedIn): ?>

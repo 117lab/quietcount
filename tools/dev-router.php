@@ -1,6 +1,6 @@
 <?php
 // Router fuer den lokalen Entwicklungsserver (php -S), nicht hochladen.
-// Bildet die Regeln aus analytics/.htaccess nach: saubere Adressen ohne .php,
+// Bildet die Regeln aus analytics/.htaccess nach: Saubere Adressen ohne .php,
 // Umleitung der .php-Adressen und gesperrte Ordner data/, backup/ und geo/.
 //
 // Start aus dem Projektordner:
@@ -11,7 +11,7 @@ $path = rawurldecode((string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
 $query = (string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_QUERY);
 $pages = 'dashboard|integration|setup|hilfe';
 
-// Wie die .htaccess-Dateien in data/, backup/ und geo/: kein Zugriff von aussen.
+// Wie die .htaccess-Dateien in data/, backup/ und geo/: Kein Zugriff von aussen.
 if (preg_match('#^/analytics/(data|backup|geo)(/|$)#', $path) || preg_match('#/\.#', $path)) {
     http_response_code(403);
     echo 'Forbidden';

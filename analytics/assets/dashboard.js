@@ -106,7 +106,7 @@
       var badge = wrap.querySelector('.metric-delta');
       if (!badge) { badge = document.createElement('span'); badge.className = 'metric-delta'; wrap.appendChild(badge); }
       var c = Number(cur || 0), p = prev == null ? null : Number(prev || 0);
-      // Bei Dauer, Ladezeit & Co. bedeutet 0 "keine Messwerte": dann lieber kein Vergleich.
+      // Bei Dauer, Ladezeit & Co. bedeutet 0 "keine Messwerte": Dann lieber kein Vergleich.
       if (p === null || (opts.mode !== 'pp' && p === 0 && c === 0) || (opts.needBoth && (p === 0 || c === 0))) { badge.hidden = true; return; }
       var diff, text;
       if (opts.mode === 'pp') {
@@ -202,7 +202,7 @@
   }
 
   // Die zuletzt gewählte Auswahl gilt nur in diesem Tab (sessionStorage) und übersteht einen Reload.
-  // Neuer Tab oder neue Sitzung: wieder der Standardfilter aus der Integrations-Seite.
+  // Neuer Tab oder neue Sitzung: Wieder der Standardfilter aus der Integrations-Seite.
   var RANGE_STORAGE_KEY = 'quietcount_range';
 
   function saveRange() {
@@ -348,6 +348,7 @@
 
   function render(data) {
     $('demoBanner').classList.toggle('hidden', !data.demo);
+    renderExcluded(data.excluded_countries || []);
     if ($('firstRunBanner')) $('firstRunBanner').classList.toggle('hidden', !data.first_run);
     $('errorBox').classList.add('hidden');
 
@@ -526,6 +527,8 @@
     var el = $(id); if (!el) return;
     if (!items.length) { el.innerHTML = emptyHtml(); return; }
     var isCountries = id === 'countryBars';
+    var cfg = window.ANALYTICS_CONFIG || {};
+    var canHide = isCountries && !cfg.readOnly && !!cfg.csrf;
     var max = Math.max.apply(null, items.map(function(x){ return Number(x.value||0); }).concat([1]));
     el.innerHTML = '<div class="bar-list">' + items.map(function(x){
       var pct = Math.max(2, Math.round(Number(x.value||0)/max*100));
@@ -536,8 +539,52 @@
       return '<div class="bar-row'+filterClass(id, x.label)+'"'+filterAttrs(id, x.label)+'>' +
         labelHtml +
         '<div class="bar-track"><div class="bar-fill" style="width:'+pct+'%"></div></div>' +
+        (canHide && /^[A-Z]{2}$/.test(x.code || '') ? '<button type="button" class="bar-hide" data-hide-country="'+escapeHtml(x.code)+'" data-hide-name="'+label+'" title="'+label+' ausblenden" aria-label="'+label+' ausblenden"><i class="bi bi-eye-slash" aria-hidden="true"></i></button>' : '') +
         '<div class="bar-value">'+n(x.value)+'</div></div>';
     }).join('') + '</div>';
+  }
+
+  // Ausgeblendete Länder (Integration → Ausschlüsse): Dezenter Hinweis oben, damit fehlende Zahlen
+  // nicht überraschen. In der Länder-Karte blendet das Auge ein Land nach kurzer Rückfrage aus.
+  function renderExcluded(list) {
+    var el = $('excludedNote'); if (!el) return;
+    var cfg = window.ANALYTICS_CONFIG || {};
+    el.classList.toggle('hidden', !list.length);
+    if (!list.length) { el.innerHTML = ''; return; }
+    el.innerHTML = '<i class="bi bi-eye-slash" aria-hidden="true"></i><span>' +
+      (list.length === 1 ? '1 Land ausgeblendet: ' : list.length + ' Länder ausgeblendet: ') +
+      list.map(function (c) { return countryFlag(c.code) + ' ' + escapeHtml(c.name); }).join(', ') + '</span>' +
+      (cfg.readOnly || !cfg.excludeAdmin ? '' : '<a class="table-link" href="' + escapeHtml(cfg.excludeAdmin) + '">Ändern</a>');
+  }
+
+  function hideCountryAsk(btn) {
+    var row = btn.closest('.bar-row'); if (!row || row.querySelector('.bar-confirm')) return;
+    var name = btn.getAttribute('data-hide-name') || '';
+    row.insertAdjacentHTML('beforeend', '<div class="bar-confirm" role="group" aria-label="' + escapeHtml(name) + ' ausblenden?">' +
+      '<span class="bar-confirm-text">' + escapeHtml(name) + ' ausblenden?</span>' +
+      '<button type="button" class="btn btn-sm btn-primary" data-hide-yes="' + escapeHtml(btn.getAttribute('data-hide-country') || '') + '">Ausblenden</button>' +
+      '<button type="button" class="btn btn-sm bar-confirm-no" data-hide-no aria-label="Abbrechen" title="Abbrechen"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>');
+    var yes = row.querySelector('[data-hide-yes]'); if (yes) yes.focus();
+  }
+
+  async function hideCountry(btn) {
+    var cfg = window.ANALYTICS_CONFIG || {};
+    var box = btn.closest('.bar-confirm'); if (!box) return;
+    var code = btn.getAttribute('data-hide-yes') || '';
+    [].forEach.call(box.querySelectorAll('button'), function (b) { b.disabled = true; });
+    var body = new FormData();
+    body.append('action', 'exclude_add'); body.append('country', code); body.append('csrf', cfg.csrf || ''); body.append('ajax', '1');
+    try {
+      var res = await fetch(cfg.excludeUrl, {method: 'POST', body: body, credentials: 'same-origin'});
+      var out = await res.json().catch(function () { return {}; });
+      if (!res.ok || !out.ok) throw new Error(out.error || ('HTTP ' + res.status));
+      // War das Dashboard nach genau diesem Land gefiltert, passt der Filter nicht mehr.
+      var row = box.closest('.bar-row');
+      if (row && state.filters.country === row.getAttribute('data-fval')) { setFilter('country', null); return; }
+      load();
+    } catch (e) {
+      box.innerHTML = '<span class="bar-confirm-text">Nicht gespeichert: ' + escapeHtml(e.message) + '</span><button type="button" class="btn btn-sm" data-hide-no>Schließen</button>';
+    }
   }
 
   function setDonutCenter(donut, value) {
@@ -560,6 +607,9 @@
     });
     donut.style.background='conic-gradient('+parts.join(',')+')';
     setDonutCenter(donut, sum);
+    donut._donut = {items: items, sum: sum, legendId: legendId};
+    donut.insertAdjacentHTML('beforeend', '<span class="donut-tip" role="tooltip" hidden></span>');
+    if (!donut._donutBound) bindDonut(donut);
     legend.innerHTML='<div class="legend">'+items.map(function(x,i){
       return '<div class="legend-row'+filterClass(legendId, x.label)+'"'+filterAttrs(legendId, x.label)+'>' +
         '<div class="legend-name">' +
@@ -568,6 +618,63 @@
         '</div>' +
         '<span class="legend-value"><span>'+n(x.value)+'</span><span class="legend-percent">'+Math.round((Number(x.value||0)/sum)*100)+'%</span></span></div>';
     }).join('')+'</div>';
+  }
+
+  // Ringdiagramm: Beim Überfahren eines Abschnitts erscheint ein kleiner Hinweis mit Name, Zahl und
+  // Anteil, die passende Zeile der Legende wird hervorgehoben. Ein Klick filtert wie die Legende.
+  // Auf dem Handy zeigt das erste Tippen den Hinweis, ein zweites Tippen auf denselben Abschnitt filtert.
+  function donutIndexAt(donut, e) {
+    var d = donut._donut; if (!d || !d.items.length) return -1;
+    var r = donut.getBoundingClientRect();
+    var dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    var dist = Math.sqrt(dx * dx + dy * dy) / r.width;
+    if (dist > 0.5 || dist < 0.35) return -1;
+    var angle = Math.atan2(dx, -dy) * 180 / Math.PI;
+    if (angle < 0) angle += 360;
+    var deg = 0;
+    for (var i = 0; i < d.items.length; i++) {
+      deg += (Number(d.items[i].value || 0) / d.sum) * 360;
+      if (angle < deg) return i;
+    }
+    return d.items.length - 1;
+  }
+
+  function donutShow(donut, i, e) {
+    var d = donut._donut, tip = donut.querySelector('.donut-tip');
+    var rows = $(d.legendId) ? $(d.legendId).querySelectorAll('.legend-row') : [];
+    [].forEach.call(rows, function (row, k) { row.classList.toggle('is-hover', k === i); });
+    donut.style.cursor = i >= 0 && FILTER_DIMS[d.legendId] ? 'pointer' : '';
+    donut._hover = i;
+    if (!tip) return;
+    if (i < 0) { tip.hidden = true; return; }
+    var x = d.items[i], r = donut.getBoundingClientRect();
+    tip.innerHTML = '<span class="legend-dot" style="background:' + paletteColor(i) + '"></span><strong>' + escapeHtml(x.label) + '</strong><span>' +
+      n(x.value) + ' · ' + Math.round((Number(x.value || 0) / d.sum) * 100) + ' %</span>';
+    tip.style.left = (e.clientX - r.left) + 'px';
+    tip.style.top = (e.clientY - r.top) + 'px';
+    tip.hidden = false;
+  }
+
+  function bindDonut(donut) {
+    donut._donutBound = true;
+    var touch = false;
+    donut.addEventListener('pointerdown', function (e) { touch = e.pointerType !== 'mouse'; });
+    document.addEventListener('pointerdown', function (e) {
+      if (donut._hover >= 0 && !donut.contains(e.target)) donutShow(donut, -1, e);
+    });
+    donut.addEventListener('pointermove', function (e) {
+      if (e.pointerType === 'mouse') donutShow(donut, donutIndexAt(donut, e), e);
+    });
+    donut.addEventListener('pointerleave', function (e) {
+      if (e.pointerType === 'mouse') donutShow(donut, -1, e);
+    });
+    donut.addEventListener('click', function (e) {
+      var i = donutIndexAt(donut, e);
+      if (i < 0) { donutShow(donut, -1, e); return; }
+      if (touch && donut._hover !== i) { donutShow(donut, i, e); return; }
+      var rows = $(donut._donut.legendId) ? $(donut._donut.legendId).querySelectorAll('.legend-row[data-fdim]') : [];
+      if (rows[i]) rows[i].click();
+    });
   }
 
   function referrerIcon(label) {
@@ -748,27 +855,79 @@
     return 'bi-display';
   }
 
+  // Letzte Besuche: Die fünf neuesten, je Besuch eine Zeile, auf Klick der Weg durch die Seiten.
+  // Aufgeklappte Besuche bleiben beim automatischen Neuladen (jede Minute) offen.
+  var openVisits = {};
+
+  function visitTime(iso) {
+    if (!iso) return '-';
+    var today = localIso(new Date());
+    if (iso.slice(0, 10) === today) return iso.slice(11, 16);
+    return iso.slice(8, 10) + '.' + iso.slice(5, 7) + '., ' + iso.slice(11, 16);
+  }
+
+  function visitEventIcon(label) {
+    if (/^Download: /.test(label)) return 'bi-file-earmark-arrow-down';
+    if (/^E-Mail: /.test(label)) return 'bi-envelope';
+    if (/^Telefon: /.test(label)) return 'bi-telephone';
+    if (/^Link zu /.test(label)) return 'bi-box-arrow-up-right';
+    if (/^Formular/.test(label)) return 'bi-send';
+    return 'bi-lightning-charge';
+  }
+
   function renderRecent(items) {
     var el=$('recentList'); if (!el) return;
     if (!items.length) { el.innerHTML=emptyHtml(); return; }
-    items = items.slice(0, 5);
-    el.innerHTML='<div class="recent-list">'+items.map(function(x){
-      var t = localTime(x.time||'');
-      return '<div class="recent-item">'+
-        '<div class="recent-icon"><i class="bi '+iconForDevice(x.device||'')+'"></i></div>'+
-        '<div>'+
-          '<div class="recent-title"><a class="table-link path-link recent-path-link" href="'+escapeHtml(projectUrlForPath(x.path))+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(x.path)+'</a></div>'+
-          '<div class="recent-meta">'+
-            '<span class="recent-flag">'+countryFlag(x.country_code||x.country||'')+'</span> '+
-            (x.city && !/^unbekannt$/i.test(x.city) ? escapeHtml(x.city)+', ' : '')+escapeHtml(x.country||'Unbekannt')+
-            ' · '+escapeHtml(x.source||'Direkt')+' · '+escapeHtml(x.browser||'')+
-          '</div>'+
-        '</div>'+
-        '<span class="badge">'+escapeHtml(t)+'</span>'+
+    el.innerHTML='<div class="recent-list visit-list">'+items.slice(0, 5).map(function(v){
+      var id = String(v.id || '').replace(/[^a-z0-9]/gi, '');
+      var open = !!openVisits[id];
+      var title = v.pageviews > 1 && v.exit && v.exit !== v.entry
+        ? escapeHtml(v.entry)+'<span class="visit-arrow" aria-label="bis"> → </span>'+escapeHtml(v.exit)
+        : escapeHtml(v.entry);
+      var pages = v.pageviews === 1 ? '1 Seite' : n(v.pageviews)+' Seiten';
+      var dur = Number(v.duration || 0) > 0 ? ' · '+seconds(v.duration) : '';
+      var place = (v.city && !/^unbekannt$/i.test(v.city) ? escapeHtml(v.city)+', ' : '')+escapeHtml(v.country||'Unbekannt');
+      var goals = (v.goals || []);
+      var badges = '<span class="badge'+(v.live ? ' visit-live' : '')+'">'+(v.live ? '<span class="live-dot" aria-hidden="true"></span>live · ' : '')+escapeHtml(visitTime(v.time))+'</span>'+
+        (goals.length ? '<span class="badge badge-success" title="'+escapeHtml(goals.join(', '))+'"><i class="bi bi-flag-fill" aria-hidden="true"></i>'+(goals.length === 1 ? escapeHtml(goals[0]) : goals.length+' Ziele')+'</span>' : '');
+      var steps = (v.more ? '<div class="visit-step visit-more">… '+(v.more === 1 ? '1 früherer Schritt' : n(v.more)+' frühere Schritte')+'</div>' : '')+
+        (v.steps || []).map(function(s){
+          var when = '<span class="visit-step-time">'+escapeHtml(visitTime(s.time))+'</span>';
+          if (s.path != null) {
+            return '<div class="visit-step"><a class="table-link path-link" href="'+escapeHtml(projectUrlForPath(s.path))+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(s.path)+'</a>'+when+'</div>';
+          }
+          return '<div class="visit-step visit-event"><span><i class="bi '+visitEventIcon(s.event || '')+'" aria-hidden="true"></i> '+escapeHtml(s.event || '')+'</span>'+when+'</div>';
+        }).join('');
+      return '<div class="visit'+(open ? ' is-open' : '')+'" data-visit="'+id+'">'+
+        '<button type="button" class="recent-item visit-row" aria-expanded="'+(open ? 'true' : 'false')+'" aria-controls="visit-'+id+'">'+
+          '<span class="recent-icon"><i class="bi '+iconForDevice(v.device||'')+'" aria-hidden="true"></i></span>'+
+          '<span class="visit-main">'+
+            '<span class="recent-title">'+title+'</span>'+
+            '<span class="recent-meta">'+pages+dur+' · <span class="recent-flag">'+countryFlag(v.country_code||v.country||'')+'</span> '+place+
+              ' · '+escapeHtml(v.source||'Direkt')+' · '+escapeHtml(v.browser||'')+'</span>'+
+          '</span>'+
+          '<span class="visit-side">'+badges+'</span>'+
+          '<i class="bi bi-chevron-down visit-chevron" aria-hidden="true"></i>'+
+        '</button>'+
+        '<div class="visit-steps" id="visit-'+id+'"'+(open ? '' : ' hidden')+'>'+steps+'</div>'+
       '</div>';
     }).join('')+'</div>';
   }
 
+  function initRecent() {
+    var el = $('recentList'); if (!el) return;
+    el.addEventListener('click', function (e) {
+      var row = e.target.closest ? e.target.closest('.visit-row') : null;
+      if (!row) return;
+      var box = row.parentNode, id = box.getAttribute('data-visit');
+      var open = !box.classList.contains('is-open');
+      box.classList.toggle('is-open', open);
+      row.setAttribute('aria-expanded', open ? 'true' : 'false');
+      var steps = box.querySelector('.visit-steps');
+      if (steps) steps.hidden = !open;
+      if (open) openVisits[id] = true; else delete openVisits[id];
+    });
+  }
   function deltaBadge(cur, prev) {
     if (prev == null) return '';
     var c = Number(cur || 0), p = Number(prev || 0);
@@ -846,6 +1005,13 @@
         return;
       }
       if (e.target.closest && e.target.closest('a')) return;
+      var hideBtn = e.target.closest && e.target.closest('.bar-hide, [data-hide-yes], [data-hide-no], .bar-confirm');
+      if (hideBtn) {
+        if (hideBtn.matches('.bar-hide')) hideCountryAsk(hideBtn);
+        else if (hideBtn.matches('[data-hide-yes]')) hideCountry(hideBtn);
+        else if (hideBtn.matches('[data-hide-no]')) { var box = hideBtn.closest('.bar-confirm'); if (box) box.remove(); }
+        return;
+      }
       var row = e.target.closest && e.target.closest('[data-fdim]');
       if (!row) return;
       var dim = row.getAttribute('data-fdim'), val = row.getAttribute('data-fval');
@@ -924,6 +1090,7 @@
     syncRangeUi();
     renderFilterBar();
     bind();
+    initRecent();
     load();
     setInterval(load, 60000);
   });

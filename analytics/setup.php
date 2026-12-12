@@ -12,7 +12,7 @@ $exampleConfig = __DIR__ . '/config.example.php';
 require_once __DIR__ . '/version.php';
 require_once __DIR__ . '/pages.php';
 quietcount_redirect_extra_path('setup');
-// Neuinstallation ohne config.php: aus der Vorlage anlegen. Geht das nicht (Ordner nicht
+// Neuinstallation ohne config.php: Aus der Vorlage anlegen. Geht das nicht (Ordner nicht
 // beschreibbar), mit der Vorlage weitermachen und einen verständlichen Hinweis zeigen.
 $configMissing = false;
 if (!is_file($configFile) && is_file($exampleConfig)) {
@@ -115,6 +115,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$locked) {
             "const UPDATE_CHECK = true;\n\n" .
             "const GOALS = [];\n" .
             "const SHARE_TOKEN = '';\n" .
+            "const EXCLUDED_COUNTRIES = [];\n" .
             "?>\n";
         if (@file_put_contents($configFile, $content, LOCK_EX) === false) {
             $errors[] = 'config.php konnte nicht gespeichert werden. Bitte dem Ordner analytics Schreibrechte geben (per FTP typischerweise 755 oder 775) und erneut speichern.';
