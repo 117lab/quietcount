@@ -1083,7 +1083,8 @@ class QcServer {
         }
         $s->base = "http://127.0.0.1:$port";
         $s->log = $root . '/server.log';
-        $cmd = [PHP_BINARY, '-d', 'error_reporting=E_ALL', '-d', 'display_errors=0', '-d', 'log_errors=1', '-d', 'error_log=' . $s->log,
+        // Ohne OPcache: Die Tests ändern config.php im laufenden Betrieb, ein Zwischenspeicher würde den alten Stand liefern.
+        $cmd = [PHP_BINARY, '-d', 'opcache.enable=0', '-d', 'error_reporting=E_ALL', '-d', 'display_errors=0', '-d', 'log_errors=1', '-d', 'error_log=' . $s->log,
             '-S', "127.0.0.1:$port", '-t', $root, $root . '/tools/dev-router.php'];
         $cmdline = 'exec ' . implode(' ', array_map('escapeshellarg', $cmd));
         $s->proc = proc_open($cmdline, [0 => ['pipe', 'r'], 1 => ['file', $root . '/server.out', 'a'], 2 => ['file', $root . '/server.out', 'a']], $pipes);
