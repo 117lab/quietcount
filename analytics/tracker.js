@@ -39,7 +39,18 @@
     try { return window.localStorage && localStorage.getItem(deviceIgnoreKey) === '1'; } catch (e) { return false; }
   }
 
+  // Der Schalter verschwindet gleich wieder aus der Adresszeile, damit ihn niemand versehentlich
+  // weitergibt (und so bei anderen die Zählung ab- oder anschaltet).
+  function rumClean() {
+    try {
+      var u = new URL(location.href);
+      u.searchParams.delete('rum');
+      history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+    } catch (e) {}
+  }
+
   var rum = rumMode();
+  if (rum === 'enable' || rum === 'disable') rumClean();
   if (rum === 'enable') {
     optOutSet(false);
     try { if (window.localStorage) localStorage.removeItem(deviceIgnoreKey); } catch (e) {}
@@ -393,6 +404,8 @@
     try { return decodeURIComponent(value); } catch (e) { return String(value || ''); }
   }
 
+  var pendingSubmitClick = null;
+
   document.addEventListener('click', function (event) {
     var el = findTrackableClickTarget(event.target);
     if (!el) return;
@@ -415,18 +428,33 @@
 
     var shortLabel = cleanText(label, 64);
     var name = configuredName || (isOutbound ? ('Outbound: ' + (el.hostname || shortLabel)) : ('Klick: ' + shortLabel));
+    var sendClick = function () {
+      send('click', { event: {
+        name: cleanText(name, 160),
+        category: isOutbound ? 'Outbound-Klick' : 'Klick',
+        label: cleanText(label, 240),
+        value: null
+      } }, true);
+    };
 
-    send('click', { event: {
-      name: cleanText(name, 160),
-      category: isOutbound ? 'Outbound-Klick' : 'Klick',
-      label: cleanText(label, 240),
-      value: null
-    } }, true);
+    // Absende-Knopf eines Formulars: Wird das Formular gesendet, zählt nur "Formular gesendet" und
+    // nicht zusätzlich der Klick. Das submit-Ereignis folgt direkt auf den Klick, deshalb wartet der
+    // Klick einen Moment. Ohne Absenden (z. B. Pflichtfeld leer) oder mit eigenem data-track-event
+    // wird der Klick wie gewohnt gezählt.
+    var submitForm = null;
+    try { if (!configuredName && el.form && (el.type === 'submit' || el.type === 'image')) submitForm = el.form; } catch (e) {}
+    if (submitForm) {
+      if (pendingSubmitClick) { clearTimeout(pendingSubmitClick.timer); pendingSubmitClick.run(); }
+      pendingSubmitClick = { form: submitForm, run: sendClick, timer: setTimeout(function () { pendingSubmitClick = null; sendClick(); }, 0) };
+      return;
+    }
+    sendClick();
   }, true);
 
   document.addEventListener('submit', function (event) {
     var form = event.target;
     if (!form || !form.tagName || form.tagName.toLowerCase() !== 'form') return;
+    if (pendingSubmitClick && pendingSubmitClick.form === form) { clearTimeout(pendingSubmitClick.timer); pendingSubmitClick = null; }
     var name = form.getAttribute('data-track-event') || form.getAttribute('name') || form.getAttribute('id') || 'Formular gesendet';
     send('formsubmit', { event: { name: name, category: 'Form', label: location.pathname, value: 1 } }, true);
   }, true);

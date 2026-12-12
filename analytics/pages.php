@@ -43,8 +43,36 @@ function quietcount_tracker_src($projectDomain, $version) {
     $domain = (string)preg_replace('#[/:].*$#', '', $domain);
     $bare = function ($h) { return (string)preg_replace('/^www\./', '', (string)preg_replace('/:\d+$/', '', $h)); };
     if ($domain === '' || $bare($host) === $bare($domain)) return $path;
-    $https = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
+    return (quietcount_request_is_https() ? 'https' : 'http') . '://' . $host . $path;
+}
+
+function quietcount_request_is_https() {
+    return (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
         || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443)
         || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower((string)$_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https');
-    return ($https ? 'https' : 'http') . '://' . $host . $path;
+}
+
+// Adresse der Website für Links (z. B. Opt-out): normalerweise https. Läuft QuietCount auf derselben
+// Domain und wird gerade ohne https aufgerufen, gilt http, sonst führten die Links ins Leere.
+function quietcount_site_origin($domain) {
+    $domain = strtolower(trim((string)$domain));
+    $domain = (string)preg_replace('#^https?://#', '', $domain);
+    $domain = (string)preg_replace('#/.*$#', '', $domain);
+    $host = isset($_SERVER['HTTP_HOST']) ? strtolower((string)$_SERVER['HTTP_HOST']) : '';
+    $bare = function ($h) { return (string)preg_replace('/^www\./', '', (string)preg_replace('/:\d+$/', '', $h)); };
+    $same = $host !== '' && $bare($host) === $bare($domain);
+    return ($same && !quietcount_request_is_https() ? 'http' : 'https') . '://' . $domain;
+}
+
+// Auswahl der Zeitzone: die im deutschsprachigen Raum üblichen zuerst, darunter alle übrigen.
+function quietcount_timezone_options($current) {
+    $common = ['Europe/Berlin', 'Europe/Vienna', 'Europe/Zurich', 'UTC'];
+    $all = timezone_identifiers_list();
+    if (!in_array($current, $all, true)) $current = 'Europe/Berlin';
+    $option = function ($tz) use ($current) {
+        $h = htmlspecialchars($tz, ENT_QUOTES, 'UTF-8');
+        return '<option value="' . $h . '"' . ($tz === $current ? ' selected' : '') . '>' . $h . '</option>';
+    };
+    return '<optgroup label="Häufig">' . implode('', array_map($option, $common)) . '</optgroup>'
+        . '<optgroup label="Alle Zeitzonen">' . implode('', array_map($option, array_values(array_diff($all, $common)))) . '</optgroup>';
 }

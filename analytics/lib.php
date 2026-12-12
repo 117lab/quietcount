@@ -45,6 +45,15 @@ function analytics_access_probe() {
     return str_replace(DIRECTORY_SEPARATOR, '/', substr($real, strlen($base) + 1)) . '/zugriffstest.txt';
 }
 
+// Ist die Site-ID des Trackers erlaubt? Eine leere Liste erlaubt alle. "www." am Anfang und
+// Groß-/Kleinschreibung spielen keine Rolle: Das WordPress-Plugin bildet die Kennung ohne "www.",
+// die Integrationsseite aus der Projekt-Domain, wie sie eingetragen ist.
+function analytics_site_allowed($site, $allowed) {
+    if (!is_array($allowed) || !$allowed) return true;
+    $norm = function ($s) { return (string)preg_replace('/^www\./', '', strtolower(trim((string)$s))); };
+    return in_array($norm($site), array_map($norm, $allowed), true);
+}
+
 function analytics_data_rotation() {
     return (string)analytics_config('DATA_ROTATION', 'single');
 }
@@ -82,7 +91,7 @@ function analytics_privacy_text($domain, $returning = false) {
     $out[] = ['p' => $months > 0
         ? 'Die erfassten Daten werden nach ' . $months . ' Monaten automatisch gelöscht.'
         : 'Die erfassten Daten werden gespeichert, bis wir sie löschen.'];
-    $optOut = 'Sie können der Erfassung jederzeit widersprechen: Rufen Sie dazu https://' . $domain . '/?rum=disable auf. Ihr Browser wird dann nicht mehr erfasst; dafür wird im lokalen Speicher (localStorage) ein entsprechender Vermerk abgelegt. Mit https://' . $domain . '/?rum=enable heben Sie den Widerspruch wieder auf.';
+    $optOut = 'Sie können der Erfassung jederzeit widersprechen: Rufen Sie dazu ' . quietcount_site_origin($domain) . '/?rum=disable auf. Ihr Browser wird dann nicht mehr erfasst; dafür wird im lokalen Speicher (localStorage) ein entsprechender Vermerk abgelegt. Mit ' . quietcount_site_origin($domain) . '/?rum=enable heben Sie den Widerspruch wieder auf.';
     if ($dnt) $optOut .= ' Ist in Ihrem Browser „Do Not Track“ oder „Global Privacy Control“ eingeschaltet, wird Ihr Besuch ebenfalls nicht erfasst.';
     $out[] = ['p' => $optOut];
     $out[] = ['p' => 'Rechtsgrundlage ist unser berechtigtes Interesse an der Analyse und Verbesserung unseres Angebots (Art. 6 Abs. 1 lit. f DSGVO).'];
@@ -2501,6 +2510,22 @@ function analytics_demo_events($fromTs, $toTs, $seed = 23) {
                 ];
             }
         }
+    }
+    // Ein paar Besuche aus den letzten Minuten, damit auch "Live" etwas zeigt.
+    $live = [[40, '/preise', 0, 1, 'Mobil', 'Safari', 'iOS / iPadOS'], [95, '/', 1, 2, 'Desktop', 'Chrome', 'Windows'], [170, '/blog/analytics', 2, 0, 'Desktop', 'Firefox', 'macOS'], [255, '/kontakt', 3, 3, 'Mobil', 'Chrome', 'Android']];
+    foreach ($live as $i => $l) {
+        $ts = $now - $l[0];
+        if ($ts < $fromTs || $ts > $toTs) continue;
+        $geo = $countries[$l[2]]; $src = $sources[$l[3]];
+        $events[] = [
+            'id' => 'demo-live-' . $i, 'ts' => gmdate('c', $ts), 'site' => 'demo', 'type' => 'pageview',
+            'url' => 'https://example.com' . $l[1], 'path' => $l[1], 'title' => 'Demo',
+            'referrer' => $src[2] ? 'https://' . $src[2] . '/' : '', 'referrer_domain' => $src[2], 'source_type' => $src[1], 'source_name' => $src[0],
+            'browser' => $l[5], 'os' => $l[6], 'device' => $l[4],
+            'geo' => ['country' => $geo[0], 'region' => $geo[1], 'city' => $geo[2]],
+            'metrics' => ['load_time' => 900 + $i * 210],
+            'session_hash' => analytics_hash('demo-live-session-' . $i), 'visitor_hash' => analytics_hash('demo-visitor-' . ($i + 1)), 'returning' => false,
+        ];
     }
     return $events;
 }

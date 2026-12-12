@@ -1,0 +1,32 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.4', '8.2', '8.3', '8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, zip, curl
+          coverage: none
+      - name: Syntax prüfen
+        run: |
+          for f in analytics/*.php tools/*.php wordpress/quietcount/*.php; do php -l "$f" > /dev/null || exit 1; done
+      - name: Tests ausführen
+        env:
+          QUIETCOUNT_TEST_CHROME_ARGS: --no-sandbox
+        run: php tools/test.php

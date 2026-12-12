@@ -3,7 +3,7 @@
  * Plugin Name:       QuietCount
  * Plugin URI:        https://github.com/117lab/quietcount
  * Description:       Bindet QuietCount Web Analytics unkompliziert in deine WordPress-Installation ein: Tracking-Code auf allen Seiten, Einstellungen und Link zum Dashboard. QuietCount selbst wird separat im Ordner /analytics installiert.
- * Version:           2.0.0
+ * Version:           2.0.1
  * Requires at least: 5.0
  * Requires PHP:      7.4
  * Author:            Chris Hoppe
@@ -17,7 +17,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-const QUIETCOUNT_WP_VERSION = '2.0.0';
+const QUIETCOUNT_WP_VERSION = '2.0.1';
 const QUIETCOUNT_WP_OPTION = 'quietcount_settings';
 const QUIETCOUNT_WP_RELEASES_API = 'https://api.github.com/repos/117lab/quietcount/releases/latest';
 

@@ -377,6 +377,20 @@ $T->eq([analytics_event_label('Form Submit'), analytics_event_label('formsubmit'
     analytics_goal_matches($event('Form Submit'), 'event', 'Formular gesendet'), analytics_goal_matches($event('formular gesendet'), 'event', 'Formular gesendet')],
     ['Formular gesendet', 'Formular gesendet', 'Formular gesendet', true, true], 'Formular ohne Namen heißt „Formular gesendet“, Ziele treffen beide Schreibweisen');
 
+$srv0 = $_SERVER;
+$origin = function ($host, $domain, $https) {
+    $_SERVER['HTTP_HOST'] = $host; $_SERVER['HTTPS'] = $https ? 'on' : ''; unset($_SERVER['SERVER_PORT'], $_SERVER['HTTP_X_FORWARDED_PROTO']);
+    return quietcount_site_origin($domain);
+};
+$T->eq([$origin('example.com', 'example.com', true), $origin('www.example.com', 'example.com', false), $origin('localhost:8010', 'example.com', false), $origin('zahlen.example.org', 'https://Example.com/', false)],
+    ['https://example.com', 'http://example.com', 'https://example.com', 'https://example.com'], 'Opt-out-Links: https, nur auf derselben Domain ohne https dann http');
+$_SERVER = $srv0;
+$tzOpts = quietcount_timezone_options('America/New_York');
+$T->eq([substr_count($tzOpts, ' selected'), strpos($tzOpts, '<option value="America/New_York" selected>') !== false, substr_count($tzOpts, 'value="Europe/Berlin"'), substr_count(quietcount_timezone_options('Unsinn/Ort'), '<option value="Europe/Berlin" selected>'), substr_count($tzOpts, '<option') > 300],
+    [1, true, 1, 1, true], 'Zeitzonen: alle wählbar, die üblichen zuerst, genau eine ausgewählt');
+$demoLive = analytics_build_stats((function () { $e = analytics_demo_events(time() - 86400 * 7, time(), 23); usort($e, function ($a, $b) { return strcmp($a['ts'], $b['ts']); }); return $e; })(), time() - 86400 * 7, time(), true, 'Europe/Berlin', 'day', []);
+$T->ok(($demoLive['kpis']['live'] ?? 0) >= 4, 'Beispieldaten zeigen Live-Besucher');
+
 $srv = $_SERVER;
 $src = function ($script, $host, $domain, $https = false) {
     $_SERVER['SCRIPT_NAME'] = $script; $_SERVER['HTTP_HOST'] = $host; $_SERVER['HTTPS'] = $https ? 'on' : ''; unset($_SERVER['SERVER_PORT'], $_SERVER['HTTP_X_FORWARDED_PROTO']);
@@ -488,6 +502,9 @@ $T->ok($httpLine !== '' && strpos($httpLine, '""') === false && strpos($httpLine
 $stored = array_values(array_filter(array_map('json_decode', file(analytics_events_file_for_ts(time()))), function ($e) { return $e && ($e->path ?? '') === '/http-test'; }));
 $T->eq([count($stored), isset($stored[0]->ip_hash), isset($stored[0]->ua_hash), !empty($stored[0]->visitor_hash)], [1, false, false, true], 'keine dauerhaften Prüfsummen von IP und Browser gespeichert');
 $T->eq($anon->postJson("$base/collect.php", 'kein json')->code >= 400, true, 'ungültige Daten werden abgelehnt');
+$T->eq([analytics_site_allowed('example.com', []), analytics_site_allowed('example.com', ['www.example.com']), analytics_site_allowed('WWW.Example.com', ['example.com']),
+    analytics_site_allowed('shop.example.com', ['example.com']), analytics_site_allowed('andere.de', ['example.com', 'website'])],
+    [true, true, true, false, false], 'Site-ID: leere Liste erlaubt alle, „www.“ und Schreibweise egal, fremde Kennung abgelehnt');
 
 // Bot-Filter: für diese Prüfungen werden Bots ignoriert (Standard), sonst sind sie im Test erlaubt.
 $configBefore = file_get_contents($app . '/config.php');
@@ -584,6 +601,9 @@ if (!$chrome) {
         'dnt' => '/t/dnt.html',
         'dnt-aus' => '/t/dnt-aus.html',
         'gpc' => '/t/gpc.html',
+        'formular' => '/t/formular.html',
+        'rum-aus' => '/t/rum.html?rum=disable&x=1#box',
+        'rum-an' => '/t/rum.html?x=1&rum=enable',
     ];
     $dom = [];
     foreach ($runs as $name => $path) $dom[$name] = qc_chrome_dom($chrome, $server->base . $path, $root . '/chrome-' . $name);
@@ -624,6 +644,15 @@ if (!$chrome) {
     $T->eq([count($byPage('skip-app.html')), qc_dom_hash($dom['skip-app']), preg_match('/data-app="([^"]*)"/', $dom['skip-app'], $m) ? html_entity_decode($m[1]) : 'kein Ergebnis'], [0, '#box', '#box'],
         '#qc-skip: Seite, die den Anker vor dem Tracker liest, bekommt den bereinigten Anker per hashchange');
     $T->eq(count($pvs('kein-skip.html')), 1, '#qc-skipper ist keine Markierung und wird gezählt');
+    $urlOf = function ($dom) { return preg_match('/data-url="([^"]*)"/', $dom, $m) ? html_entity_decode($m[1]) : 'kein Ergebnis'; };
+    $rumPv = array_map(function ($e) { return $e['path']; }, $pvs('rum.html'));
+    $T->eq([$urlOf($dom['rum-aus']), $urlOf($dom['rum-an']), $rumPv], ['/t/rum.html?x=1#box', '/t/rum.html?x=1', ['/t/rum.html']],
+        '?rum=disable und ?rum=enable verschwinden aus der Adresszeile; gezählt wird nur der Aufruf nach dem Einschalten', json_encode($rumPv));
+    $formEvents = [];
+    foreach ($byPage('formular.html') as $e) if ($e['type'] === 'click' || $e['type'] === 'formsubmit') $formEvents[] = $e['type'] . ' ' . $e['event']['name'];
+    sort($formEvents);
+    $T->eq($formEvents, ['click Anfrage-Knopf', 'click Klick: Leer senden', 'formsubmit anfrage', 'formsubmit kontakt'],
+        'Formular: Absenden zählt einmal (ohne Klick auf den Knopf); Klick zählt, wenn nichts gesendet wird oder der Knopf einen eigenen Namen hat');
     $T->eq([count($byPage('dnt.html')), count($byPage('gpc.html')), count($pvs('dnt-aus.html'))], [0, 0, 1], 'Do-Not-Track und Global Privacy Control im Browser: nicht gezählt, mit data-respect-dnt="0" schon');
 
     // Ferngesteuerter Browser (navigator.webdriver): mit normalem Browser-Kennzeichen, Bots werden ignoriert.
@@ -1105,7 +1134,9 @@ function qc_find_chrome() {
 // Öffnet eine Seite im Browser ohne Fenster und gibt den DOM nach dem Laden zurück.
 function qc_chrome_dom($chrome, $url, $profile, $extra = []) {
     $cmd = array_merge([$chrome, '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
-        '--user-data-dir=' . $profile, '--virtual-time-budget=4000', '--dump-dom'], $extra, [$url]);
+        '--user-data-dir=' . $profile, '--virtual-time-budget=4000', '--dump-dom'], $extra,
+        // Zusätzliche Schalter für den Browser, z. B. --no-sandbox in einer Testumgebung ohne Benutzerrechte dafür.
+        preg_split('/\s+/', trim((string)getenv('QUIETCOUNT_TEST_CHROME_ARGS')), -1, PREG_SPLIT_NO_EMPTY), [$url]);
     $out = (string)shell_exec(implode(' ', array_map('escapeshellarg', $cmd)) . ' 2>/dev/null');
     qc_rmdir($profile);
     return $out;
@@ -1155,6 +1186,13 @@ function qc_tracker_pages($dir) {
     $dnt = '<script>Object.defineProperty(Navigator.prototype, "doNotTrack", {get: function () { return "1"; }});</script>';
     file_put_contents("$dir/dnt.html", $page('DNT', '', '<p>Hallo</p>' . $dnt));
     file_put_contents("$dir/dnt-aus.html", $page('DNT aus', ' data-respect-dnt="0"', '<p>Hallo</p>' . $dnt));
+    file_put_contents("$dir/rum.html", $page('Opt-out', '', '<div id="box">Box</div><script>window.addEventListener("load",function(){setTimeout(function(){document.body.setAttribute("data-url",location.pathname+location.search+location.hash);},300);});</script>'));
+    // Drei Formulare: normal gesendet; Pflichtfeld leer (wird nicht gesendet); Knopf mit eigenem Namen.
+    file_put_contents("$dir/formular.html", $page('Formular', '', '<form id="kontakt"><input name="a" value="x"><button id="b1">Senden</button></form>'
+        . '<form id="leer"><input name="b" required><button id="b2">Leer senden</button></form>'
+        . '<form id="anfrage"><input name="c" value="x"><button id="b3" data-track-event="Anfrage-Knopf">Anfragen</button></form>'
+        . '<script>document.addEventListener("submit",function(e){e.preventDefault();});'
+        . 'window.addEventListener("load",function(){setTimeout(function(){["b1","b2","b3"].forEach(function(id,i){setTimeout(function(){document.getElementById(id).click();},i*150);});},200);});</script>'));
     file_put_contents("$dir/gpc.html", $page('GPC', '', '<p>Hallo</p><script>Object.defineProperty(Navigator.prototype, "globalPrivacyControl", {get: function () { return true; }});</script>'));
     // Wie eine Web-App mit Ankern als Adressen: liest den Anker sofort (vor dem Tracker) und bei hashchange.
     file_put_contents("$dir/skip-app.html", $page('Skip-App', '', '<div id="box" style="margin-top:2000px">Box</div>'

@@ -415,8 +415,8 @@ $siteId = $projectDomain !== '' ? strtolower(preg_replace('/[^a-z0-9._-]+/i', '-
 // Ist Do-Not-Track in config.php abgeschaltet, muss das auch der Tracker im Browser wissen.
 $snippet = '<script defer src="' . quietcount_tracker_src($projectDomain, QUIETCOUNT_VERSION) . '" data-site="' . $siteId . '"' . (integration_bool_const('RESPECT_DO_NOT_TRACK', true) ? '' : ' data-respect-dnt="0"') . '></script>';
 $cleanDomain = $projectDomain !== '' ? preg_replace('/^https?:\/\//i', '', $projectDomain) : 'example.com';
-$optOutUrl = 'https://' . $cleanDomain . '/?rum=disable';
-$optInUrl = 'https://' . $cleanDomain . '/?rum=enable';
+$optOutUrl = quietcount_site_origin($cleanDomain) . '/?rum=disable';
+$optInUrl = quietcount_site_origin($cleanDomain) . '/?rum=enable';
 $privacyVariants = [false => analytics_privacy_text($cleanDomain, false), true => analytics_privacy_text($cleanDomain, true)];
 $currentEventsFile = analytics_current_events_file();
 $defaultDays = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
@@ -694,7 +694,7 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
             <h3 class="settings-group-title">Allgemein</h3>
             <div class="settings-fields">
               <div><label class="form-label" for="project_domain">Projekt-Domain</label><input class="form-control" id="project_domain" name="project_domain" type="text" value="<?php echo integration_h($projectDomain); ?>" required><span class="settings-hint">Adresse deiner Website für Tracking-Code und Opt-out-Links.</span></div>
-              <div><label class="form-label" for="timezone">Zeitzone</label><select class="form-control" id="timezone" name="timezone"><?php $currentTz = (string) analytics_config('DASHBOARD_TIMEZONE', 'Europe/Berlin'); foreach (array_unique(['Europe/Berlin', 'Europe/Vienna', 'Europe/Zurich', 'UTC', $currentTz]) as $tz): ?><option value="<?php echo integration_h($tz); ?>" <?php echo $currentTz === $tz ? 'selected' : ''; ?>><?php echo integration_h($tz); ?></option><?php endforeach; ?></select><span class="settings-hint">Bestimmt, wann ein Tag beginnt, und die Uhrzeiten im Dashboard.</span></div>
+              <div><label class="form-label" for="timezone">Zeitzone</label><select class="form-control" id="timezone" name="timezone"><?php echo quietcount_timezone_options((string) analytics_config('DASHBOARD_TIMEZONE', 'Europe/Berlin')); ?></select><span class="settings-hint">Bestimmt, wann ein Tag beginnt, und die Uhrzeiten im Dashboard.</span></div>
               <div><label class="form-label" for="default_days">Standardfilter</label><select class="form-control" id="default_days" name="default_days"><?php foreach (['24h'=>'Letzte 24h','3'=>'3 Tage','7'=>'7 Tage','30'=>'30 Tage','90'=>'90 Tage','180'=>'6 Monate','365'=>'1 Jahr'] as $v=>$label): ?><option value="<?php echo integration_h($v); ?>" <?php echo $defaultDays === (string)$v ? 'selected' : ''; ?>><?php echo integration_h($label); ?></option><?php endforeach; ?></select><span class="settings-hint">Zeitraum, den das Dashboard beim Öffnen zeigt.</span></div>
               <div><label class="form-label" for="retention">Daten aufbewahren</label><select class="form-control" id="retention" name="retention"><?php $retentionNow = (int)analytics_retention_months(); foreach (['6'=>'6 Monate','13'=>'13 Monate (empfohlen)','25'=>'25 Monate','0'=>'Unbegrenzt'] as $v=>$label): ?><option value="<?php echo integration_h($v); ?>" <?php echo $retentionNow === (int)$v ? 'selected' : ''; ?>><?php echo integration_h($label); ?></option><?php endforeach; ?></select><span class="settings-hint">Ältere Monate und Daten-Backups werden automatisch gelöscht.</span></div>
             </div>

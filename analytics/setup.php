@@ -223,7 +223,7 @@ $setupTrackerSnippet = '<script defer src="' . quietcount_tracker_src($setupSnip
           </div>
           <div>
             <label class="form-label" for="timezone">Zeitzone</label>
-            <select class="form-control form-control-lg" id="timezone" name="timezone"><?php foreach (['Europe/Berlin', 'Europe/Vienna', 'Europe/Zurich', 'UTC'] as $tz): ?><option<?php echo ($_POST['timezone'] ?? 'Europe/Berlin') === $tz ? ' selected' : ''; ?>><?php echo $tz; ?></option><?php endforeach; ?></select>
+            <select class="form-control form-control-lg" id="timezone" name="timezone"><?php echo quietcount_timezone_options((string)($_POST['timezone'] ?? 'Europe/Berlin')); ?></select>
           </div>
         </div>
         <?php $posted = $_SERVER['REQUEST_METHOD'] === 'POST'; ?>

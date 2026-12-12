@@ -42,7 +42,7 @@ Self-hosted Web Analytics für einfachen PHP-Webspace: keine Cookies, keine Date
 Tracking-Code:
 
 ```html
-<script defer src="/analytics/tracker.js?v=2.0.0" data-site="website"></script>
+<script defer src="/analytics/tracker.js?v=2.0.1" data-site="website"></script>
 ```
 
 Alternativ kann `analytics/config.php` manuell angepasst werden.
@@ -101,7 +101,7 @@ Tracking wieder aktivieren:
 https://example.com/?rum=enable
 ```
 
-Das Opt-out gilt pro Browser und Gerät. `?rum=enable` hebt auch "Dieses Gerät nicht zählen" wieder auf.
+Der Zusatz verschwindet danach aus der Adresszeile. Das Opt-out gilt pro Browser und Gerät. `?rum=enable` hebt auch "Dieses Gerät nicht zählen" wieder auf.
 
 ## Pfad-Tracking
 
@@ -279,7 +279,7 @@ Lokal testen (PHP-Server mit denselben Regeln wie die `.htaccess`, danach `http:
 php -S localhost:8010 -t . tools/dev-router.php
 ```
 
-Automatische Tests vor jedem Release (auf PHP 7.4 und der neuesten Version ausführen):
+Automatische Tests vor jedem Release (auf PHP 7.4 und der neuesten Version ausführen; auf GitHub laufen sie bei jedem Push auf PHP 7.4 bis 8.5):
 
 ```bash
 php tools/test.php
@@ -290,7 +290,7 @@ Der Testlauf arbeitet auf einer Kopie von `analytics/` in einem temporären Ordn
 - Zahlen, Ziele und Filter an Besuchen mit bekanntem Ergebnis, auch über ein Monatsende hinweg;
 - dass der Zwischenspeicher dieselben Zahlen liefert wie eine Rechnung ohne;
 - Anmeldung, Teilen-Link, Export und Sicherheitsprüfung über einen lokalen PHP-Server;
-- mit Google Chrome oder Chromium auch der Tracker: Links, Downloads, 404-Seiten und `#qc-skip`.
+- mit Google Chrome oder Chromium auch der Tracker: Links, Downloads, Formulare, 404-Seiten und `#qc-skip`.
 
 Ohne Browser: `--ohne-browser`. Der Befehl endet mit Fehlercode 1, wenn ein Test fehlschlägt.
 

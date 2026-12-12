@@ -40,7 +40,7 @@ if (analytics_config('IGNORE_BOTS', true) && !empty($payload['automated'])) {
 
 $site = isset($payload['site']) ? (string)$payload['site'] : 'default';
 $allowed = analytics_config('ALLOWED_SITE_IDS', []);
-if (is_array($allowed) && count($allowed) > 0 && !in_array($site, $allowed, true)) {
+if (!analytics_site_allowed($site, $allowed)) {
     analytics_json_response(['error' => 'site_not_allowed'], 403);
 }
 
