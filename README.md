@@ -1,5 +1,11 @@
 # QuietCount
 
+[![Tests](https://github.com/117lab/quietcount/actions/workflows/tests.yml/badge.svg)](https://github.com/117lab/quietcount/actions/workflows/tests.yml)
+[![Version](https://img.shields.io/github/v/release/117lab/quietcount?label=Version)](https://github.com/117lab/quietcount/releases/latest)
+[![PHP 7.4 bis 8.5](https://img.shields.io/badge/PHP-7.4%20%E2%80%93%208.5-777bb4)](#voraussetzungen)
+[![Downloads](https://img.shields.io/github/downloads/117lab/quietcount/total?label=Downloads)](https://github.com/117lab/quietcount/releases)
+[![Lizenz: MIT](https://img.shields.io/github/license/117lab/quietcount?label=Lizenz)](LICENSE)
+
 **Web Analytics. Einfach. Lokal.** – zählt leise und datenschutzfreundlich.
 
 Self-hosted Web Analytics für einfachen PHP-Webspace: Keine Cookies, keine Datenbank, keine Daten bei Dritten.
