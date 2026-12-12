@@ -300,8 +300,6 @@ h3.card-title { font-size: 15px; }
 .bar-confirm-text { margin-right: auto; font-size: 13px; font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar-confirm .btn-sm { height: 26px; padding: 0 10px; font-size: 12.5px; border-radius: 7px; }
 .bar-confirm .bar-confirm-no { width: 26px; padding: 0; justify-content: center; font-size: 11px; }
-.excluded-note { margin: 0; font-size: 12.5px; color: var(--faint); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.excluded-note a { margin-left: 4px; }
 .country-text, .icon-bar-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .country-flag { font-size: 15px; line-height: 1; }
 .referrer-icon, .marketing-icon {

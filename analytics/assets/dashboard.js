@@ -348,7 +348,6 @@
 
   function render(data) {
     $('demoBanner').classList.toggle('hidden', !data.demo);
-    renderExcluded(data.excluded_countries || []);
     if ($('firstRunBanner')) $('firstRunBanner').classList.toggle('hidden', !data.first_run);
     $('errorBox').classList.add('hidden');
 
@@ -544,19 +543,7 @@
     }).join('') + '</div>';
   }
 
-  // Ausgeblendete Länder (Integration → Ausschlüsse): Dezenter Hinweis oben, damit fehlende Zahlen
-  // nicht überraschen. In der Länder-Karte blendet das Auge ein Land nach kurzer Rückfrage aus.
-  function renderExcluded(list) {
-    var el = $('excludedNote'); if (!el) return;
-    var cfg = window.ANALYTICS_CONFIG || {};
-    el.classList.toggle('hidden', !list.length);
-    if (!list.length) { el.innerHTML = ''; return; }
-    el.innerHTML = '<i class="bi bi-eye-slash" aria-hidden="true"></i><span>' +
-      (list.length === 1 ? '1 Land ausgeblendet: ' : list.length + ' Länder ausgeblendet: ') +
-      list.map(function (c) { return countryFlag(c.code) + ' ' + escapeHtml(c.name); }).join(', ') + '</span>' +
-      (cfg.readOnly || !cfg.excludeAdmin ? '' : '<a class="table-link" href="' + escapeHtml(cfg.excludeAdmin) + '">Ändern</a>');
-  }
-
+  // Länder-Karte: Das Auge blendet ein Land nach kurzer Rückfrage aus (Liste unter Integration → Ausschlüsse).
   function hideCountryAsk(btn) {
     var row = btn.closest('.bar-row'); if (!row || row.querySelector('.bar-confirm')) return;
     var name = btn.getAttribute('data-hide-name') || '';

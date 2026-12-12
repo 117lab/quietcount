@@ -1,5 +1,9 @@
 # Änderungen
 
+## Unveröffentlicht
+
+- Ausgeblendete Länder: Der Hinweis oben im Dashboard („… Länder ausgeblendet“) entfällt. Welche Länder ausgeblendet sind, steht unter Integration → Ausschlüsse.
+
 ## 2.1.0
 
 - „Letzte Besuche“ zeigt jetzt wirklich Besuche statt einzelner Seitenaufrufe: Je Besuch eine Zeile mit Einstiegsseite → letzter Seite, Zahl der Seiten, Dauer, Ort, Quelle und Browser. Ein Klick zeigt den Weg durch die Seiten mit Uhrzeit, samt gesendeten Formularen, Downloads, E-Mail- und Telefon-Links und Links zu anderen Websites. Laufende Besuche tragen „live“, erreichte Ziele ein Fähnchen. Ein einzelner langer Besuch füllt die Karte nicht mehr allein.
