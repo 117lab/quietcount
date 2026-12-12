@@ -1,6 +1,6 @@
 # Änderungen
 
-## Unveröffentlicht
+## 2.1.0
 
 - „Letzte Besuche“ zeigt jetzt wirklich Besuche statt einzelner Seitenaufrufe: Je Besuch eine Zeile mit Einstiegsseite → letzter Seite, Zahl der Seiten, Dauer, Ort, Quelle und Browser. Ein Klick zeigt den Weg durch die Seiten mit Uhrzeit, samt gesendeten Formularen, Downloads, E-Mail- und Telefon-Links und Links zu anderen Websites. Laufende Besuche tragen „live“, erreichte Ziele ein Fähnchen. Ein einzelner langer Besuch füllt die Karte nicht mehr allein.
 - Länder ausblenden: Unter Integration → Ausschlüsse oder direkt in der Länder-Karte (Auge beim Überfahren einer Zeile) lassen sich Länder ausblenden, etwa gegen Bots aus Ländern, aus denen sonst niemand kommt. Ihre Besuche zählen dann in keiner Zahl mit, auch nicht im Teilen-Link und im CSV-Export. Gespeichert bleiben sie trotzdem; wird ein Land wieder herausgenommen, ist alles wieder da, auch rückwirkend. Oben im Dashboard steht, welche Länder ausgeblendet sind.
