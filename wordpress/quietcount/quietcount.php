@@ -3,7 +3,7 @@
  * Plugin Name:       QuietCount
  * Plugin URI:        https://github.com/117lab/quietcount
  * Description:       Bindet QuietCount Web Analytics unkompliziert in deine WordPress-Installation ein: Tracking-Code auf allen Seiten, Einstellungen und Link zum Dashboard. QuietCount selbst wird separat im Ordner /analytics installiert.
- * Version:           2.1.0
+ * Version:           2.1.1
  * Requires at least: 5.0
  * Requires PHP:      7.4
  * Author:            Chris Hoppe
@@ -17,7 +17,11 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-const QUIETCOUNT_WP_VERSION = '2.1.0';
+const QUIETCOUNT_WP_VERSION = '2.1.1';
+// Wie „Requires at least“ und „Tested up to“ in readme.txt. Bei Updates über GitHub liest WordPress sie nicht
+// selbst, ohne diese Angaben stünde dort „Nicht getestet“.
+const QUIETCOUNT_WP_REQUIRES = '5.0';
+const QUIETCOUNT_WP_TESTED = '7.2';
 const QUIETCOUNT_WP_OPTION = 'quietcount_settings';
 const QUIETCOUNT_WP_RELEASES_API = 'https://api.github.com/repos/117lab/quietcount/releases/latest';
 
@@ -349,6 +353,8 @@ add_filter('update_plugins_github.com', function ($update, $plugin_data, $plugin
         'version' => $release['version'],
         'url' => $release['page'],
         'package' => $release['package'],
+        'requires' => QUIETCOUNT_WP_REQUIRES,
+        'tested' => QUIETCOUNT_WP_TESTED,
         'requires_php' => '7.4',
         'icons' => ['svg' => plugins_url('icon.svg', __FILE__), '1x' => plugins_url('icon.svg', __FILE__)],
     ];
@@ -389,7 +395,8 @@ add_filter('plugins_api', function ($result, $action, $args) {
         'version' => $release['version'],
         'author' => 'Chris Hoppe',
         'homepage' => 'https://github.com/117lab/quietcount',
-        'requires' => '5.8',
+        'requires' => QUIETCOUNT_WP_REQUIRES,
+        'tested' => QUIETCOUNT_WP_TESTED,
         'requires_php' => '7.4',
         'last_updated' => $release['date'],
         'download_link' => $release['package'],

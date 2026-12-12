@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-const ANALYTICS_VERSION = '2.1.0'; // nur informativ, massgeblich ist version.php
+const ANALYTICS_VERSION = '2.1.1'; // nur informativ, massgeblich ist version.php
 const SETUP_COMPLETED = false;
 
 const ALLOWED_SITE_IDS = [];

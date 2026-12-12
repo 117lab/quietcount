@@ -1,8 +1,10 @@
 # Änderungen
 
-## Unveröffentlicht
+## 2.1.1
 
 - Ausgeblendete Länder: Der Hinweis oben im Dashboard („… Länder ausgeblendet“) entfällt. Welche Länder ausgeblendet sind, steht unter Integration → Ausschlüsse.
+- Integration: Die Opt-out-Links zeigen die ganze Adresse samt Domain, z. B. `https://example.com/?rum=disable`. Unter dem Tracker-Code steht ein Hinweis auf das WordPress-Plugin, die Projektkarte zeigt, wie lange Daten aufbewahrt werden. Die Erklärungen bei Zielen und Ausschlüssen sind kürzer.
+- WordPress-Plugin: Beim Update zeigt WordPress „Kompatibilität mit WordPress 7.2: Getestet“ statt „Nicht getestet“.
 
 ## 2.1.0
 
