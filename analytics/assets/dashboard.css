@@ -35,6 +35,11 @@
   --field-border-hover: #c4cbd7;
   --seg-bg: #f1f3f7;
   --bar: #eef2f8;
+  /* Zeilen, nach denen gerade gefiltert wird: Balken und Hintergrund in Gelb */
+  --filter-bar: #f7d27e;
+  --filter-bg: #fcecc4;
+  --filter-bar-hover: #f2c55c;
+  --filter-ink: #6b4300;
   --toggle-off: #cfd5df;
   --danger-text: #9f1239;
   --chart-ink: #0b1f3a;
@@ -544,8 +549,12 @@ h3.card-title { font-size: 15px; }
 .bar-row.is-filterable:hover, .legend-row.is-filterable:hover { background: var(--line-soft); }
 .bar-row.is-filterable, .legend-row.is-filterable { margin: 0 -6px; padding-left: 6px; padding-right: 6px; }
 tr.is-filterable:hover td { background: var(--line-soft); }
-.is-filterable.is-active, tr.is-filterable.is-active td { background: var(--amber-soft); }
-.is-filterable.is-active .bar-value, .is-filterable.is-active .legend-value { color: var(--amber-ink); }
+/* Legenden und Tabellen: Die ganze Zeile im Gelb des Balkens. Balkenlisten: Der Balken in diesem Gelb, der Rest der Zeile heller. */
+.legend-row.is-filterable.is-active, tr.is-filterable.is-active td { background: var(--filter-bar); }
+.bar-row.is-filterable.is-active, .bar-row.is-filterable.is-active:hover { background: var(--filter-bg); }
+.is-filterable.is-active .bar-fill { background: var(--filter-bar); }
+.legend-row.is-filterable.is-active:hover, .legend-row.is-filterable.is-active.is-hover, tr.is-filterable.is-active:hover td, .bar-row.is-filterable.is-active:hover .bar-fill { background: var(--filter-bar-hover); }
+.is-filterable.is-active .bar-value, .is-filterable.is-active .legend-value, .is-filterable.is-active .legend-value > span:first-child { color: var(--filter-ink); }
 .path-text { overflow: hidden; text-overflow: ellipsis; }
 .row-ext { margin-left: 6px; color: var(--faint); font-size: 11px; text-decoration: none; opacity: 0; transition: opacity .12s; }
 tr:hover .row-ext, .row-ext:focus-visible { opacity: 1; }
@@ -598,6 +607,10 @@ tr:hover .row-ext, .row-ext:focus-visible { opacity: 1; }
     --field-border-hover: #3d4d66;
     --seg-bg: #0f1621;
     --bar: #22324a;
+    --filter-bar: #6e5520;
+    --filter-bg: #3a2f16;
+    --filter-bar-hover: #80632a;
+    --filter-ink: #ffd88a;
     --toggle-off: #3a475b;
     --danger-text: #ffb3ab;
     --chart-ink: #9fbef0;

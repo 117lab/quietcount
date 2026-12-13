@@ -1,5 +1,9 @@
 # Änderungen
 
+## 2.1.2
+
+- Filter per Klick: Zeilen, nach denen gerade gefiltert wird, sind jetzt deutlich gelb hinterlegt, in Balkenlisten wie Städte und Länder samt Balken, in den Legenden der Ringdiagramme und in Tabellen. Bisher verdeckte der graue Balken die Markierung, sichtbar war nur die gelbe Zahl. Beim Überfahren mit der Maus bleibt die Zeile gelb.
+
 ## 2.1.1
 
 - Ausgeblendete Länder: Der Hinweis oben im Dashboard („… Länder ausgeblendet“) entfällt. Welche Länder ausgeblendet sind, steht unter Integration → Ausschlüsse.
