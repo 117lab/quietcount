@@ -173,7 +173,7 @@ $setupTrackerSnippet = '<script defer src="' . quietcount_tracker_src($setupSnip
 <?php $step = $done ? 2 : ($locked ? 3 : 1); ?>
 <main class="login-shell">
   <section class="login-hero" aria-hidden="true">
-    <div class="login-brand"><img src="assets/app-icon.png" alt="" class="app-logo-img"><span class="brand-lockup"><span>QuietCount</span><small>Web Analytics. Einfach. Lokal.</small></span></div>
+    <div class="login-brand"><img src="assets/app-logo.svg" alt="" class="app-logo-img"><span class="brand-lockup"><span>QuietCount</span><small>Web Analytics. Einfach. Lokal.</small></span></div>
     <div class="login-claim">
       <p class="login-claim-title">In 3 Schritten startklar.</p>
       <p class="login-claim-text">Domain und Passwort festlegen, Tracking-Code einbauen, fertig. Alles bleibt auf deinem Server.</p>
@@ -240,7 +240,7 @@ $setupTrackerSnippet = '<script defer src="' . quietcount_tracker_src($setupSnip
         <p class="setup-hint">Die Einstellungen landen in <code>config.php</code>. Nach der Einrichtung <code>setup.php</code> vom Server löschen.</p>
       </form>
 <?php endif; ?>
-      <p class="login-foot">© 2026 Chris Hoppe · v<?php echo setup_h(QUIETCOUNT_VERSION); ?></p>
+      <p class="login-foot">© 2026 <a href="<?php echo setup_h(QUIETCOUNT_AUTHOR_URL); ?>" target="_blank" rel="noopener">Chris Hoppe</a> · v<?php echo setup_h(QUIETCOUNT_VERSION); ?></p>
     </div>
   </section>
 </main>

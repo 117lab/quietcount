@@ -674,12 +674,12 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
 <body>
 <div class="app">
   <div class="mobile-header">
-    <div class="brand"><img src="assets/app-icon.png" alt="" class="app-logo-img"><div><div class="brand-title">QuietCount</div><div class="brand-subtitle">Web Analytics. Einfach. Lokal.</div></div></div>
+    <div class="brand"><img src="assets/app-logo.svg" alt="" class="app-logo-img"><div><div class="brand-title">QuietCount</div><div class="brand-subtitle">Web Analytics. Einfach. Lokal.</div></div></div>
     <button class="mobile-menu-toggle<?php echo $updateAvailable ? ' has-update' : ''; ?>" type="button" aria-label="Menü öffnen<?php echo $updateAvailable ? ' (Update verfügbar)' : ''; ?>" aria-expanded="false"><i class="bi bi-list"></i></button>
   </div>
   <div class="mobile-menu-backdrop" aria-hidden="true"></div>
   <aside class="sidebar">
-    <div class="brand"><img src="assets/app-icon.png" alt="" class="app-logo-img"><div><div class="brand-title">QuietCount</div><div class="brand-subtitle">Web Analytics. Einfach. Lokal.</div></div></div>
+    <div class="brand"><img src="assets/app-logo.svg" alt="" class="app-logo-img"><div><div class="brand-title">QuietCount</div><div class="brand-subtitle">Web Analytics. Einfach. Lokal.</div></div></div>
     <nav class="nav">
       <a href="<?php echo quietcount_page_url('dashboard'); ?>"><i class="bi bi-grid-1x2"></i><span>Übersicht</span></a>
       <a href="<?php echo quietcount_page_url('dashboard', '#goals'); ?>"><i class="bi bi-flag"></i><span>Ziele</span></a>
@@ -887,6 +887,7 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
       <div class="pair-row">
       <article class="card"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-box-seam"></i> Über QuietCount</h2></div><div class="info-list">
         <div class="info-item"><span>Version</span><strong><?php echo integration_h(QUIETCOUNT_VERSION); ?><?php if ($updateAvailable): ?> <span class="nav-badge about-badge">Update verfügbar</span><?php elseif ($updateStatus['state'] === 'current'): ?> <span class="about-ok">aktuell</span><?php elseif ($updateStatus['state'] === 'off'): ?> <span class="about-ok">Update-Prüfung aus</span><?php else: ?> <span class="about-ok">GitHub nicht erreichbar</span><?php endif; ?></strong></div>
+        <div class="info-item"><span>Projektseite</span><a class="table-link" href="<?php echo integration_h(QUIETCOUNT_PROJECT_URL); ?>" target="_blank" rel="noopener noreferrer">dev.chrishoppe.de/quietcount</a></div>
         <div class="info-item"><span>Neuerungen</span><a class="table-link" href="<?php echo integration_h(QUIETCOUNT_RELEASES_PAGE . '/tag/v' . QUIETCOUNT_VERSION); ?>" target="_blank" rel="noopener noreferrer">Release-Notizen</a></div>
         <div class="info-item"><span>Anleitung</span><a class="table-link" href="<?php echo integration_h(QUIETCOUNT_REPO_URL . '#readme'); ?>" target="_blank" rel="noopener noreferrer">README auf GitHub</a></div>
         <div class="info-item"><span>Problem melden</span><a class="table-link" href="<?php echo integration_h(QUIETCOUNT_REPO_URL . '/issues'); ?>" target="_blank" rel="noopener noreferrer">GitHub Issues</a></div>

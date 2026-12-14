@@ -1,12 +1,13 @@
 <?php
 /**
  * Plugin Name:       QuietCount
- * Plugin URI:        https://github.com/chrishoppe/quietcount-analytics
+ * Plugin URI:        https://dev.chrishoppe.de/quietcount/
  * Description:       Bindet QuietCount Web Analytics unkompliziert in deine WordPress-Installation ein: Tracking-Code auf allen Seiten, Einstellungen und Link zum Dashboard. QuietCount selbst wird separat im Ordner /analytics installiert.
- * Version:           2.2.3
+ * Version:           2.2.4
  * Requires at least: 5.0
  * Requires PHP:      7.4
  * Author:            Chris Hoppe
+ * Author URI:        https://dev.chrishoppe.de/
  * License:           MIT
  * License URI:       https://opensource.org/licenses/MIT
  * Text Domain:       quietcount
@@ -17,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-const QUIETCOUNT_WP_VERSION = '2.2.3';
+const QUIETCOUNT_WP_VERSION = '2.2.4';
 // Wie „Requires at least“ und „Tested up to“ in readme.txt. Bei Updates über GitHub liest WordPress sie nicht
 // selbst, ohne diese Angaben stünde dort „Nicht getestet“.
 const QUIETCOUNT_WP_REQUIRES = '5.0';
@@ -393,8 +394,8 @@ add_filter('plugins_api', function ($result, $action, $args) {
         'name' => 'QuietCount',
         'slug' => 'quietcount',
         'version' => $release['version'],
-        'author' => 'Chris Hoppe',
-        'homepage' => 'https://github.com/chrishoppe/quietcount-analytics',
+        'author' => '<a href="https://dev.chrishoppe.de/">Chris Hoppe</a>',
+        'homepage' => 'https://dev.chrishoppe.de/quietcount/',
         'requires' => QUIETCOUNT_WP_REQUIRES,
         'tested' => QUIETCOUNT_WP_TESTED,
         'requires_php' => '7.4',

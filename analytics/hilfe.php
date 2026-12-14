@@ -165,12 +165,12 @@ function hilfe_h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 <body>
 <div class="app">
   <div class="mobile-header">
-    <div class="brand"><img src="assets/app-icon.png" alt="" class="app-logo-img"><div><div class="brand-title">QuietCount</div><div class="brand-subtitle">Web Analytics. Einfach. Lokal.</div></div></div>
+    <div class="brand"><img src="assets/app-logo.svg" alt="" class="app-logo-img"><div><div class="brand-title">QuietCount</div><div class="brand-subtitle">Web Analytics. Einfach. Lokal.</div></div></div>
     <button class="mobile-menu-toggle<?php echo $updateAvailable ? ' has-update' : ''; ?>" type="button" aria-label="Menü öffnen<?php echo $updateAvailable ? ' (Update verfügbar)' : ''; ?>" aria-expanded="false"><i class="bi bi-list"></i></button>
   </div>
   <div class="mobile-menu-backdrop" aria-hidden="true"></div>
   <aside class="sidebar">
-    <div class="brand"><img src="assets/app-icon.png" alt="" class="app-logo-img"><div><div class="brand-title">QuietCount</div><div class="brand-subtitle">Web Analytics. Einfach. Lokal.</div></div></div>
+    <div class="brand"><img src="assets/app-logo.svg" alt="" class="app-logo-img"><div><div class="brand-title">QuietCount</div><div class="brand-subtitle">Web Analytics. Einfach. Lokal.</div></div></div>
     <nav class="nav">
       <a href="<?php echo quietcount_page_url('dashboard'); ?>"><i class="bi bi-grid-1x2"></i><span>Übersicht</span></a>
       <a href="<?php echo quietcount_page_url('dashboard', '#goals'); ?>"><i class="bi bi-flag"></i><span>Ziele</span></a>
@@ -211,7 +211,7 @@ function hilfe_h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
       <?php endforeach; ?>
     </div>
 
-    <p class="help-more">Ausführliche Anleitungen zu Installation, Einstellungen und WordPress stehen im README auf <a href="https://github.com/chrishoppe/quietcount-analytics#readme" target="_blank" rel="noopener">GitHub</a>.</p>
+    <p class="help-more">Einen Überblick über QuietCount gibt es auf der <a href="<?php echo hilfe_h(QUIETCOUNT_PROJECT_URL); ?>" target="_blank" rel="noopener">Projektseite</a>. Ausführliche Anleitungen zu Installation, Einstellungen und WordPress stehen im README auf <a href="https://github.com/chrishoppe/quietcount-analytics#readme" target="_blank" rel="noopener">GitHub</a>.</p>
     <footer class="footer"><span class="footer-made">Entwickelt mit gaaaanz viel <i class="bi bi-cup-hot-fill" aria-label="Kaffee"></i> in Köln, Deutschland</span></footer>
   </main>
 </div>

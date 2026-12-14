@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512">
+  <!-- Logo für dunkle Flächen (Seitenleiste, mobile Kopfzeile, Login-Seite): das "Q" aus app-icon.svg ohne das dunkle Quadrat. Gleiche Maße wie das Icon, damit Abstände und Ausrichtung gleich bleiben. -->
+  <circle cx="46" cy="46" r="23.5" fill="none" stroke="#ffffff" stroke-width="11"/>
+  <path d="M46 22.5 A23.5 23.5 0 0 1 68.70 39.92" fill="none" stroke="#f5b941" stroke-width="11"/>
+  <line x1="58" y1="63" x2="78" y2="77" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/>
+</svg>

@@ -78,7 +78,7 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
 <?php if (!$showApp): ?>
   <main class="login-shell">
     <section class="login-hero" aria-hidden="true">
-      <div class="login-brand"><img src="assets/app-icon.png" alt="" class="app-logo-img"><span class="brand-lockup"><span>QuietCount</span><small>Web Analytics. Einfach. Lokal.</small></span></div>
+      <div class="login-brand"><img src="assets/app-logo.svg" alt="" class="app-logo-img"><span class="brand-lockup"><span>QuietCount</span><small>Web Analytics. Einfach. Lokal.</small></span></div>
       <div class="login-claim">
         <p class="login-claim-title">Deine Besucherzahlen.<br>Auf deinem Server.</p>
         <p class="login-claim-text">Self-hosted Web Analytics ohne Cookies, ohne Datenbank und ohne Daten bei Dritten.</p>
@@ -103,20 +103,20 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
         <input class="form-control form-control-lg" type="password" id="password" name="password" placeholder="Passwort" required autofocus>
         <button class="btn btn-primary btn-lg" type="submit"><i class="bi bi-lock-fill"></i> Einloggen</button>
 <?php endif; ?>
-        <p class="login-foot">© 2026 Chris Hoppe · v<?php echo htmlspecialchars(QUIETCOUNT_VERSION, ENT_QUOTES, 'UTF-8'); ?></p>
+        <p class="login-foot">© 2026 <a href="<?php echo htmlspecialchars(QUIETCOUNT_AUTHOR_URL, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener">Chris Hoppe</a> · v<?php echo htmlspecialchars(QUIETCOUNT_VERSION, ENT_QUOTES, 'UTF-8'); ?></p>
       </form>
     </section>
   </main>
 <?php else: ?>
   <div class="app">
     <div class="mobile-header">
-      <div class="brand"><img src="assets/app-icon.png" alt="" class="app-logo-img"><div><div class="brand-title">QuietCount</div><div class="brand-subtitle">Web Analytics. Einfach. Lokal.</div></div></div>
+      <div class="brand"><img src="assets/app-logo.svg" alt="" class="app-logo-img"><div><div class="brand-title">QuietCount</div><div class="brand-subtitle">Web Analytics. Einfach. Lokal.</div></div></div>
       <button class="mobile-menu-toggle<?php echo $updateAvailable ? ' has-update' : ''; ?>" type="button" aria-label="Menü öffnen<?php echo $updateAvailable ? ' (Update verfügbar)' : ''; ?>" aria-expanded="false"><i class="bi bi-list"></i></button>
     </div>
     <div class="mobile-menu-backdrop" aria-hidden="true"></div>
     <aside class="sidebar">
       <div class="brand">
-        <img src="assets/app-icon.png" alt="" class="app-logo-img">
+        <img src="assets/app-logo.svg" alt="" class="app-logo-img">
         <div>
           <div class="brand-title">QuietCount</div>
           <div class="brand-subtitle">Web Analytics. Einfach. Lokal.</div>

@@ -3,6 +3,10 @@
 // Ist mod_rewrite aktiv, setzt die .htaccess QUIETCOUNT_CLEAN_URLS und die Seiten
 // sind ohne Endung erreichbar (z. B. /analytics/dashboard). Sonst bleibt es bei .php.
 
+// Externe Adressen: die Projektseite von QuietCount und die Seite des Autors (Credits).
+const QUIETCOUNT_PROJECT_URL = 'https://dev.chrishoppe.de/quietcount/';
+const QUIETCOUNT_AUTHOR_URL = 'https://dev.chrishoppe.de/';
+
 function quietcount_clean_urls() {
     foreach (['QUIETCOUNT_CLEAN_URLS', 'REDIRECT_QUIETCOUNT_CLEAN_URLS', 'REDIRECT_REDIRECT_QUIETCOUNT_CLEAN_URLS'] as $key) {
         if (!empty($_SERVER[$key]) || getenv($key)) {
