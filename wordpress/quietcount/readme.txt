@@ -31,13 +31,13 @@ QuietCount selbst wird separat installiert (Ordner `analytics` aus dem QuietCoun
 == Changelog ==
 
 = 2.2.2 =
-* Updates kommen jetzt aus dem Repository chrishoppe/quietcount-analytics, die Links zeigen auf die neue Adresse.
+* Updates kommen jetzt von der neuen Adresse github.com/chrishoppe/quietcount-analytics, auch alle Links zeigen dorthin.
 
 = 2.2.1 =
-* Updates kommen jetzt aus dem Repository konnexmedia/quietcount-analytics, die Links zeigen auf die neue Adresse.
+* Keine Änderungen an der Funktion des Plugins, Versionsnummer an QuietCount 2.2.1 angeglichen.
 
 = 2.2.0 =
-* Updates kommen jetzt aus dem Repository konnexmedia/quietcount, die Links zeigen auf die neue Adresse.
+* Keine Änderungen an der Funktion des Plugins, Versionsnummer an QuietCount 2.2.0 angeglichen.
 
 = 2.1.2 =
 * Keine Änderungen an der Funktion des Plugins, Versionsnummer an QuietCount 2.1.2 angeglichen.
