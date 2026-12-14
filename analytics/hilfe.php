@@ -100,6 +100,7 @@ $sections = [
         ['Do-Not-Track', 'Hat ein Besucher „Nicht verfolgen“ im Browser eingeschaltet, wird er nicht gezählt; dasselbe gilt für „Global Privacy Control“. Abschaltbar mit <code>RESPECT_DO_NOT_TRACK = false</code> in config.php, der Tracker-Code auf der Integrationsseite bekommt dann <code>data-respect-dnt="0"</code>.'],
         ['Daten bei dir', 'Alle Statistiken liegen als einfache Dateien in <code>analytics/data</code> auf deinem Server. Es gibt keine Datenbank und keine Weitergabe an Dritte.'],
         ['Bots und Website-Checks', 'Uptime-Monitore und einfache Crawler führen kein JavaScript aus und erreichen QuietCount gar nicht. Suchmaschinen-Bots, Vorschau-Dienste und ferngesteuerte Browser werden erkannt und nicht gezählt.'],
+        ['Besuche ohne Lebenszeichen', 'Ein echter Besucher meldet sich nach dem Seitenaufruf noch einmal: Beim Verlassen der Seite, alle 30 Sekunden beim Lesen, mit einem Klick oder einer zweiten Seite. Getarnte Bots laden eine Seite und brechen hart ab. Solche Besuche (eine Seite, danach nichts mehr) zählen nach zwei Minuten nicht mehr mit. Abschalten lässt sich das unter Integration → Konfiguration; gespeichert bleiben die Besuche trotzdem, ausgeschaltet sind sie wieder da, auch rückwirkend.'],
     ]],
     ['id' => 'tracker', 'icon' => 'bi-code-slash', 'title' => 'Tracker-Optionen für Entwickler', 'terms' => [
         ['<code>data-site</code>', 'Kennung der Website in QuietCount, meist die Domain.'],
@@ -194,7 +195,7 @@ function hilfe_h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
       <nav class="help-toc" aria-label="Bereiche">
         <?php foreach ($sections as $s): ?><a href="#<?php echo hilfe_h($s['id']); ?>"><i class="bi <?php echo hilfe_h($s['icon']); ?>" aria-hidden="true"></i><?php echo hilfe_h($s['title']); ?></a><?php endforeach; ?>
       </nav>
-      <p id="helpEmpty" class="help-empty">Kein Begriff gefunden. Mehr Details stehen im README auf <a href="https://github.com/117lab/quietcount#readme" target="_blank" rel="noopener">GitHub</a>.</p>
+      <p id="helpEmpty" class="help-empty">Kein Begriff gefunden. Mehr Details stehen im README auf <a href="https://github.com/konnexmedia/quietcount#readme" target="_blank" rel="noopener">GitHub</a>.</p>
     </div>
 
     <div class="help-grid">
@@ -210,7 +211,7 @@ function hilfe_h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
       <?php endforeach; ?>
     </div>
 
-    <p class="help-more">Ausführliche Anleitungen zu Installation, Einstellungen und WordPress stehen im README auf <a href="https://github.com/117lab/quietcount#readme" target="_blank" rel="noopener">GitHub</a>.</p>
+    <p class="help-more">Ausführliche Anleitungen zu Installation, Einstellungen und WordPress stehen im README auf <a href="https://github.com/konnexmedia/quietcount#readme" target="_blank" rel="noopener">GitHub</a>.</p>
     <footer class="footer"><span class="footer-made">Entwickelt mit gaaaanz viel <i class="bi bi-cup-hot-fill" aria-label="Kaffee"></i> in Köln, Deutschland</span></footer>
   </main>
 </div>

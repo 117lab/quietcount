@@ -1,10 +1,10 @@
 # QuietCount
 
-[![Tests](https://github.com/117lab/quietcount/actions/workflows/tests.yml/badge.svg)](https://github.com/117lab/quietcount/actions/workflows/tests.yml)
-[![Version](https://img.shields.io/github/v/release/117lab/quietcount?label=Version)](https://github.com/117lab/quietcount/releases/latest)
+[![Tests](https://github.com/konnexmedia/quietcount/actions/workflows/tests.yml/badge.svg)](https://github.com/konnexmedia/quietcount/actions/workflows/tests.yml)
+[![Version](https://img.shields.io/github/v/release/konnexmedia/quietcount?label=Version)](https://github.com/konnexmedia/quietcount/releases/latest)
 [![PHP 7.4 bis 8.5](https://img.shields.io/badge/PHP-7.4%20%E2%80%93%208.5-777bb4)](#voraussetzungen)
-[![Downloads](https://img.shields.io/github/downloads/117lab/quietcount/total?label=Downloads)](https://github.com/117lab/quietcount/releases)
-[![Lizenz: MIT](https://img.shields.io/github/license/117lab/quietcount?label=Lizenz)](LICENSE)
+[![Downloads](https://img.shields.io/github/downloads/konnexmedia/quietcount/total?label=Downloads)](https://github.com/konnexmedia/quietcount/releases)
+[![Lizenz: MIT](https://img.shields.io/github/license/konnexmedia/quietcount?label=Lizenz)](LICENSE)
 
 **Web Analytics. Einfach. Lokal.** – zählt leise und datenschutzfreundlich.
 
@@ -37,7 +37,7 @@ Self-hosted Web Analytics für einfachen PHP-Webspace: Keine Cookies, keine Date
 
 ## Installation
 
-1. Unter [Releases](https://github.com/117lab/quietcount/releases/latest) die neueste `QuietCount-x.y.z.zip` herunterladen und entpacken (nicht „Code → Download ZIP“, das enthält auch Entwicklerwerkzeuge). Für WordPress zusätzlich `QuietCount-WordPress-x.y.z.zip`, siehe [WordPress](#wordpress).
+1. Unter [Releases](https://github.com/konnexmedia/quietcount/releases/latest) die neueste `QuietCount-x.y.z.zip` herunterladen und entpacken (nicht „Code → Download ZIP“, das enthält auch Entwicklerwerkzeuge). Für WordPress zusätzlich `QuietCount-WordPress-x.y.z.zip`, siehe [WordPress](#wordpress).
 2. Den Ordner `analytics` auf den Webspace hochladen, inklusive der versteckten `.htaccess`-Dateien (in `analytics/`, `data/`, `backup/` und `geo/`; am Mac im Finder mit Cmd + Shift + Punkt einblenden, im FTP-Programm die Anzeige versteckter Dateien einschalten). Sie sperren die Daten nach außen und sorgen für die sauberen Adressen; fehlt eine, meldet das der Systemstatus. Das ZIP enthält bewusst keine `config.php`: Bei einer Neuinstallation legt das Setup sie automatisch aus `config.example.php` an. Ist der Ordner nicht beschreibbar, zeigt das Setup einen Hinweis; dann `config.example.php` von Hand in `config.php` umbenennen.
 3. `https://example.com/analytics/setup` im Browser öffnen (ohne `mod_rewrite`: `setup.php`).
 4. Domain, Dashboard-Passwort und Optionen speichern.
@@ -48,7 +48,7 @@ Self-hosted Web Analytics für einfachen PHP-Webspace: Keine Cookies, keine Date
 Tracking-Code:
 
 ```html
-<script defer src="/analytics/tracker.js?v=2.1.2" data-site="website"></script>
+<script defer src="/analytics/tracker.js?v=2.2.0" data-site="website"></script>
 ```
 
 Alternativ kann `analytics/config.php` manuell angepasst werden.
@@ -244,6 +244,8 @@ Grundlage ist `analytics/manifest.php`. Es gibt bewusst keinen Service Worker, S
 ## Bots und Website-Checks
 
 Uptime-Monitore, Pings und einfache Crawler laden nur das HTML und führen kein JavaScript aus; sie erreichen QuietCount gar nicht. Bots, die JavaScript ausführen, sortiert `collect.php` am Browser-Kennzeichen aus (z. B. `bot`, `crawler`, `spider`, `preview`, `monitoring`, `uptime`, `headless`, `lighthouse`, `pagespeed`). Ferngesteuerte Browser (Puppeteer, Playwright, Selenium) meldet der Tracker über `navigator.webdriver`; auch sie werden nicht gezählt, selbst wenn sie sich als normaler Browser ausgeben. Beides gilt, solange in `config.php` `IGNORE_BOTS = true` steht (Standard).
+
+Besser getarnte Bots laden eine Seite und werden dann hart beendet. Ein echter Besucher meldet sich danach noch einmal: Beim Verlassen der Seite (nach mindestens einer Sekunde), alle 30 Sekunden beim Lesen, mit einem Klick oder einer zweiten Seite. Kommt nichts davon, zählt der Besuch nach zwei Minuten nicht mehr mit, in keiner Zahl, auch nicht im Teilen-Link und im CSV-Export. Gespeichert bleibt er trotzdem. Abschalten lässt sich das unter Integration > "Konfiguration" (`IGNORE_SILENT_VISITS` in `config.php`, Standard `true`); dann ist alles wieder da, auch rückwirkend.
 
 ## Datenschutz
 

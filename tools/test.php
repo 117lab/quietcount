@@ -219,6 +219,65 @@ $T->eq([qc_top($mj, 'devices'), qc_stats('2025-05-01', '2025-06-30', ['device' =
 $T->eq(analytics_filters_from_request(['f_country' => ' Deutschland ', 'f_unbekannt' => 'x', 'f_page' => '', 'f_link' => ['x'], 'f_device' => 'Mobile']), ['country' => 'Deutschland', 'device' => 'Mobil'], 'Filter aus der Adresse: Nur bekannte, nicht leere Felder');
 
 // ---------------------------------------------------------------------------
+$T->section('Besuche ohne Lebenszeichen');
+// ---------------------------------------------------------------------------
+
+// Regel: Genau ein Seitenaufruf und sonst nichts (außer perf/error) zählt nach zwei Minuten nicht mehr.
+$nowTs = time();
+$mk = function ($type, $sid, $ago, $extra = []) use ($nowTs) {
+    $e = QcSeed::event($type, date('Y-m-d H:i:s', $nowTs - $ago), $sid, $sid . '-v', '/x', $extra);
+    $e['ts'] = gmdate('c', $nowTs - $ago);
+    return $e;
+};
+$rule = [
+    $mk('pageview', 'still', 600),
+    $mk('pageview', 'leave', 600), $mk('pageleave', 'leave', 590, ['metrics' => ['duration' => 10]]),
+    $mk('pageview', 'leave0', 600), $mk('pageleave', 'leave0', 600, ['metrics' => ['duration' => 0]]),
+    $mk('pageview', 'beat', 600), $mk('heartbeat', 'beat', 560, ['metrics' => ['duration' => 30]]),
+    $mk('pageview', 'zwei', 600), $mk('pageview', 'zwei', 590),
+    $mk('pageview', 'klick', 600), $mk('click', 'klick', 595),
+    $mk('pageview', 'perf', 600), $mk('perf', 'perf', 600), $mk('error', 'perf', 600),
+    $mk('pageview', 'frisch', 30),
+];
+$silentIds = analytics_silent_session_ids($rule, $tz, $nowTs);
+$names = [];
+foreach (['still', 'leave', 'leave0', 'beat', 'zwei', 'klick', 'perf', 'frisch'] as $n) if (isset($silentIds[hash('sha256', 'session|' . $n)])) $names[] = $n;
+$T->eq($names, ['still', 'leave0', 'perf'], 'ohne Lebenszeichen: Nur Aufruf, Verlassen unter einer Sekunde, nur Ladezeit/Fehler; frische Besuche zählen noch');
+
+// Im Dashboard: August 2025 mit drei echten Besuchen, einem stillen aus Japan und einem echten über die Monatsgrenze.
+$aug = [
+    QcSeed::event('pageview', '2025-08-10 09:00:00', 'aug-still', 'aug-v1', '/', ['geo' => ['country' => 'Japan', 'country_code' => 'JP', 'city' => 'Tokio', 'region' => 'Tokio'], 'browser' => 'Chrome']),
+    QcSeed::event('pageview', '2025-08-10 10:00:00', 'aug-leave', 'aug-v2', '/halle'),
+    QcSeed::event('pageleave', '2025-08-10 10:00:25', 'aug-leave', 'aug-v2', '/halle', ['metrics' => ['duration' => 25]]),
+    QcSeed::event('pageview', '2025-08-10 11:00:00', 'aug-beat', 'aug-v3', '/halle'),
+    QcSeed::event('heartbeat', '2025-08-10 11:00:30', 'aug-beat', 'aug-v3', '/halle', ['metrics' => ['duration' => 30]]),
+    QcSeed::event('pageview', '2025-08-31 23:59:50', 'aug-grenze', 'aug-v4', '/grenze'),
+];
+$aug[] = QcSeed::event('pageleave', '2025-09-01 00:00:30', 'aug-grenze', 'aug-v4', '/grenze', ['metrics' => ['duration' => 40]]);
+$augFiles = [];
+foreach ($aug as $e) {
+    $f = analytics_events_file_for_ts(strtotime($e['ts']));
+    $augFiles[$f] = ($augFiles[$f] ?? '') . json_encode($e) . "\n";
+}
+foreach ($augFiles as $f => $lines) file_put_contents($f, $lines);
+clearstatcache();
+analytics_ignore_silent_visits(true);
+$augOn = qc_stats('2025-08-01', '2025-08-31');
+$augOnWarm = qc_stats('2025-08-01', '2025-08-31');
+$augDirect = qc_stats_direct('2025-08-01', '2025-08-31');
+$T->eq([$augOn['kpis']['sessions'], $augOn['kpis']['pageviews'], array_key_exists('Japan', qc_top($augOn, 'countries')), count($augOn['recent'])], [3, 3, false, 3], 'eingeschaltet: Stiller Besuch fehlt in Besuchen, Aufrufen, Ländern und „Letzte Besuche“');
+$T->same($augOnWarm, $augDirect, 'eingeschaltet: Zwischenspeicher rechnet wie ohne, auch über die Monatsgrenze');
+$T->eq(qc_stats('2025-08-01', '2025-08-31', ['country' => 'Japan'])['kpis']['sessions'], 0, 'eingeschaltet: Auch mit Filter nicht zu finden');
+$T->eq(qc_stats('2025-08-01', '2025-08-31', ['page' => '/grenze'])['kpis']['sessions'], 1, 'eingeschaltet: Lebenszeichen im Folgemonat zählt, auch mit Filter');
+analytics_ignore_silent_visits(false);
+$augOff = qc_stats('2025-08-01', '2025-08-31');
+$T->eq([$augOff['kpis']['sessions'], array_key_exists('Japan', qc_top($augOff, 'countries'))], [4, true], 'ausgeschaltet: Alles wieder da, rückwirkend');
+analytics_ignore_silent_visits(true);
+foreach (array_keys($augFiles) as $f) unlink($f);
+analytics_stats_cache_clear();
+clearstatcache();
+
+// ---------------------------------------------------------------------------
 $T->section('Zwischenspeicher: Gleiche Zahlen wie ohne');
 // ---------------------------------------------------------------------------
 
@@ -254,7 +313,8 @@ $T->ok(count(glob(analytics_stats_cache_dir() . '/stats-*.json')) > 0, 'Zwischen
 $before = qc_stats('2025-02-01', '2025-02-28');
 $feb = $app . '/data/events-2025-02.ndjson';
 $extra = QcSeed::event('pageview', '2025-02-14 12:00:00', 'neu-1', 'neu-v1', '/nachtrag');
-file_put_contents($feb, json_encode($extra) . "\n", FILE_APPEND);
+$extraLeave = QcSeed::event('pageleave', '2025-02-14 12:00:20', 'neu-1', 'neu-v1', '/nachtrag', ['metrics' => ['duration' => 20]]);
+file_put_contents($feb, json_encode($extra) . "\n" . json_encode($extraLeave) . "\n", FILE_APPEND);
 clearstatcache();
 touch($feb, time() + 5);
 $after = qc_stats('2025-02-01', '2025-02-28');
@@ -273,13 +333,14 @@ $now = new DateTimeImmutable('now', $zone);
 $dayOld = $now->modify('-2 days');
 $fileFor = function ($local) use ($zone) { return analytics_events_file_for_ts((new DateTimeImmutable($local, $zone))->getTimestamp()); };
 $oldLocal = $dayOld->format('Y-m-d') . ' 12:00:00';
-file_put_contents($fileFor($oldLocal), json_encode(QcSeed::event('pageview', $oldLocal, 'lauf-1', 'lauf-v1', '/vorgestern')) . "\n", FILE_APPEND);
+file_put_contents($fileFor($oldLocal), json_encode(QcSeed::event('pageview', $oldLocal, 'lauf-1', 'lauf-v1', '/vorgestern')) . "\n" . json_encode(QcSeed::event('heartbeat', $dayOld->format('Y-m-d') . ' 12:00:30', 'lauf-1', 'lauf-v1', '/vorgestern', ['metrics' => ['duration' => 30]])) . "\n", FILE_APPEND);
 clearstatcache();
 analytics_stats_cache_clear();
 $first = qc_stats($dayOld->format('Y-m-d'), $now->format('Y-m-d'));
 $cacheCount = count(glob(analytics_stats_cache_dir() . '/stats-*.json'));
 $nowLocal = $now->modify('-3 minutes')->format('Y-m-d H:i:s');
-file_put_contents($fileFor($nowLocal), json_encode(QcSeed::event('pageview', $nowLocal, 'lauf-2', 'lauf-v2', '/heute')) . "\n", FILE_APPEND);
+$nowLeave = $now->modify('-2 minutes')->format('Y-m-d H:i:s');
+file_put_contents($fileFor($nowLocal), json_encode(QcSeed::event('pageview', $nowLocal, 'lauf-2', 'lauf-v2', '/heute')) . "\n" . json_encode(QcSeed::event('pageleave', $nowLeave, 'lauf-2', 'lauf-v2', '/heute', ['metrics' => ['duration' => 60]])) . "\n", FILE_APPEND);
 clearstatcache();
 $second = qc_stats($dayOld->format('Y-m-d'), $now->format('Y-m-d'));
 $T->eq([$cacheCount, $second['kpis']['pageviews'] - $first['kpis']['pageviews'], count(glob(analytics_stats_cache_dir() . '/stats-*.json'))], [2, 1, 2], 'neuer Besuch heute: Vergangene Tage bleiben gemerkt, heute wird frisch gezählt');
@@ -630,9 +691,11 @@ for ($i = 0; $i < 12; $i++) file_put_contents($app . '/backup/config-backup-2020
 $page = $user->get("$base/integration");
 preg_match('/name="csrf" value="([a-f0-9]+)"/', $page->body, $m);
 $T->ok(strpos($page->body, 'data-respect-dnt=&quot;0&quot;') !== false, 'Tracking-Code: data-respect-dnt="0", wenn Do-Not-Track abgeschaltet ist');
+$T->ok(strpos($page->body, 'name="ignore_silent" checked') !== false, 'Integration: „Besuche ohne Lebenszeichen nicht zählen“ ist ab Werk an');
 $r = $user->post("$base/integration", ['action' => 'save_config', 'csrf' => $m[1] ?? '', 'project_domain' => 'example.com', 'timezone' => 'Europe/Berlin', 'default_days' => '30', 'retention' => '0']);
 clearstatcache();
 $saved = (string)file_get_contents($app . '/config.php');
+$T->ok(strpos($saved, 'const IGNORE_SILENT_VISITS = false;') !== false, 'Einstellungen speichern: Häkchen „Besuche ohne Lebenszeichen nicht zählen“ abwählbar');
 $T->eq([$dirSet, strpos($saved, 'const DATA_DIR = ' . var_export($customData, true) . ';') !== false, strpos($saved, "const BACKUP_DIR = __DIR__ . '/backup';") !== false, strpos($saved, 'const RESPECT_DO_NOT_TRACK = false;') !== false, strpos($saved, 'const DASHBOARD_DEFAULT_DAYS = 30;') !== false],
     [1, true, true, true, true], 'Einstellungen speichern: Eigener Datenordner und von Hand gesetzte Werte bleiben erhalten');
 $T->eq(count(glob($app . '/backup/config-backup-*.php') ?: []), 10, 'nur die zehn neuesten Config-Backups bleiben');

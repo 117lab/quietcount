@@ -98,6 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$locked) {
             "const GEO_CACHE_FILE = DATA_DIR . '/geo_cache.json';\n\n" .
             "const RESPECT_DO_NOT_TRACK = true;\n" .
             "const IGNORE_BOTS = true;\n" .
+            "const IGNORE_SILENT_VISITS = true;\n" .
             "const TRACK_INTERNAL_ANALYTICS = false;\n\n" .
             "const TRACK_HASH = " . ($trackHash ? 'true' : 'false') . ";\n" .
             "const TRACK_QUERY_STRING = " . ($trackQuery ? 'true' : 'false') . ";\n\n" .
@@ -205,7 +206,7 @@ $setupTrackerSnippet = '<script defer src="' . quietcount_tracker_src($setupSnip
         <a class="btn btn-primary" href="<?php echo quietcount_page_url('dashboard'); ?>"><i class="bi bi-speedometer2"></i> Dashboard öffnen</a>
       </div>
       <p id="copySetupFeedback" class="copy-feedback" style="margin:0"></p>
-      <p class="setup-note"><i class="bi bi-wordpress"></i> WordPress? Dann statt des Codes das Plugin <code>QuietCount-WordPress</code> aus dem <a href="https://github.com/117lab/quietcount/releases/latest" target="_blank" rel="noopener">neuesten Release</a> installieren, es baut den Code automatisch ein.</p>
+      <p class="setup-note"><i class="bi bi-wordpress"></i> WordPress? Dann statt des Codes das Plugin <code>QuietCount-WordPress</code> aus dem <a href="https://github.com/konnexmedia/quietcount/releases/latest" target="_blank" rel="noopener">neuesten Release</a> installieren, es baut den Code automatisch ein.</p>
       <div class="alert alert-demo"><i class="bi bi-shield-exclamation"></i><span>Jetzt <code>setup.php</code> vom Server löschen.</span></div>
 <?php else: ?>
       <h1>Einrichten</h1>

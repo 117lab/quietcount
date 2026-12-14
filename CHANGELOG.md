@@ -1,5 +1,11 @@
 # Änderungen
 
+## 2.2.0
+
+- Besuche ohne Lebenszeichen zählen nicht mehr mit: Lädt jemand nur eine Seite und meldet sich danach nie wieder (kein Verlassen der Seite, kein Herzschlag beim Lesen, kein Klick, keine zweite Seite), ist das fast immer ein getarnter Bot, etwa ein ferngesteuerter Browser aus einem Rechenzentrum. Solche Besuche fallen nach zwei Minuten aus allen Zahlen heraus, auch aus „Letzte Besuche“, dem Teilen-Link und dem CSV-Export. Gespeichert bleiben sie trotzdem. Abschaltbar unter Integration → Konfiguration („Besuche ohne Lebenszeichen nicht zählen“), dann ist alles wieder da, auch rückwirkend.
+- Integration: „Nach Updates suchen“ steht jetzt oben neben „Dashboard“, die Rückmeldung erscheint direkt darunter.
+- Neue Adresse: Das Projekt liegt künftig unter [github.com/konnexmedia/quietcount](https://github.com/konnexmedia/quietcount). Update-Suche, „Update per Klick“, WordPress-Plugin und alle Links zeigen dorthin.
+
 ## 2.1.2
 
 - Filter per Klick: Zeilen, nach denen gerade gefiltert wird, sind jetzt deutlich gelb hinterlegt, in Balkenlisten wie Städte und Länder samt Balken, in den Legenden der Ringdiagramme und in Tabellen. Bisher verdeckte der graue Balken die Markierung, sichtbar war nur die gelbe Zahl. Beim Überfahren mit der Maus bleibt die Zeile gelb.

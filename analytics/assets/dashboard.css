@@ -170,7 +170,8 @@ code { font-family: var(--mono); font-size: .92em; background: var(--ink-100); p
 .update-form small { color: var(--amber-ink); font-size: 12px; line-height: 1.5; }
 .update-form-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .update-form-row .form-control { flex: 1 1 200px; min-width: 0; }
-.status-check-form { margin: 0; }
+.status-check-form { margin: 0; display: flex; }
+.status-check-form .btn { flex: 1 1 auto; justify-content: center; }
 .update-banner-actions { display: flex; gap: 8px; flex-wrap: wrap; flex: 0 0 auto; }
 @media (max-width: 700px) { .update-banner-icon { display: none; } .update-panel { padding-left: 0; } .update-banner-actions { width: 100%; } .update-banner-actions .btn { flex: 1 1 auto; justify-content: center; } .update-banner-actions .update-now-btn { flex-basis: 100%; } }
 .nav-secondary { border-top: 1px solid rgba(255,255,255,.1); padding-top: 16px; }

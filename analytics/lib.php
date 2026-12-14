@@ -1866,13 +1866,76 @@ function analytics_filter_by_sessions($events, $ids) {
     }
 }
 
+// ---------- Besuche ohne Lebenszeichen ----------
+// Ein echter Besucher meldet sich nach dem Seitenaufruf noch einmal: Beim Verlassen der Seite oder des Tabs,
+// alle 30 Sekunden, solange er liest, mit einem Klick oder einer zweiten Seite. Ferngesteuerte Browser, die
+// eine Seite laden und hart beendet werden, tun das nie. Solche Besuche zählen nicht mit (abschaltbar unter
+// Integration → Konfiguration). Gespeichert bleiben sie; ausgeschaltet ist alles wieder da, auch rückwirkend.
+// So lange nach dem Seitenaufruf zählt ein Besuch ohne Lebenszeichen noch mit (der erste Herzschlag
+// kommt nach 30 bis 60 Sekunden, das Verlassen sofort).
+const ANALYTICS_SILENT_GRACE = 120;
+
+// $set: Nur für Tests, schaltet für den laufenden Aufruf ein oder aus.
+function analytics_ignore_silent_visits($set = null) {
+    static $override = null;
+    if ($set !== null) $override = (bool)$set;
+    return $override ?? (bool)analytics_config('IGNORE_SILENT_VISITS', true);
+}
+
+// Sitzungen mit genau einem Seitenaufruf und sonst nichts, älter als die Gnadenfrist. Rückgabe: [sid => true].
+function analytics_silent_session_ids($events, $tz, $nowTs = null) {
+    $nowTs = $nowTs ?? time();
+    $origTz = date_default_timezone_get();
+    date_default_timezone_set(@timezone_open($tz) ? $tz : 'UTC');
+    $s = [];
+    foreach ($events as $e) {
+        $t = isset($e['_t']) ? (int)$e['_t'] : strtotime($e['ts'] ?? '');
+        if ($t === false) continue;
+        $sid = analytics_event_session_id($e, $t);
+        $type = $e['type'] ?? '';
+        if (!isset($s[$sid])) $s[$sid] = [0, false, 0];
+        if ($type === 'pageview') {
+            $s[$sid][0]++;
+            if ($t > $s[$sid][2]) $s[$sid][2] = $t;
+        } elseif (in_array($type, ['heartbeat', 'event', 'click', 'formsubmit'], true)) {
+            $s[$sid][1] = true;
+        } elseif ($type === 'pageleave') {
+            // Wer die Seite nach weniger als einer Sekunde verlässt, hat nichts gesehen.
+            $d = $e['metrics']['duration'] ?? null;
+            if (is_numeric($d) && (float)$d >= 1) $s[$sid][1] = true;
+        }
+    }
+    $ids = [];
+    foreach ($s as $sid => $x) {
+        if ($x[0] === 1 && !$x[1] && $x[2] < $nowTs - ANALYTICS_SILENT_GRACE) $ids[$sid] = true;
+    }
+    date_default_timezone_set($origTz);
+    return $ids;
+}
+
+// Alle Events außer denen der genannten Sitzungen. Läuft innerhalb der Auswertung, die die Zeitzone schon gesetzt hat.
+function analytics_without_sessions($events, $ids) {
+    foreach ($events as $e) {
+        $t = isset($e['_t']) ? (int)$e['_t'] : strtotime($e['ts'] ?? '');
+        if ($t === false) continue;
+        if (!isset($ids[analytics_event_session_id($e, $t)])) yield $e;
+    }
+}
+
 // Events eines Zeitraums, bei aktiven Filtern nur die passenden Sitzungen (zwei Durchläufe).
 // $window: Zeitraum, in dem geprüft wird, ob eine Sitzung passt. Er reicht bei Monatsstücken etwas über
 // die Monatsgrenze, damit ein Besuch über Mitternacht in beiden Monaten gleich beurteilt wird.
+// Besuche ohne Lebenszeichen fallen heraus; ob einer kam, zeigt auch die Stunde vor und nach dem Zeitraum.
 function analytics_filtered_events($fromTs, $toTs, $filters, $goals, $tz, $window = null) {
-    if (!$filters) return analytics_counted_events($fromTs, $toTs);
+    $silent = analytics_ignore_silent_visits()
+        ? analytics_silent_session_ids(analytics_counted_events($fromTs - ANALYTICS_SESSION_EDGE, $toTs + ANALYTICS_SESSION_EDGE), $tz)
+        : [];
+    if (!$filters) {
+        $events = analytics_counted_events($fromTs, $toTs);
+        return $silent ? analytics_without_sessions($events, $silent) : $events;
+    }
     $window = $window ?: [$fromTs, $toTs];
-    $ids = analytics_filter_session_ids(analytics_counted_events($window[0], $window[1]), $filters, $goals, $tz);
+    $ids = array_diff_key(analytics_filter_session_ids(analytics_counted_events($window[0], $window[1]), $filters, $goals, $tz), $silent);
     return analytics_filter_by_sessions(analytics_counted_events($fromTs, $toTs), $ids);
 }
 
@@ -2474,7 +2537,7 @@ function analytics_stats_cache_key($fromTs, $toTs, $tz, $filters, $goals, $windo
         ANALYTICS_STATS_CACHE_FORMAT, (int)$fromTs, (int)$toTs, $tz, $filters, $goals, $files,
         $window === [(int)$fromTs, (int)$toTs] ? null : [(int)$window[0], (int)$window[1]],
         (string)analytics_config('PROJECT_DOMAIN', ''), (bool)analytics_config('TREAT_SUBDOMAINS_AS_INTERNAL', false), (bool)analytics_config('ENABLE_GEO_LOOKUP', false),
-        analytics_excluded_countries(),
+        analytics_excluded_countries(), analytics_ignore_silent_visits(),
     ]));
 }
 
@@ -2521,9 +2584,11 @@ function analytics_stats_cache_clear() {
 // Zwischenstand für einen Zeitraum: Abgeschlossene Monate und Tage aus dem Zwischenspeicher, der Rest frisch.
 function analytics_stats_for_range($fromTs, $toTs, $tz, $seriesMode, $filters = [], $goals = []) {
     $groups = [];
+    $silent = analytics_ignore_silent_visits();
     if ($seriesMode !== 'hour' && analytics_stats_cache_enabled()) {
         // Mit Filtern zählt auch die Stunde nach dem Abschnitt (Besuche über die Grenze), erst danach steht er fest.
-        $closedBefore = time() - ANALYTICS_STATS_CACHE_SETTLE - ($filters ? ANALYTICS_SESSION_EDGE : 0);
+        // Ebenso, wenn Besuche ohne Lebenszeichen herausfallen: Das Lebenszeichen kann nach dem Abschnitt kommen.
+        $closedBefore = time() - ANALYTICS_STATS_CACHE_SETTLE - (($filters || $silent) ? ANALYTICS_SESSION_EDGE : 0);
         foreach (analytics_cache_segments($fromTs, $toTs, $tz, $closedBefore) as $seg) {
             if ($seg[2]) { $groups[] = [$seg[0], $seg[1], $seg[3]]; continue; }
             $last = count($groups) - 1;
@@ -2538,7 +2603,8 @@ function analytics_stats_for_range($fromTs, $toTs, $tz, $seriesMode, $filters = 
         $part = null;
         // Mit Filtern zählt die ganze Sitzung: Auch die Minuten im Nachbarmonat (innerhalb des Zeitraums).
         $window = $filters ? [max((int)$fromTs, $g[0] - ANALYTICS_SESSION_EDGE), min((int)$toTs, $g[1] + ANALYTICS_SESSION_EDGE)] : [$g[0], $g[1]];
-        $files = $g[2] !== null ? analytics_stats_cache_files($window) : null;
+        // Gelesen wird ohne Lebenszeichen-Prüfung nur das Fenster, mit ihr auch die Stunde davor und danach.
+        $files = $g[2] !== null ? analytics_stats_cache_files($silent ? [min($window[0], $g[0] - ANALYTICS_SESSION_EDGE), max($window[1], $g[1] + ANALYTICS_SESSION_EDGE)] : $window) : null;
         $key = $files ? analytics_stats_cache_key($g[0], $g[1], $tz, $filters, $goals, $window, $files) : '';
         if ($key !== '') $part = analytics_stats_cache_get($key, $files[1]);
         if ($part === null) {
@@ -2687,9 +2753,9 @@ function analytics_demo_events($fromTs, $toTs, $seed = 23) {
 // Version. Das passiert nur für eingeloggte Seiten und nur, wenn UPDATE_CHECK nicht ausgeschaltet ist.
 // Gesendet wird nur eine normale Anfrage ohne Daten der Installation; GitHub sieht dabei die IP des Servers.
 
-const QUIETCOUNT_RELEASES_API = 'https://api.github.com/repos/117lab/quietcount/releases/latest';
-const QUIETCOUNT_REPO_URL = 'https://github.com/117lab/quietcount';
-const QUIETCOUNT_RELEASES_PAGE = 'https://github.com/117lab/quietcount/releases';
+const QUIETCOUNT_RELEASES_API = 'https://api.github.com/repos/konnexmedia/quietcount/releases/latest';
+const QUIETCOUNT_REPO_URL = 'https://github.com/konnexmedia/quietcount';
+const QUIETCOUNT_RELEASES_PAGE = 'https://github.com/konnexmedia/quietcount/releases';
 
 function analytics_update_check_enabled() {
     return !defined('UPDATE_CHECK') || UPDATE_CHECK === true;
@@ -2837,7 +2903,7 @@ function analytics_self_update_problems() {
 function analytics_update_download_allowed($url, $version) {
     if (defined('UPDATE_CHECK_URL')) return (bool)preg_match('#^https?://#', $url);
     $v = preg_quote($version, '#');
-    return (bool)preg_match('#^https://github\.com/117lab/quietcount/releases/download/v' . $v . '/QuietCount-' . $v . '\.zip$#', $url);
+    return (bool)preg_match('#^https://github\.com/konnexmedia/quietcount/releases/download/v' . $v . '/QuietCount-' . $v . '\.zip$#', $url);
 }
 
 function analytics_update_download($url, $target, &$error) {

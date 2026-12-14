@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-const ANALYTICS_VERSION = '2.1.2'; // nur informativ, massgeblich ist version.php
+const ANALYTICS_VERSION = '2.2.0'; // nur informativ, massgeblich ist version.php
 const SETUP_COMPLETED = false;
 
 const ALLOWED_SITE_IDS = [];
@@ -25,6 +25,8 @@ const GEO_CACHE_FILE = DATA_DIR . '/geo_cache.json';
 
 const RESPECT_DO_NOT_TRACK = true;
 const IGNORE_BOTS = true;
+// Besuche ohne Lebenszeichen (eine Seite geladen, danach nichts mehr, typisch für getarnte Bots) nicht zählen.
+const IGNORE_SILENT_VISITS = true;
 const TRACK_INTERNAL_ANALYTICS = false;
 
 const TRACK_HASH = true;

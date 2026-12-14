@@ -1,29 +1,29 @@
 <?php
 /**
  * Plugin Name:       QuietCount
- * Plugin URI:        https://github.com/117lab/quietcount
+ * Plugin URI:        https://github.com/konnexmedia/quietcount
  * Description:       Bindet QuietCount Web Analytics unkompliziert in deine WordPress-Installation ein: Tracking-Code auf allen Seiten, Einstellungen und Link zum Dashboard. QuietCount selbst wird separat im Ordner /analytics installiert.
- * Version:           2.1.2
+ * Version:           2.2.0
  * Requires at least: 5.0
  * Requires PHP:      7.4
  * Author:            Chris Hoppe
  * License:           MIT
  * License URI:       https://opensource.org/licenses/MIT
  * Text Domain:       quietcount
- * Update URI:        https://github.com/117lab/quietcount
+ * Update URI:        https://github.com/konnexmedia/quietcount
  */
 
 if (!defined('ABSPATH')) {
     exit;
 }
 
-const QUIETCOUNT_WP_VERSION = '2.1.2';
+const QUIETCOUNT_WP_VERSION = '2.2.0';
 // Wie „Requires at least“ und „Tested up to“ in readme.txt. Bei Updates über GitHub liest WordPress sie nicht
 // selbst, ohne diese Angaben stünde dort „Nicht getestet“.
 const QUIETCOUNT_WP_REQUIRES = '5.0';
 const QUIETCOUNT_WP_TESTED = '7.2';
 const QUIETCOUNT_WP_OPTION = 'quietcount_settings';
-const QUIETCOUNT_WP_RELEASES_API = 'https://api.github.com/repos/117lab/quietcount/releases/latest';
+const QUIETCOUNT_WP_RELEASES_API = 'https://api.github.com/repos/konnexmedia/quietcount/releases/latest';
 
 /**
  * Sucht eine QuietCount-Installation auf demselben Server.
@@ -306,7 +306,7 @@ function quietcount_wp_parse_release($json) {
             $page = (string) ($j['html_url'] ?? '');
             return [
                 'version' => $version,
-                'page' => strpos($page, 'https://github.com/') === 0 ? $page : 'https://github.com/117lab/quietcount/releases',
+                'page' => strpos($page, 'https://github.com/') === 0 ? $page : 'https://github.com/konnexmedia/quietcount/releases',
                 'package' => $url,
                 'sha256' => preg_match('/^sha256:([a-f0-9]{64})$/', (string) ($asset['digest'] ?? ''), $m) ? $m[1] : '',
                 'notes' => substr((string) ($j['body'] ?? ''), 0, 20000),
@@ -348,7 +348,7 @@ add_filter('update_plugins_github.com', function ($update, $plugin_data, $plugin
         return $update;
     }
     return [
-        'id' => 'https://github.com/117lab/quietcount',
+        'id' => 'https://github.com/konnexmedia/quietcount',
         'slug' => 'quietcount',
         'version' => $release['version'],
         'url' => $release['page'],
@@ -394,7 +394,7 @@ add_filter('plugins_api', function ($result, $action, $args) {
         'slug' => 'quietcount',
         'version' => $release['version'],
         'author' => 'Chris Hoppe',
-        'homepage' => 'https://github.com/117lab/quietcount',
+        'homepage' => 'https://github.com/konnexmedia/quietcount',
         'requires' => QUIETCOUNT_WP_REQUIRES,
         'tested' => QUIETCOUNT_WP_TESTED,
         'requires_php' => '7.4',
