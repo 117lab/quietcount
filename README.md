@@ -10,6 +10,8 @@
 
 Self-hosted Web Analytics für einfachen PHP-Webspace: Keine Cookies, keine Datenbank, keine Daten bei Dritten.
 
+**Projektseite:** [dev.chrishoppe.de/quietcount](https://dev.chrishoppe.de/quietcount/)
+
 ![QuietCount-Dashboard mit Besuchern, Sessions, Seitenaufrufen, Live-Besuchern und Traffic-Verlauf](docs/screenshot-dashboard.png)
 
 ![Quellen, letzte Besuche und Aktivität nach Wochentag und Uhrzeit](docs/screenshot-details.png)
