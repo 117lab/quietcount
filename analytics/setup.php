@@ -206,7 +206,7 @@ $setupTrackerSnippet = '<script defer src="' . quietcount_tracker_src($setupSnip
         <a class="btn btn-primary" href="<?php echo quietcount_page_url('dashboard'); ?>"><i class="bi bi-speedometer2"></i> Dashboard öffnen</a>
       </div>
       <p id="copySetupFeedback" class="copy-feedback" style="margin:0"></p>
-      <p class="setup-note"><i class="bi bi-wordpress"></i> WordPress? Dann statt des Codes das Plugin <code>QuietCount-WordPress</code> aus dem <a href="https://github.com/konnexmedia/quietcount/releases/latest" target="_blank" rel="noopener">neuesten Release</a> installieren, es baut den Code automatisch ein.</p>
+      <p class="setup-note"><i class="bi bi-wordpress"></i> WordPress? Dann statt des Codes das Plugin <code>QuietCount-WordPress</code> aus dem <a href="https://github.com/konnexmedia/quietcount-analytics/releases/latest" target="_blank" rel="noopener">neuesten Release</a> installieren, es baut den Code automatisch ein.</p>
       <div class="alert alert-demo"><i class="bi bi-shield-exclamation"></i><span>Jetzt <code>setup.php</code> vom Server löschen.</span></div>
 <?php else: ?>
       <h1>Einrichten</h1>

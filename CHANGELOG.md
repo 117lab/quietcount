@@ -1,5 +1,9 @@
 # Änderungen
 
+## 2.2.1
+
+- Neue Adresse: Das Repository heißt jetzt [github.com/konnexmedia/quietcount-analytics](https://github.com/konnexmedia/quietcount-analytics). Update-Suche, „Update per Klick“, WordPress-Plugin und alle Links zeigen dorthin. An der Funktion ändert sich nichts.
+
 ## 2.2.0
 
 - Besuche ohne Lebenszeichen zählen nicht mehr mit: Lädt jemand nur eine Seite und meldet sich danach nie wieder (kein Verlassen der Seite, kein Herzschlag beim Lesen, kein Klick, keine zweite Seite), ist das fast immer ein getarnter Bot, etwa ein ferngesteuerter Browser aus einem Rechenzentrum. Solche Besuche fallen nach zwei Minuten aus allen Zahlen heraus, auch aus „Letzte Besuche“, dem Teilen-Link und dem CSV-Export. Gespeichert bleiben sie trotzdem. Abschaltbar unter Integration → Konfiguration („Besuche ohne Lebenszeichen nicht zählen“), dann ist alles wieder da, auch rückwirkend.

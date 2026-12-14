@@ -2,7 +2,7 @@
 
 Bitte melde Sicherheitslücken in QuietCount oder im WordPress-Plugin **nicht** als öffentliches Issue, sondern vertraulich über GitHub:
 
-**[Sicherheitslücke melden](https://github.com/konnexmedia/quietcount/security/advisories/new)** (Reiter „Security“ → „Report a vulnerability“)
+**[Sicherheitslücke melden](https://github.com/konnexmedia/quietcount-analytics/security/advisories/new)** (Reiter „Security“ → „Report a vulnerability“)
 
 Hilfreich sind:
 
