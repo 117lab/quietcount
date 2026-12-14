@@ -1,5 +1,9 @@
 # Änderungen
 
+## 2.2.3
+
+- Dashboard: Der gewählte Zeitraum bleibt gemerkt, auch in einem neuen Tab und nach einem Neustart des Browsers. Bisher galt er nur, solange der Tab offen war. Endet ein eigener Zeitraum am heutigen Tag, rückt das Ende an den folgenden Tagen mit. Der Standardfilter aus der Integration gilt beim ersten Öffnen und wieder, sobald er geändert wird.
+
 ## 2.2.2
 
 - Neue Adresse: Das Repository heißt jetzt [github.com/chrishoppe/quietcount-analytics](https://github.com/chrishoppe/quietcount-analytics), zur Unterscheidung von einem anderen Projekt namens QuietCount. Update-Suche, „Update per Klick“, WordPress-Plugin und alle Links zeigen dorthin. An der Funktion ändert sich nichts.

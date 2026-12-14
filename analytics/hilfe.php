@@ -26,7 +26,7 @@ $sections = [
         ['Veränderung zum Vorzeitraum', 'Die kleinen Pfeile vergleichen mit einem gleich langen Zeitraum direkt davor. Grün heißt besser (bei Bounce Rate und Ladezeit also weniger), rot schlechter.'],
     ]],
     ['id' => 'zeitraum', 'icon' => 'bi-calendar3', 'title' => 'Zeitraum und Verlauf', 'terms' => [
-        ['Zeitraum', 'Oben im Dashboard: 24 Stunden, 3, 7, 30 oder 90 Tage, 6 Monate, 1 Jahr oder „Manuell“ mit eigenem Start- und Enddatum. Ein einzelner Tag wird nach Stunden gezeigt.'],
+        ['Zeitraum', 'Oben im Dashboard: 24 Stunden, 3, 7, 30 oder 90 Tage, 6 Monate, 1 Jahr oder „Manuell“ mit eigenem Start- und Enddatum. Ein einzelner Tag wird nach Stunden gezeigt. Die letzte Auswahl merkt sich der Browser, auch nach einem Neustart; endet ein eigener Zeitraum am heutigen Tag, rückt das Ende an den folgenden Tagen mit.'],
         ['Traffic-Verlauf', 'Seitenaufrufe und Besucher pro Tag (bei einem Tag pro Stunde). Beim Darüberfahren erscheinen die genauen Werte.'],
         ['Aktivität nach Wochentag und Uhrzeit', 'Wann Besucher kommen: Je dunkler das Feld, desto mehr Seitenaufrufe in dieser Stunde. Hilft z. B. bei der Wahl, wann ein Newsletter rausgeht.'],
         ['Letzte Besuche', 'Die fünf neuesten Besuche (Sessions), je Besuch eine Zeile: Einstiegsseite → letzte Seite, Zahl der Seiten, Dauer, Gerät, Ort, Quelle und Browser. Ein Klick zeigt den Weg durch die Seiten, mit gesendeten Formularen, Downloads, E-Mail- und Telefon-Links und Links zu anderen Websites. „live“ heißt: In den letzten 5 Minuten eine Seite aufgerufen. Ein Fähnchen zeigt erreichte Ziele.'],

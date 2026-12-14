@@ -4,7 +4,7 @@ Tags: analytics, statistics, privacy, cookieless, self-hosted
 Requires at least: 5.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.2.2
+Stable tag: 2.2.3
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -29,6 +29,9 @@ QuietCount selbst wird separat installiert (Ordner `analytics` aus dem QuietCoun
 3. Unter „QuietCount“ prüfen, ob die Installation gefunden wurde. Liegt QuietCount auf einer anderen Domain, deren Adresse eintragen.
 
 == Changelog ==
+
+= 2.2.3 =
+* Keine Änderungen an der Funktion des Plugins, Versionsnummer an QuietCount 2.2.3 angeglichen.
 
 = 2.2.2 =
 * Updates kommen jetzt von der neuen Adresse github.com/chrishoppe/quietcount-analytics, auch alle Links zeigen dorthin.

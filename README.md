@@ -50,7 +50,7 @@ Self-hosted Web Analytics für einfachen PHP-Webspace: Keine Cookies, keine Date
 Tracking-Code:
 
 ```html
-<script defer src="/analytics/tracker.js?v=2.2.2" data-site="website"></script>
+<script defer src="/analytics/tracker.js?v=2.2.3" data-site="website"></script>
 ```
 
 Alternativ kann `analytics/config.php` manuell angepasst werden.

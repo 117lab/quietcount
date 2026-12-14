@@ -201,25 +201,29 @@
     return { from: localIso(from), to: localIso(to) };
   }
 
-  // Die zuletzt gewählte Auswahl gilt nur in diesem Tab (sessionStorage) und übersteht einen Reload.
-  // Neuer Tab oder neue Sitzung: Wieder der Standardfilter aus der Integrations-Seite.
+  // Die zuletzt gewählte Auswahl merkt sich der Browser dauerhaft (localStorage): Sie gilt auch in einem
+  // neuen Tab und nach einem Neustart. Der Standardfilter aus der Integrations-Seite greift beim ersten
+  // Öffnen und wieder, sobald er dort geändert wird.
   var RANGE_STORAGE_KEY = 'quietcount_range';
 
   function saveRange() {
     try {
-      window.sessionStorage.setItem(RANGE_STORAGE_KEY, JSON.stringify({
+      var to = $('dateTo') ? $('dateTo').value : '';
+      window.localStorage.setItem(RANGE_STORAGE_KEY, JSON.stringify({
         defaultDays: String(window.ANALYTICS_CONFIG.defaultDays || '7'),
         mode: rangeModeIsQuick ? 'quick' : 'manual',
         quick: $('quickRange') ? $('quickRange').value : '',
         from: $('dateFrom') ? $('dateFrom').value : '',
-        to: $('dateTo') ? $('dateTo').value : ''
+        to: to,
+        // Endet ein eigener Zeitraum heute, ist „bis heute“ gemeint: Das Ende rückt an späteren Tagen mit.
+        toToday: to === localIso(new Date())
       }));
     } catch (e) {}
   }
 
   function restoreRange() {
     var saved = null;
-    try { saved = JSON.parse(window.sessionStorage.getItem(RANGE_STORAGE_KEY) || 'null'); } catch (e) {}
+    try { saved = JSON.parse(window.localStorage.getItem(RANGE_STORAGE_KEY) || 'null'); } catch (e) {}
     if (!saved || typeof saved !== 'object') return false;
     // Wurde der Standardfilter inzwischen geändert, gilt wieder der neue Standard.
     if (saved.defaultDays !== String(window.ANALYTICS_CONFIG.defaultDays || '7')) return false;
@@ -229,7 +233,7 @@
       rangeModeIsQuick = false;
       if (select) select.value = 'manual';
       $('dateFrom').value = saved.from;
-      $('dateTo').value = saved.to;
+      $('dateTo').value = saved.toToday ? localIso(new Date()) : saved.to;
       return true;
     }
     if (saved.mode === 'quick' && select && saved.quick && saved.quick !== 'manual'
