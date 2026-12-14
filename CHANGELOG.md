@@ -1,5 +1,9 @@
 # Änderungen
 
+## 2.2.2
+
+- Neue Adresse: Das Repository liegt jetzt unter [github.com/chrishoppe/quietcount-analytics](https://github.com/chrishoppe/quietcount-analytics). Update-Suche, „Update per Klick“, WordPress-Plugin und alle Links zeigen dorthin. An der Funktion ändert sich nichts.
+
 ## 2.2.1
 
 - Neue Adresse: Das Repository heißt jetzt [github.com/konnexmedia/quietcount-analytics](https://github.com/konnexmedia/quietcount-analytics). Update-Suche, „Update per Klick“, WordPress-Plugin und alle Links zeigen dorthin. An der Funktion ändert sich nichts.

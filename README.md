@@ -1,10 +1,10 @@
 # QuietCount
 
-[![Tests](https://github.com/konnexmedia/quietcount-analytics/actions/workflows/tests.yml/badge.svg)](https://github.com/konnexmedia/quietcount-analytics/actions/workflows/tests.yml)
-[![Version](https://img.shields.io/github/v/release/konnexmedia/quietcount-analytics?label=Version)](https://github.com/konnexmedia/quietcount-analytics/releases/latest)
+[![Tests](https://github.com/chrishoppe/quietcount-analytics/actions/workflows/tests.yml/badge.svg)](https://github.com/chrishoppe/quietcount-analytics/actions/workflows/tests.yml)
+[![Version](https://img.shields.io/github/v/release/chrishoppe/quietcount-analytics?label=Version)](https://github.com/chrishoppe/quietcount-analytics/releases/latest)
 [![PHP 7.4 bis 8.5](https://img.shields.io/badge/PHP-7.4%20%E2%80%93%208.5-777bb4)](#voraussetzungen)
-[![Downloads](https://img.shields.io/github/downloads/konnexmedia/quietcount-analytics/total?label=Downloads)](https://github.com/konnexmedia/quietcount-analytics/releases)
-[![Lizenz: MIT](https://img.shields.io/github/license/konnexmedia/quietcount-analytics?label=Lizenz)](LICENSE)
+[![Downloads](https://img.shields.io/github/downloads/chrishoppe/quietcount-analytics/total?label=Downloads)](https://github.com/chrishoppe/quietcount-analytics/releases)
+[![Lizenz: MIT](https://img.shields.io/github/license/chrishoppe/quietcount-analytics?label=Lizenz)](LICENSE)
 
 **Web Analytics. Einfach. Lokal.** – zählt leise und datenschutzfreundlich.
 
@@ -37,7 +37,7 @@ Self-hosted Web Analytics für einfachen PHP-Webspace: Keine Cookies, keine Date
 
 ## Installation
 
-1. Unter [Releases](https://github.com/konnexmedia/quietcount-analytics/releases/latest) die neueste `QuietCount-x.y.z.zip` herunterladen und entpacken (nicht „Code → Download ZIP“, das enthält auch Entwicklerwerkzeuge). Für WordPress zusätzlich `QuietCount-WordPress-x.y.z.zip`, siehe [WordPress](#wordpress).
+1. Unter [Releases](https://github.com/chrishoppe/quietcount-analytics/releases/latest) die neueste `QuietCount-x.y.z.zip` herunterladen und entpacken (nicht „Code → Download ZIP“, das enthält auch Entwicklerwerkzeuge). Für WordPress zusätzlich `QuietCount-WordPress-x.y.z.zip`, siehe [WordPress](#wordpress).
 2. Den Ordner `analytics` auf den Webspace hochladen, inklusive der versteckten `.htaccess`-Dateien (in `analytics/`, `data/`, `backup/` und `geo/`; am Mac im Finder mit Cmd + Shift + Punkt einblenden, im FTP-Programm die Anzeige versteckter Dateien einschalten). Sie sperren die Daten nach außen und sorgen für die sauberen Adressen; fehlt eine, meldet das der Systemstatus. Das ZIP enthält bewusst keine `config.php`: Bei einer Neuinstallation legt das Setup sie automatisch aus `config.example.php` an. Ist der Ordner nicht beschreibbar, zeigt das Setup einen Hinweis; dann `config.example.php` von Hand in `config.php` umbenennen.
 3. `https://example.com/analytics/setup` im Browser öffnen (ohne `mod_rewrite`: `setup.php`).
 4. Domain, Dashboard-Passwort und Optionen speichern.
@@ -48,7 +48,7 @@ Self-hosted Web Analytics für einfachen PHP-Webspace: Keine Cookies, keine Date
 Tracking-Code:
 
 ```html
-<script defer src="/analytics/tracker.js?v=2.2.1" data-site="website"></script>
+<script defer src="/analytics/tracker.js?v=2.2.2" data-site="website"></script>
 ```
 
 Alternativ kann `analytics/config.php` manuell angepasst werden.

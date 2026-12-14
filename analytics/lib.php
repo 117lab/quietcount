@@ -2753,9 +2753,9 @@ function analytics_demo_events($fromTs, $toTs, $seed = 23) {
 // Version. Das passiert nur für eingeloggte Seiten und nur, wenn UPDATE_CHECK nicht ausgeschaltet ist.
 // Gesendet wird nur eine normale Anfrage ohne Daten der Installation; GitHub sieht dabei die IP des Servers.
 
-const QUIETCOUNT_RELEASES_API = 'https://api.github.com/repos/konnexmedia/quietcount-analytics/releases/latest';
-const QUIETCOUNT_REPO_URL = 'https://github.com/konnexmedia/quietcount-analytics';
-const QUIETCOUNT_RELEASES_PAGE = 'https://github.com/konnexmedia/quietcount-analytics/releases';
+const QUIETCOUNT_RELEASES_API = 'https://api.github.com/repos/chrishoppe/quietcount-analytics/releases/latest';
+const QUIETCOUNT_REPO_URL = 'https://github.com/chrishoppe/quietcount-analytics';
+const QUIETCOUNT_RELEASES_PAGE = 'https://github.com/chrishoppe/quietcount-analytics/releases';
 
 function analytics_update_check_enabled() {
     return !defined('UPDATE_CHECK') || UPDATE_CHECK === true;
@@ -2903,7 +2903,7 @@ function analytics_self_update_problems() {
 function analytics_update_download_allowed($url, $version) {
     if (defined('UPDATE_CHECK_URL')) return (bool)preg_match('#^https?://#', $url);
     $v = preg_quote($version, '#');
-    return (bool)preg_match('#^https://github\.com/konnexmedia/quietcount-analytics/releases/download/v' . $v . '/QuietCount-' . $v . '\.zip$#', $url);
+    return (bool)preg_match('#^https://github\.com/chrishoppe/quietcount-analytics/releases/download/v' . $v . '/QuietCount-' . $v . '\.zip$#', $url);
 }
 
 function analytics_update_download($url, $target, &$error) {

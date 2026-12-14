@@ -195,7 +195,7 @@ function hilfe_h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
       <nav class="help-toc" aria-label="Bereiche">
         <?php foreach ($sections as $s): ?><a href="#<?php echo hilfe_h($s['id']); ?>"><i class="bi <?php echo hilfe_h($s['icon']); ?>" aria-hidden="true"></i><?php echo hilfe_h($s['title']); ?></a><?php endforeach; ?>
       </nav>
-      <p id="helpEmpty" class="help-empty">Kein Begriff gefunden. Mehr Details stehen im README auf <a href="https://github.com/konnexmedia/quietcount-analytics#readme" target="_blank" rel="noopener">GitHub</a>.</p>
+      <p id="helpEmpty" class="help-empty">Kein Begriff gefunden. Mehr Details stehen im README auf <a href="https://github.com/chrishoppe/quietcount-analytics#readme" target="_blank" rel="noopener">GitHub</a>.</p>
     </div>
 
     <div class="help-grid">
@@ -211,7 +211,7 @@ function hilfe_h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
       <?php endforeach; ?>
     </div>
 
-    <p class="help-more">Ausführliche Anleitungen zu Installation, Einstellungen und WordPress stehen im README auf <a href="https://github.com/konnexmedia/quietcount-analytics#readme" target="_blank" rel="noopener">GitHub</a>.</p>
+    <p class="help-more">Ausführliche Anleitungen zu Installation, Einstellungen und WordPress stehen im README auf <a href="https://github.com/chrishoppe/quietcount-analytics#readme" target="_blank" rel="noopener">GitHub</a>.</p>
     <footer class="footer"><span class="footer-made">Entwickelt mit gaaaanz viel <i class="bi bi-cup-hot-fill" aria-label="Kaffee"></i> in Köln, Deutschland</span></footer>
   </main>
 </div>
