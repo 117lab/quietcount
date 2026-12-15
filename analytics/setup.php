@@ -161,6 +161,7 @@ $setupTrackerSnippet = '<script defer src="' . quietcount_tracker_src($setupSnip
 <meta name="robots" content="noindex,nofollow">
 <title>QuietCount – Setup</title>
 <meta name="color-scheme" content="light dark">
+<?php echo quietcount_theme_head(); ?>
 <link rel="icon" href="assets/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">

@@ -95,7 +95,7 @@ code { font-family: var(--mono); font-size: .92em; background: var(--ink-100); p
 .alert-demo { background: var(--amber-soft); color: var(--amber-ink); }
 .alert-demo a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 
-.badge, .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 20px; white-space: nowrap; background: var(--ink-100); color: var(--ink); }
+.badge, .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 20px; white-space: nowrap; font-variant-numeric: tabular-nums; background: var(--ink-100); color: var(--ink); }
 .badge-success { background: var(--green-soft); color: var(--green); }
 .badge-danger { background: var(--amber-soft); color: var(--amber-ink); }
 .pill-amber { background: var(--amber-soft); color: var(--amber-ink); }
@@ -589,8 +589,9 @@ tr:hover .row-ext, .row-ext:focus-visible { opacity: 1; }
 
 /* ---------- Dunkles Design ----------
    Folgt der Einstellung des Geräts. Die Seitenleiste bleibt markenblau, Karten und Flächen werden dunkel. */
+/* Dunkel: Nach Systemeinstellung, außer es ist fest „Hell“ gewählt (Umschalter in der Seitenleiste). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     color-scheme: dark;
     --bg: #0c121c;
     --card: #141c28;
@@ -625,19 +626,76 @@ tr:hover .row-ext, .row-ext:focus-visible { opacity: 1; }
     --danger-text: #ffb3ab;
     --chart-ink: #9fbef0;
     --heat-rgb: 159,190,240;
+  
   }
-  .sidebar { border-right: 1px solid var(--line-soft); }
-  .update-banner { border-color: rgba(245,185,65,.35); }
-  .update-banner-done { background: var(--green-soft); border-color: rgba(111,212,150,.3); }
-  .update-banner-done .update-banner-icon, .update-banner-done .update-banner-current, .update-banner-done small { color: var(--green); }
-  .range-seg button.active { box-shadow: 0 1px 2px rgba(0,0,0,.4); }
-  .traffic-tooltip-date, .traffic-tooltip-value { fill: #fff; }
-  .settings-check input::after { background: #e6edf7; }
-  .btn-danger:hover { filter: brightness(1.08); }
+  :root:not([data-theme="light"]) .sidebar { border-right: 1px solid var(--line-soft); }
+  :root:not([data-theme="light"]) .update-banner { border-color: rgba(245,185,65,.35); }
+  :root:not([data-theme="light"]) .update-banner-done { background: var(--green-soft); border-color: rgba(111,212,150,.3); }
+  :root:not([data-theme="light"]) .update-banner-done .update-banner-icon, :root:not([data-theme="light"]) .update-banner-done .update-banner-current, :root:not([data-theme="light"]) .update-banner-done small { color: var(--green); }
+  :root:not([data-theme="light"]) .range-seg button.active { box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+  :root:not([data-theme="light"]) .traffic-tooltip-date, :root:not([data-theme="light"]) .traffic-tooltip-value { fill: #fff; }
+  :root:not([data-theme="light"]) .settings-check input::after { background: #e6edf7; }
+  :root:not([data-theme="light"]) .btn-danger:hover { filter: brightness(1.08); }
 }
+/* Dunkel: Fest gewählt, unabhängig vom System. Gleiche Werte wie oben. */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0c121c;
+    --card: #141c28;
+    --line: #243042;
+    --line-soft: #1c2533;
+    --ink: #e6edf7;
+    --ink-2: #c9d4e4;
+    --ink-100: #1e2938;
+    --text: #d2dae6;
+    --muted: #9ba6b8;
+    --faint: #8691a4;
+    --amber-ink: #f3c46b;
+    --amber-soft: #2c2414;
+    --blue: #7ea6e8;
+    --green: #6fd496;
+    --green-soft: #14301f;
+    --red: #ff8f84;
+    --red-soft: #3a191b;
+    --brand: #0a1729;
+    --brand-2: #355f9f;
+    --brand-surface: #284b82;
+    --field: #192232;
+    --field-border: #2c394d;
+    --field-border-hover: #3d4d66;
+    --seg-bg: #0f1621;
+    --bar: #22324a;
+    --filter-bar: #6e5520;
+    --filter-bg: #3a2f16;
+    --filter-bar-hover: #80632a;
+    --filter-ink: #ffd88a;
+    --toggle-off: #3a475b;
+    --danger-text: #ffb3ab;
+    --chart-ink: #9fbef0;
+    --heat-rgb: 159,190,240;
+  
+}
+:root[data-theme="dark"] .sidebar { border-right: 1px solid var(--line-soft); }
+:root[data-theme="dark"] .update-banner { border-color: rgba(245,185,65,.35); }
+:root[data-theme="dark"] .update-banner-done { background: var(--green-soft); border-color: rgba(111,212,150,.3); }
+:root[data-theme="dark"] .update-banner-done .update-banner-icon, :root[data-theme="dark"] .update-banner-done .update-banner-current, :root[data-theme="dark"] .update-banner-done small { color: var(--green); }
+:root[data-theme="dark"] .range-seg button.active { box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+:root[data-theme="dark"] .traffic-tooltip-date, :root[data-theme="dark"] .traffic-tooltip-value { fill: #fff; }
+:root[data-theme="dark"] .settings-check input::after { background: #e6edf7; }
+:root[data-theme="dark"] .btn-danger:hover { filter: brightness(1.08); }
 
 /* ---------- Links, Downloads, Kontakt und 404 ---------- */
 .nf-table th.num, .nf-table td.num { text-align: right; width: 90px; }
 .nf-table th:first-child { width: 45%; }
 .nf-src { color: var(--muted); padding-left: 16px !important; }
 @media (max-width: 640px) { .nf-table .nf-src { display: none; } .nf-table th:first-child { width: auto; } }
+
+/* Umschalter für die Darstellung (Automatisch, Hell, Dunkel) in der Seitenleiste. */
+.nav .theme-toggle {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; width: 100%;
+  color: rgba(255,255,255,.74); background: none; border: 0; font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+.nav .theme-toggle i { font-size: 16px; width: 18px; text-align: center; opacity: .85; }
+.nav .theme-toggle:hover { color: #fff; background: rgba(255,255,255,.06); }
+.nav .theme-toggle:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.theme-state { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.08); color: rgba(255,255,255,.62); font-size: 11px; font-weight: 600; line-height: 1.5; }

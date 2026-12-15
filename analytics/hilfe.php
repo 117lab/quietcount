@@ -26,7 +26,7 @@ $sections = [
         ['Veränderung zum Vorzeitraum', 'Die kleinen Pfeile vergleichen mit einem gleich langen Zeitraum direkt davor. Grün heißt besser (bei Bounce Rate und Ladezeit also weniger), rot schlechter.'],
     ]],
     ['id' => 'zeitraum', 'icon' => 'bi-calendar3', 'title' => 'Zeitraum und Verlauf', 'terms' => [
-        ['Zeitraum', 'Oben im Dashboard: 24 Stunden, 3, 7, 30 oder 90 Tage, 6 Monate, 1 Jahr oder „Manuell“ mit eigenem Start- und Enddatum. Ein einzelner Tag wird nach Stunden gezeigt. Die letzte Auswahl merkt sich der Browser, auch nach einem Neustart; endet ein eigener Zeitraum am heutigen Tag, rückt das Ende an den folgenden Tagen mit.'],
+        ['Zeitraum', 'Oben im Dashboard: 24 Stunden, 3, 7, 30 oder 90 Tage, 6 Monate, 1 Jahr oder „Manuell“ mit eigenem Start- und Enddatum; „Manuell“ beginnt mit dem heutigen Tag. Ein einzelner Tag wird nach Stunden gezeigt. Die letzte Auswahl merkt sich der Browser, auch nach einem Neustart; endet ein eigener Zeitraum am heutigen Tag, rückt das Ende an den folgenden Tagen mit. Ist nur der heutige Tag gewählt, bleibt es an jedem Tag der heutige.'],
         ['Traffic-Verlauf', 'Seitenaufrufe und Besucher pro Tag (bei einem Tag pro Stunde). Beim Darüberfahren erscheinen die genauen Werte.'],
         ['Aktivität nach Wochentag und Uhrzeit', 'Wann Besucher kommen: Je dunkler das Feld, desto mehr Seitenaufrufe in dieser Stunde. Hilft z. B. bei der Wahl, wann ein Newsletter rausgeht.'],
         ['Letzte Besuche', 'Die fünf neuesten Besuche, mit „Weitere anzeigen“ oben rechts bis zu 25, je Besuch eine Zeile: Einstiegsseite → letzte Seite, Zahl der Seiten, Dauer, Gerät, Ort, Quelle und Browser. Ein Klick zeigt den Weg durch die Seiten, mit gesendeten Formularen, Downloads, E-Mail- und Telefon-Links und Links zu anderen Websites. „live“ heißt: In den letzten 5 Minuten eine Seite aufgerufen. Ein Fähnchen zeigt erreichte Ziele.'],
@@ -91,7 +91,7 @@ $sections = [
         ['Zwischenspeicher', 'Abgeschlossene Monate und vergangene Tage werden einmal ausgerechnet und gemerkt (<code>analytics/data/cache</code>). Neu gerechnet wird nur der heutige Tag, dadurch lädt das Dashboard auch bei vielen Besuchen schnell.'],
         ['Updates', 'QuietCount prüft auf GitHub, ob es eine neue Version gibt, und zeigt sie unter Integration an. Ein Klick installiert sie; die alte Version wird vorher in <code>analytics/backup</code> gesichert.'],
         ['Als App', 'Das Dashboard lässt sich auf dem Smartphone über „Zum Home-Bildschirm“ wie eine App ablegen.'],
-        ['Dunkles Design', 'Folgt der Hell-/Dunkel-Einstellung des Geräts.'],
+        ['Darstellung', 'Hell oder dunkel. Standard ist „Automatisch“: Das Dashboard folgt der Einstellung des Geräts. Ein Klick auf „Darstellung“ in der Seitenleiste schaltet weiter auf „Hell“, dann „Dunkel“, dann zurück zu „Automatisch“; rechts daneben steht, was gerade gilt. Die Wahl merkt sich der Browser auf diesem Gerät.'],
     ]],
     ['id' => 'datenschutz', 'icon' => 'bi-shield-check', 'title' => 'Datenschutz und Bots', 'terms' => [
         ['Ohne Cookies', 'QuietCount setzt auf der Website keine Cookies. Besuche werden über eine zufällige Kennung im Sitzungsspeicher des Browser-Tabs zusammengehalten, die beim Schließen des Tabs verschwindet. Aufrufe aus mehreren Tabs fasst der Server über die täglich wechselnde Prüfsumme des Besuchers zu einem Besuch zusammen.'],
@@ -127,6 +127,7 @@ function hilfe_h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0b1f3a" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a1729" media="(prefers-color-scheme: dark)">
+<?php echo quietcount_theme_head(); ?>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="QuietCount">
@@ -183,6 +184,7 @@ function hilfe_h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
     <nav class="nav nav-secondary">
       <a href="<?php echo quietcount_page_url('integration'); ?>"><i class="bi bi-code-slash"></i><span>Integration</span><?php if ($updateAvailable): ?><span class="nav-badge" title="QuietCount <?php echo hilfe_h($updateStatus['release']['version']); ?> ist verfügbar">Update</span><?php endif; ?></a>
       <a class="active" href="<?php echo quietcount_page_url('hilfe'); ?>"><i class="bi bi-question-circle"></i><span>Hilfe</span></a>
+      <?php echo quietcount_theme_toggle(); ?>
       <a href="<?php echo quietcount_page_url('dashboard', '?logout=1'); ?>"><i class="bi bi-box-arrow-right"></i><span>Logout</span></a>
     </nav>
     <div class="sidebar-footer"><strong>Hilfe</strong><br>Alle Begriffe und Möglichkeiten von QuietCount kurz erklärt.</div>

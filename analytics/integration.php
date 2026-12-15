@@ -566,6 +566,7 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0b1f3a" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a1729" media="(prefers-color-scheme: dark)">
+<?php echo quietcount_theme_head(); ?>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="QuietCount">
@@ -662,7 +663,8 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
 .danger-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
 .btn-danger{background:var(--red);border-color:var(--red);color:#fff}
 .btn-danger:hover{background:#912018;border-color:#912018;color:#fff}
-@media (prefers-color-scheme: dark){.btn-danger{background:#b42318;border-color:#b42318}.btn-danger:hover{background:#c8301f;border-color:#c8301f}.danger-card{border-color:rgba(255,143,132,.4)}}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn-danger{background:#b42318;border-color:#b42318}:root:not([data-theme="light"]) .btn-danger:hover{background:#c8301f;border-color:#c8301f}:root:not([data-theme="light"]) .danger-card{border-color:rgba(255,143,132,.4)}}
+:root[data-theme="dark"] .btn-danger{background:#b42318;border-color:#b42318}:root[data-theme="dark"] .btn-danger:hover{background:#c8301f;border-color:#c8301f}:root[data-theme="dark"] .danger-card{border-color:rgba(255,143,132,.4)}
 @media(max-width:900px){.danger-options,.danger-fields{grid-template-columns:minmax(0,1fr)}}
 .integration-status-table th:nth-child(1),.integration-status-table td:nth-child(1){width:30%}
 .integration-status-table th:nth-child(2),.integration-status-table td:nth-child(2){width:50%;overflow-wrap:anywhere}
@@ -692,6 +694,7 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
     <nav class="nav nav-secondary">
       <a class="active" href="<?php echo quietcount_page_url('integration'); ?>"><i class="bi bi-code-slash"></i><span>Integration</span><?php if ($updateAvailable): ?><span class="nav-badge" title="QuietCount <?php echo htmlspecialchars((string)$updateStatus['release']['version'], ENT_QUOTES, 'UTF-8'); ?> ist verfügbar">Update</span><?php endif; ?></a>
       <a href="<?php echo quietcount_page_url('hilfe'); ?>"><i class="bi bi-question-circle"></i><span>Hilfe</span></a>
+      <?php echo quietcount_theme_toggle(); ?>
       <a href="<?php echo quietcount_page_url('dashboard', '?logout=1'); ?>"><i class="bi bi-box-arrow-right"></i><span>Logout</span></a>
     </nav>
     <div class="sidebar-footer"><strong>Integration</strong><br>Tracker-Code, Status, Diagnose und wichtige Links.</div>

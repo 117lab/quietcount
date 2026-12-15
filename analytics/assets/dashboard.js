@@ -209,6 +209,7 @@
   function saveRange() {
     try {
       var to = $('dateTo') ? $('dateTo').value : '';
+      var today = localIso(new Date());
       window.localStorage.setItem(RANGE_STORAGE_KEY, JSON.stringify({
         defaultDays: String(window.ANALYTICS_CONFIG.defaultDays || '7'),
         mode: rangeModeIsQuick ? 'quick' : 'manual',
@@ -216,7 +217,9 @@
         from: $('dateFrom') ? $('dateFrom').value : '',
         to: to,
         // Endet ein eigener Zeitraum heute, ist „bis heute“ gemeint: Das Ende rückt an späteren Tagen mit.
-        toToday: to === localIso(new Date())
+        toToday: to === today,
+        // „Heute bis heute“ bleibt auch an späteren Tagen der jeweils heutige Tag.
+        onlyToday: to === today && ($('dateFrom') ? $('dateFrom').value : '') === today
       }));
     } catch (e) {}
   }
@@ -232,7 +235,7 @@
     if (saved.mode === 'manual' && validDate.test(saved.from || '') && validDate.test(saved.to || '')) {
       rangeModeIsQuick = false;
       if (select) select.value = 'manual';
-      $('dateFrom').value = saved.from;
+      $('dateFrom').value = saved.onlyToday ? localIso(new Date()) : saved.from;
       $('dateTo').value = saved.toToday ? localIso(new Date()) : saved.to;
       return true;
     }
@@ -1035,6 +1038,7 @@
       var scheme = window.matchMedia('(prefers-color-scheme: dark)');
       var rerender = function(){ if (state.data) render(state.data); };
       if (scheme.addEventListener) scheme.addEventListener('change', rerender); else if (scheme.addListener) scheme.addListener(rerender);
+      window.addEventListener('qc-theme', rerender);
     }
     if ($('createBackup')) $('createBackup').addEventListener('click', runBackup);
     if ($('dateFrom')) $('dateFrom').addEventListener('change', function(){ rangeModeIsQuick = false; if ($('quickRange')) $('quickRange').value = 'manual'; syncRangeUi(); });
@@ -1043,7 +1047,14 @@
       var value = String(this.value || '30');
       syncRangeUi();
       if (value === 'manual') {
+        // Ein eigener Zeitraum beginnt mit dem heutigen Tag (von heute bis heute); Datum danach frei wählbar.
+        // Ist schon ein eigener Zeitraum gewählt, bleibt er beim erneuten Klick auf „Manuell“ stehen.
+        if (!rangeModeIsQuick) { updateRangeToggle(); return; }
         rangeModeIsQuick = false;
+        var today = localIso(new Date());
+        $('dateFrom').value = today;
+        $('dateTo').value = today;
+        updateRangeToggle();
         load();
         return;
       }

@@ -61,7 +61,7 @@ Beide Dateien liegen unter [Releases](https://github.com/chrishoppe/quietcount-a
 Tracking-Code:
 
 ```html
-<script defer src="/analytics/tracker.js?v=2.4.0" data-site="website"></script>
+<script defer src="/analytics/tracker.js?v=2.5.0" data-site="website"></script>
 ```
 
 Alternativ kann `analytics/config.php` manuell angepasst werden.
@@ -214,9 +214,9 @@ Unter Integration > "Teilen-Link" erzeugt QuietCount einen geheimen Link (`SHARE
 
 Unter Integration > "Ausschlüsse" oder direkt in der Karte "Länder" (beim Überfahren einer Zeile das Auge rechts) lassen sich Länder ausblenden (`EXCLUDED_COUNTRIES` in `config.php`, Ländercodes wie `['CN', 'BR']`). Besuche aus diesen Ländern zählen dann in keiner Zahl mit, auch nicht im Teilen-Link und im CSV-Export. Gespeichert bleiben sie trotzdem: Wird ein Land wieder herausgenommen, ist alles wieder da, auch rückwirkend. Das hilft gegen Bots aus Ländern, aus denen sonst niemand die Website besucht; echte Besucher von dort verschwinden allerdings mit.
 
-## Dunkles Design
+## Hell und dunkel
 
-Dashboard, Integration und Setup folgen der Hell-/Dunkel-Einstellung des Geräts.
+Dashboard, Integration und Setup folgen der Hell-/Dunkel-Einstellung des Geräts. Über „Darstellung“ in der Seitenleiste lässt sich das pro Browser fest auf „Hell“ oder „Dunkel“ stellen und wieder auf „Automatisch“ zurücksetzen. Die Wahl liegt nur im Browser, nicht auf dem Server.
 
 ## Zwischenspeicher
 

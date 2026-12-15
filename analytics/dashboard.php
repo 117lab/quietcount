@@ -65,6 +65,7 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
 <link rel="manifest" href="manifest.php">
 <meta name="theme-color" content="#0b1f3a" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a1729" media="(prefers-color-scheme: dark)">
+<?php echo quietcount_theme_head(); ?>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="QuietCount">
@@ -135,8 +136,11 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
       <nav class="nav nav-secondary">
         <a href="<?php echo quietcount_page_url('integration'); ?>"><i class="bi bi-code-slash"></i><span>Integration</span><?php if ($updateAvailable): ?><span class="nav-badge" title="QuietCount <?php echo htmlspecialchars((string)$updateStatus['release']['version'], ENT_QUOTES, 'UTF-8'); ?> ist verfügbar">Update</span><?php endif; ?></a>
         <a href="<?php echo quietcount_page_url('hilfe'); ?>"><i class="bi bi-question-circle"></i><span>Hilfe</span></a>
+        <?php echo quietcount_theme_toggle(); ?>
         <a href="<?php echo quietcount_page_url('dashboard', '?logout=1'); ?>"><i class="bi bi-box-arrow-right"></i><span>Logout</span></a>
       </nav>
+      <?php else: ?>
+      <nav class="nav nav-secondary"><?php echo quietcount_theme_toggle(); ?></nav>
       <?php endif; ?>
       <div class="sidebar-footer">
         <?php if ($shareMode): ?>
@@ -214,9 +218,9 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
 <?php endif; ?>
 
       <section id="overview" class="kpi-grid">
-        <article class="metric-card"><span class="metric-label">Besucher</span><span id="kpiVisitors" class="metric-value">-</span><span class="metric-note">verschiedene Personen</span></article>
-        <article class="metric-card"><span class="metric-label">Besuche</span><span id="kpiSessions" class="metric-value">-</span><span class="metric-note">ohne längere Pause</span></article>
-        <article class="metric-card"><span class="metric-label">Seitenaufrufe</span><span id="kpiPageviews" class="metric-value">-</span><span class="metric-note">aufgerufene Seiten</span></article>
+        <article class="metric-card"><span class="metric-label">Besucher</span><span id="kpiVisitors" class="metric-value">-</span><span class="metric-note">unterschiedliche Personen</span></article>
+        <article class="metric-card"><span class="metric-label">Besuche</span><span id="kpiSessions" class="metric-value">-</span><span class="metric-note">ohne Pause über 30 Minuten</span></article>
+        <article class="metric-card"><span class="metric-label">Seitenaufrufe</span><span id="kpiPageviews" class="metric-value">-</span><span class="metric-note">insgesamt geöffnete Seiten</span></article>
         <article class="metric-card is-live"><span class="metric-label"><span class="live-dot"></span>Live</span><span id="kpiLive" class="metric-value">-</span><span class="metric-note">aktive Besucher</span></article>
       </section>
       <section class="kpi-grid kpi-compact">

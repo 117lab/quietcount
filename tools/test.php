@@ -974,6 +974,39 @@ if (!$chrome) {
     $T->eq([count($pvs('mensch.html')), count($pvs('automat.html'))], [1, 0], 'ferngesteuerter Browser wird nicht gezählt, normaler schon');
 }
 
+// ---------------------------------------------------------------------------
+$T->section('Darstellung: Automatisch, Hell, Dunkel');
+// ---------------------------------------------------------------------------
+
+$r = (new QcHttp())->get($server->base . '/analytics/dashboard');
+$T->ok(strpos($r->body, 'window.qcTheme=') !== false && strpos($r->body, '"quietcount_theme"') !== false
+    && strpos($r->body, 'window.qcTheme=') < strpos($r->body, '<style>'), 'Anmeldeseite übernimmt die gewählte Darstellung, bevor das CSS greift');
+if (!$chrome) {
+    $T->skip(isset($opts['ohne-browser']) ? 'mit --ohne-browser abgeschaltet' : 'kein Chrome/Chromium gefunden');
+} else {
+    // Testseite mit dem echten CSS, Kopf-Skript und Knopf. Sie klickt den Knopf n-mal, lädt sich neu
+    // und meldet dann, was nach dem Neuladen gilt (also was sich der Browser gemerkt hat).
+    file_put_contents($root . '/t/theme.php', '<?php require __DIR__ . \'/../analytics/pages.php\'; ?><!doctype html><html lang="de"><head><meta charset="utf-8">'
+        . '<meta name="theme-color" content="#0b1f3a" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0a1729" media="(prefers-color-scheme: dark)">'
+        . '<?php echo quietcount_theme_head(); ?><script>window.qcStart = document.documentElement.getAttribute("data-theme") || "";</script>'
+        . '<style><?php echo file_get_contents(__DIR__ . \'/../analytics/assets/dashboard.css\'); ?></style></head><body>'
+        . '<aside class="sidebar"><nav class="nav nav-secondary"><?php echo quietcount_theme_toggle(); ?></nav></aside><pre id="out"></pre><script>'
+        . 'var q = new URLSearchParams(location.search), b = document.querySelector("[data-theme-toggle]");'
+        . 'if (!q.get("neu")) { for (var i = 0; i < +(q.get("klicks") || 0); i++) b.click(); location.replace("?neu=1"); } else {'
+        . 'var m = document.querySelector("meta[name=theme-color]");'
+        . 'document.getElementById("out").textContent = "ERGEBNIS" + JSON.stringify([qcStart, getComputedStyle(document.documentElement).getPropertyValue("--bg").trim(), b.querySelector(".theme-state").textContent + " | " + b.getAttribute("aria-label"), localStorage.getItem("quietcount_theme"), m.getAttribute("content"), m.getAttribute("media")]) + "ENDE"; }'
+        . '</script></body></html>');
+    $theme = function ($klicks, $dark) use ($chrome, $server, $root) {
+        $dom = qc_chrome_dom($chrome, $server->base . '/t/theme.php?klicks=' . $klicks, $root . '/chrome-theme-' . $klicks . ($dark ? 'd' : 'h'), ['--blink-settings=preferredColorScheme=' . ($dark ? '0' : '1')]);
+        return preg_match('/ERGEBNIS(.*?)ENDE/s', html_entity_decode($dom), $m) ? json_decode($m[1], true) : $dom;
+    };
+    $T->eq($theme(0, false), ['', '#f4f5f8', 'Auto | Darstellung: Automatisch. Klicken zum Wechseln.', null, '#0b1f3a', '(prefers-color-scheme: light)'], 'ohne Wahl: Automatisch, helles System bleibt hell');
+    $T->eq($theme(0, true), ['', '#0c121c', 'Auto | Darstellung: Automatisch. Klicken zum Wechseln.', null, '#0b1f3a', '(prefers-color-scheme: light)'], 'ohne Wahl: Automatisch, dunkles System wird dunkel');
+    $T->eq($theme(2, false), ['dark', '#0c121c', 'Dunkel | Darstellung: Dunkel. Klicken zum Wechseln.', 'dark', '#0a1729', 'all'], 'fest „Dunkel“ bei hellem System, bleibt nach dem Neuladen');
+    $T->eq($theme(1, true), ['light', '#f4f5f8', 'Hell | Darstellung: Hell. Klicken zum Wechseln.', 'light', '#0b1f3a', 'all'], 'fest „Hell“ bei dunklem System, bleibt nach dem Neuladen');
+    $T->eq($theme(3, true), ['', '#0c121c', 'Auto | Darstellung: Automatisch. Klicken zum Wechseln.', null, '#0b1f3a', '(prefers-color-scheme: light)'], 'dritter Klick: Zurück auf Automatisch, nichts mehr gespeichert');
+}
+
 $T->eq($server->problems(), [], 'Server-Log ohne Warnungen und Fehler');
 $server->stop();
 

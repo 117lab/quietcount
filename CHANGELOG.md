@@ -1,5 +1,12 @@
 # Änderungen
 
+## 2.5.0
+
+- Dashboard: Neuer Umschalter „Darstellung“ in der Seitenleiste. Standard bleibt „Automatisch“, also hell oder dunkel wie das Gerät. Wer möchte, stellt fest auf „Hell“ oder „Dunkel“; ein weiterer Klick führt zurück zu „Automatisch“. Die Wahl merkt sich der Browser auf diesem Gerät und gilt für Dashboard, Integration, Hilfe, Anmeldung und Setup, auch in der Nur-Lese-Ansicht über einen Teilen-Link.
+- Dashboard: „Manuell“ beginnt jetzt mit dem heutigen Tag (von heute bis heute), statt den vorherigen Zeitraum zu übernehmen. Start und Ende lassen sich danach wie gewohnt ändern. Ist nur der heutige Tag gewählt, zeigt das Dashboard auch an den folgenden Tagen jeweils den heutigen Tag.
+- Dashboard: Die Erklärungen unter den drei großen Zahlen sind klarer: „unterschiedliche Personen“, „ohne Pause über 30 Minuten“ und „insgesamt geöffnete Seiten“.
+- Dashboard: Uhrzeiten und Zahlen in den kleinen Chips, etwa bei „Letzte Besuche“, haben gleich breite Ziffern. Die Chips springen dadurch nicht mehr minimal in der Breite.
+
 ## 2.4.0
 
 - WordPress-Plugin: QuietCount lässt sich jetzt direkt aus dem Plugin installieren. Auf der Seite „QuietCount“ ein Passwort für das Dashboard vergeben und auf „QuietCount installieren“ klicken, mehr braucht es nicht; der Upload per FTP und das Setup entfallen. Das Plugin lädt das aktuelle QuietCount von GitHub, prüft es gegen die Prüfsumme des Releases und legt es als Ordner `analytics` neben WordPress ab (ist der Name vergeben: `quietcount` oder `statistik`). Domain und Zeitzone kommen aus WordPress. Das Passwort wird nur als Prüfsumme in der `config.php` von QuietCount gespeichert, nicht in WordPress.

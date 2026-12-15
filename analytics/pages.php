@@ -80,3 +80,31 @@ function quietcount_timezone_options($current) {
     return '<optgroup label="Häufig">' . implode('', array_map($option, $common)) . '</optgroup>'
         . '<optgroup label="Alle Zeitzonen">' . implode('', array_map($option, array_values(array_diff($all, $common)))) . '</optgroup>';
 }
+
+// ---------- Darstellung: Automatisch, Hell oder Dunkel ----------
+// Standard ist „Automatisch“ (folgt dem System). Eine feste Wahl merkt sich der Browser (localStorage)
+// und setzt sie als data-theme auf <html>, bevor die Seite gezeichnet wird. Kein Cookie, nichts auf dem Server.
+const QUIETCOUNT_THEME_KEY = 'quietcount_theme';
+
+// Gehört in <head>, nach den theme-color-Angaben. Stellt window.qcTheme bereit (get, set).
+function quietcount_theme_head() {
+    return '<script>(function(){var d=document.documentElement,k=' . json_encode(QUIETCOUNT_THEME_KEY) . ';'
+        . 'function apply(t){if(t!=="light"&&t!=="dark")t="";if(t)d.setAttribute("data-theme",t);else d.removeAttribute("data-theme");'
+        . 'var ms=document.querySelectorAll(\'meta[name="theme-color"]\');for(var i=0;i<ms.length;i++){var m=ms[i];'
+        . 'if(!m.hasAttribute("data-media")){m.setAttribute("data-media",m.getAttribute("media")||"");m.setAttribute("data-color",m.getAttribute("content")||"");}'
+        . 'var dark=/dark/.test(m.getAttribute("data-media"));m.setAttribute("media",t?(i?"not all":"all"):m.getAttribute("data-media"));'
+        . 'm.setAttribute("content",t?(t==="dark"?"#0a1729":"#0b1f3a"):m.getAttribute("data-color"));}return t;}'
+        . 'var t="";try{t=localStorage.getItem(k)||"";}catch(e){}'
+        . 'window.qcTheme={get:function(){return d.getAttribute("data-theme")||"";},set:function(v){v=apply(v);'
+        . 'try{if(v)localStorage.setItem(k,v);else localStorage.removeItem(k);}catch(e){}'
+        . 'try{window.dispatchEvent(new Event("qc-theme"));}catch(e){}return v;}};apply(t);})();</script>';
+}
+
+// Knopf für die Seitenleiste: Schaltet Automatisch → Hell → Dunkel → Automatisch.
+function quietcount_theme_toggle() {
+    return '<button type="button" class="theme-toggle" data-theme-toggle title="Darstellung wechseln"><i class="bi bi-circle-half" aria-hidden="true"></i><span>Darstellung</span><span class="theme-state" aria-hidden="true">Auto</span></button>'
+        . '<script>(function(){var b=document.currentScript.previousElementSibling,L={"":["bi-circle-half","Auto","Automatisch"],light:["bi-sun","Hell","Hell"],dark:["bi-moon-stars","Dunkel","Dunkel"]},N={"":"light",light:"dark",dark:""};'
+        . 'function show(){var t=window.qcTheme?window.qcTheme.get():"",l=L[t]||L[""];b.querySelector("i").className="bi "+l[0];b.querySelector(".theme-state").textContent=l[1];'
+        . 'b.setAttribute("aria-label","Darstellung: "+l[2]+". Klicken zum Wechseln.");}'
+        . 'b.addEventListener("click",function(){if(window.qcTheme)window.qcTheme.set(N[window.qcTheme.get()]);show();});show();})();</script>';
+}
