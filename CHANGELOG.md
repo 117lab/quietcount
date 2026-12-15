@@ -1,5 +1,13 @@
 # Änderungen
 
+## 2.3.1
+
+- Dauer: Zur Dauer eines Besuchs zählt nur noch die Zeit, in der die Seite zu sehen war. Lag der Tab zwischendurch im Hintergrund und wurde innerhalb von 30 Minuten wieder hervorgeholt, zählte diese Pause bisher mit; ein Besuch mit 40 Sekunden Lesezeit konnte so als 20 Minuten erscheinen. Das gilt auch rückwirkend, die Ø Dauer fällt dadurch etwas niedriger aus. Der Zwischenspeicher wird nach dem Update einmal neu aufgebaut.
+- Dauer: Langes Lesen zählt jetzt ganz. Bisher endete die Messung 30 Minuten nach dem Aufruf einer Seite, auch wenn weiter gescrollt, getippt oder geklickt wurde; wer länger als eine Stunde auf einer Seite blieb, verlor den Rest. Jetzt läuft sie weiter, solange die Seite zu sehen ist und in den letzten 30 Minuten bedient wurde. Wird eine offen gelassene Seite nach längerer Zeit wieder bedient, beginnt ein neuer Besuch. Dafür ändert sich der Tracker: Wer den Tracking-Code von Hand eingebaut hat, passt die Versionsnummer in der Adresse an (`tracker.js?v=2.3.1`), damit Browser die neue Datei laden.
+- Besucher: Die tägliche Kennung, an der QuietCount Besucher ohne Cookies erkennt, wechselt jetzt um Mitternacht der eingestellten Zeitzone. Bisher wechselte sie um Mitternacht Weltzeit, in Deutschland also um 1 oder 2 Uhr nachts; wer kurz davor und kurz danach kam, zählte am selben Tag als zwei Besucher. Das gilt für neue Aufrufe ab dem Update.
+- Dashboard: „Letzte Besuche“ zeigt mit „Weitere anzeigen“ oben rechts in der Karte bis zu 25 Besuche statt fünf. Die Liste behält dabei ihre Höhe und lässt sich scrollen; auf schmalen Bildschirmen wächst sie nach unten.
+- Dashboard und Hilfe: Es heißt jetzt überall „Besuche“ statt „Sessions“, zum Beispiel „Seiten / Besuch“ und „Herkunft der Besuche“. An den Zahlen ändert das nichts.
+
 ## 2.3.0
 
 - Besuche: Ein Besuch ist jetzt alles, was ein Besucher ohne mehr als 30 Minuten Pause macht, auch über mehrere Tabs hinweg. Bisher begann mit jedem neuen Tab ein eigener Besuch, zum Beispiel wenn jemand einen Treffer aus der Suche zweimal öffnete oder eine Web-App schloss und gleich wieder startete. Besucher erkennt QuietCount dafür wie bisher an der täglich wechselnden Prüfsumme; am Tracker und an dem, was im Browser gespeichert wird, ändert sich nichts.

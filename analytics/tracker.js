@@ -91,7 +91,7 @@
   var respectDnt = script.getAttribute('data-respect-dnt') !== '0';
   if (respectDnt && (navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true)) return;
 
-  // pageStartedAt: Seitenaufruf (Obergrenze für Heartbeats).
+  // pageStartedAt: Seitenaufruf.
   // segmentStartedAt: Beginn der aktuell sichtbaren Phase; jede Phase wird per pageleave gemeldet.
   var pageStartedAt = Date.now();
   var segmentStartedAt = pageStartedAt;
@@ -259,6 +259,9 @@
   function leave() {
     if (sentLeave) return;
     sentLeave = true;
+    // Seit über 30 Minuten kein Signal mehr (Seite offen, aber niemand hat sie bedient): Der Besuch ist
+    // schon zu Ende. Ein Verlassen-Signal bekäme jetzt eine neue Sitzung ohne Seitenaufruf.
+    if (sessionExpired(Date.now())) return;
     updateScroll();
     send('pageleave', { metrics: { duration: Math.round((Date.now() - segmentStartedAt) / 1000), scroll_depth: maxScroll } }, true);
     if (!perfSent) {
@@ -272,14 +275,36 @@
     if (!sentLeave) return;
     sentLeave = false;
     segmentStartedAt = Date.now();
+    lastActiveAt = segmentStartedAt;
     // Rückkehr nach mehr als 30 Minuten: Neue Sitzung mit eigenem Seitenaufruf, sonst ginge der Besuch verloren.
-    if (sessionSeen && segmentStartedAt - sessionSeen > sessionTimeoutMs) {
-      pageStartedAt = segmentStartedAt;
-      maxScroll = 0;
-      updateScroll();
-      send('pageview', { metrics: {} }, false);
-    }
+    if (sessionExpired(segmentStartedAt)) restartPage(segmentStartedAt);
   }
+
+  function sessionExpired(now) {
+    return !!sessionSeen && now - sessionSeen > sessionTimeoutMs;
+  }
+
+  function restartPage(now) {
+    pageStartedAt = now;
+    segmentStartedAt = now;
+    maxScroll = 0;
+    updateScroll();
+    send('pageview', { metrics: {} }, false);
+  }
+
+  // Bedienung der Seite: Mausrad, Taste, Mausklick, Berührung. Gemerkt wird nur der Zeitpunkt im Speicher
+  // der Seite; gesendet oder im Browser gespeichert wird davon nichts.
+  var lastActiveAt = pageStartedAt;
+  function active() {
+    var now = Date.now();
+    lastActiveAt = now;
+    // Die Seite war die ganze Zeit zu sehen, wurde aber über 30 Minuten nicht bedient und hat deshalb keine
+    // Signale mehr gesendet: Wie bei der Rückkehr in den Tab beginnt ein neuer Besuch mit eigenem Seitenaufruf.
+    if (!sentLeave && sessionExpired(now)) restartPage(now);
+  }
+  ['wheel', 'keydown', 'mousedown', 'touchstart'].forEach(function (name) {
+    window.addEventListener(name, active, { passive: true, capture: true });
+  });
 
   window.addEventListener('scroll', updateScroll, { passive: true });
   window.addEventListener('pagehide', leave);
@@ -291,6 +316,8 @@
     else if (document.visibilityState === 'visible') resume();
   });
 
+  // Herzschlag alle 30 Sekunden, solange die Seite zu sehen ist und in den letzten 30 Minuten bedient wurde.
+  // So zählt auch langes Lesen mit gelegentlichem Scrollen ganz; ein vergessener offener Tab sendet nicht endlos.
   var heartbeatIntervalMs = 30000;
   var heartbeatMaxMs = 30 * 60 * 1000;
   function heartbeat() {
@@ -298,7 +325,7 @@
     if (document.visibilityState && document.visibilityState !== 'visible') return;
     var now = Date.now();
     var segmentElapsed = now - segmentStartedAt;
-    if (segmentElapsed < heartbeatIntervalMs || now - pageStartedAt > heartbeatMaxMs) return;
+    if (segmentElapsed < heartbeatIntervalMs || now - lastActiveAt > heartbeatMaxMs) return;
     updateScroll();
     send('heartbeat', { metrics: { duration: Math.round(segmentElapsed / 1000), scroll_depth: maxScroll } }, false);
   }

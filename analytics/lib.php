@@ -15,6 +15,14 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) {
     header('X-Content-Type-Options: nosniff');
 }
 
+// Kalendertag, an dem die tägliche Besucher-Kennung gilt. Er wechselt um Mitternacht der eingestellten
+// Zeitzone, damit er zu den Tagen im Dashboard passt; mit Weltzeit läge der Wechsel in Deutschland um 1 oder
+// 2 Uhr nachts, und wer davor und danach kommt, zählte am selben Tag als zwei Besucher.
+function analytics_visitor_day($now, $tz) {
+    $zone = @timezone_open((string)$tz) ?: new DateTimeZone('UTC');
+    return (new DateTime('@' . (int)$now))->setTimezone($zone)->format('Y-m-d');
+}
+
 function analytics_config($name, $fallback = null) {
     return defined($name) ? constant($name) : $fallback;
 }
@@ -1286,7 +1294,7 @@ function analytics_normalize_event($payload) {
     $visitorRaw = isset($payload['visitor_id']) ? analytics_truncate($payload['visitor_id'], 200) : '';
     // Die IP-Adresse fließt nur in diese tagesbezogene Kennung ein; dauerhaft gleichbleibende Prüfsummen
     // von IP oder Browserkennung werden bewusst nicht gespeichert (siehe analytics_privacy_text).
-    $dailyVisitorSeed = $ip . '|' . $ua . '|' . gmdate('Y-m-d');
+    $dailyVisitorSeed = $ip . '|' . $ua . '|' . analytics_visitor_day(time(), (string)analytics_config('DASHBOARD_TIMEZONE', 'UTC'));
 
     $metrics = isset($payload['metrics']) && is_array($payload['metrics']) ? $payload['metrics'] : [];
     $client = isset($payload['client']) && is_array($payload['client']) ? $payload['client'] : [];
@@ -1453,11 +1461,12 @@ function analytics_iter_event_files($files, $fromTs, $toTs) {
 }
 
 // ---------- Letzte Besuche ----------
-// Die Karte "Letzte Besuche" zeigt je Besuch (Session) eine Zeile mit Einstiegs- und letzter Seite und
-// auf Klick den Weg durch die Seiten. Jeder Zwischenstand merkt sich dafür die neuesten Besuche und
+// Die Karte "Letzte Besuche" zeigt je Besuch eine Zeile mit Einstiegs- und letzter Seite und auf Klick
+// den Weg durch die Seiten; zuerst die fünf neuesten, auf Wunsch alle gelieferten. Jeder Zwischenstand
+// merkt sich dafür die neuesten Besuche und
 // zusätzlich alle Besuche am Rand seines Zeitraums, damit ein Besuch über Mitternacht oder ein
 // Monatsende beim Zusammenfügen wieder vollständig wird (wie bei den Kennzahlen).
-const ANALYTICS_RECENT_VISITS = 5;
+const ANALYTICS_RECENT_VISITS = 25;
 const ANALYTICS_VISIT_STEPS = 20;
 
 function analytics_visit_step(&$steps, $sid, $step) {
@@ -1494,7 +1503,7 @@ function analytics_visit_join($a, $b) {
     if ($b['last'] !== null) { $out['last'] = $b['last']; $out['exit'] = $b['exit']; }
     $out['pv'] = $a['pv'] + $b['pv'];
     $out['dur'] = $a['dur'] + $b['dur'];
-    $out['act'] = array_merge($a['act'], $b['act']);
+    $out['vt'] = analytics_visit_time_join($a['vt'], $b['vt']);
     $out['g'] = $a['g'] | $b['g'];
     $steps = array_merge($a['steps'], $b['steps']);
     $drop = max(0, count($steps) - ANALYTICS_VISIT_STEPS);
@@ -1541,17 +1550,41 @@ const ANALYTICS_SESSION_GAP = 1800;
 // Abstand zum Rand eines Monats, in dem Besuche für das Zusammenfügen gemerkt werden.
 const ANALYTICS_SESSION_EDGE = 3600;
 
-// Aktive Zeit aus den Zeitpunkten einer Sitzung: Abstände über 30 Minuten zählen nicht mit,
-// sonst wird ein tagelang offener Tab zu einer stundenlangen "Sitzung".
-function analytics_active_seconds($times) {
-    if (count($times) < 2) return 0;
-    sort($times);
-    $total = 0;
-    for ($i = 1, $n = count($times); $i < $n; $i++) {
-        $gap = $times[$i] - $times[$i - 1];
-        if ($gap > 0 && $gap <= ANALYTICS_SESSION_GAP) $total += $gap;
+// Sichtbare Zeit eines Besuchs aus den Abständen seiner Signale (Seitenaufruf, Herzschlag, Klick,
+// Verlassen). Gezählt wird, solange die Seite zu sehen war: Der Abstand nach einem „Seite verlassen“
+// (Tab im Hintergrund, Bildschirm aus) zählt nicht, bis auf die Sekunden, die das nächste Signal selbst
+// als sichtbar meldet. Abstände über 30 Minuten zählen nie. Der Zwischenstand lässt sich über die Grenze
+// zweier Zeiträume zusammenfügen: a0/a1 = erstes/letztes Signal, c0 = vom ersten Signal gemeldete
+// sichtbare Sekunden, l1 = letztes Signal war ein Verlassen, vis = Summe in Sekunden.
+function analytics_visit_time_blank() {
+    return ['a0' => null, 'c0' => 0, 'a1' => null, 'l1' => false, 'vis' => 0];
+}
+
+// $seen: Sekunden, die die Seite laut Tracker vor diesem Signal sichtbar war (Herzschlag, Verlassen).
+function analytics_visit_time_add(&$x, $t, $type, $seen = null) {
+    $credit = (($type === 'heartbeat' || $type === 'pageleave') && is_numeric($seen)) ? max(0, (float)$seen) : 0;
+    $leave = $type === 'pageleave';
+    if ($x['a0'] === null) {
+        $x['a0'] = $t; $x['c0'] = $credit; $x['a1'] = $t; $x['l1'] = $leave;
+        return;
     }
-    return $total;
+    $gap = $t - $x['a1'];
+    if ($gap < 0) return;
+    if ($gap > 0 && $gap <= ANALYTICS_SESSION_GAP) $x['vis'] += $x['l1'] ? min($gap, $credit) : $gap;
+    $x['a1'] = $t;
+    $x['l1'] = $leave;
+}
+
+// Zwei Teile desselben Besuchs zusammenfügen ($a der frühere); beide mit den Feldern von oben.
+function analytics_visit_time_join($a, $b) {
+    $out = ['a0' => $a['a0'], 'c0' => $a['c0'], 'a1' => $a['a1'], 'l1' => $a['l1'], 'vis' => $a['vis']];
+    if ($b['a0'] === null) return $out;
+    if ($a['a0'] === null) return ['a0' => $b['a0'], 'c0' => $b['c0'], 'a1' => $b['a1'], 'l1' => $b['l1'], 'vis' => $b['vis']];
+    $gap = $b['a0'] - $a['a1'];
+    $out['vis'] = $a['vis'] + $b['vis'];
+    if ($gap > 0 && $gap <= ANALYTICS_SESSION_GAP) $out['vis'] += $a['l1'] ? min($gap, $b['c0']) : $gap;
+    if ($b['a1'] >= $a['a1']) { $out['a1'] = $b['a1']; $out['l1'] = $b['l1']; }
+    return $out;
 }
 
 function analytics_acc_avg($acc) {
@@ -2141,7 +2174,7 @@ function analytics_stats_apply_session(&$st, $s, $goals, $sign) {
     if (($s['pageviews'] ?? 0) <= 0) return;
     $st['sessions'] += $sign;
     if ($s['pageviews'] <= 1) $st['bounces'] += $sign;
-    $duration = max((float)($s['duration'] ?? 0), analytics_active_seconds($s['activity'] ?? []));
+    $duration = max((float)($s['duration'] ?? 0), (float)($s['vis'] ?? 0));
     if ($duration > 0) { $st['dur'][0] += $sign * $duration; $st['dur'][1] += $sign; }
     if ($s['g'] && is_array($first)) {
         $src = analytics_label_or_unknown(analytics_source_category($first));
@@ -2166,7 +2199,7 @@ function analytics_stats_join_session($a, $b) {
     $out = $a;
     $out['pageviews'] = $a['pageviews'] + $b['pageviews'];
     $out['duration'] = $a['duration'] + $b['duration'];
-    $out['activity'] = array_merge($a['activity'], $b['activity']);
+    foreach (analytics_visit_time_join($a, $b) as $k => $v) $out[$k] = $v;
     $out['g'] = $a['g'] | $b['g'];
     if ($a['first'] === null) { $out['first'] = $b['first']; $out['entry_path'] = $b['entry_path']; $out['first_event'] = $b['first_event']; }
     if ($b['last'] !== null) { $out['last'] = $b['last']; $out['last_path'] = $b['last_path']; }
@@ -2201,10 +2234,10 @@ function analytics_stats_collect($events, $tz = 'UTC', $seriesMode = 'day', $goa
             continue;
         }
         if (!isset($sessions[$sid])) {
-            $sessions[$sid] = ['pageviews' => 0, 'duration' => 0, 'first' => null, 'last' => null, 'last_path' => '', 'entry_path' => '', 'first_event' => null, 'activity' => [], 'g' => 0];
+            $sessions[$sid] = ['pageviews' => 0, 'duration' => 0, 'first' => null, 'last' => null, 'last_path' => '', 'entry_path' => '', 'first_event' => null, 'g' => 0] + analytics_visit_time_blank();
         }
         if (in_array($type, ['pageview', 'pageleave', 'event', 'click', 'formsubmit', 'heartbeat'], true)) {
-            $sessions[$sid]['activity'][] = $t;
+            analytics_visit_time_add($sessions[$sid], $t, $type, $e['metrics']['duration'] ?? null);
         }
 
         if ($type === 'pageview') {
@@ -2292,10 +2325,10 @@ function analytics_stats_collect($events, $tz = 'UTC', $seriesMode = 'day', $goa
         analytics_stats_apply_session($st, $s, $goals, 1);
         // Besuche am Rand des Zeitraums merken: Läuft ein Besuch über die Grenze zum nächsten
         // Monat, fügt analytics_stats_merge die beiden Teile wieder zu einem Besuch zusammen.
-        if ($bounds && !empty($s['activity'])) {
-            $rec = ['pageviews' => $s['pageviews'], 'duration' => $s['duration'], 'first' => $s['first'], 'last' => $s['last'], 'last_path' => $s['last_path'], 'entry_path' => $s['entry_path'], 'first_event' => $s['first_event'], 'activity' => $s['activity'], 'g' => $s['g']];
-            if (min($s['activity']) <= $bounds[0] + ANALYTICS_SESSION_EDGE) $st['edge_start'][$sid] = $rec;
-            if (max($s['activity']) >= $bounds[1] - ANALYTICS_SESSION_EDGE) $st['edge_end'][$sid] = $rec;
+        if ($bounds && $s['a0'] !== null) {
+            $rec = ['pageviews' => $s['pageviews'], 'duration' => $s['duration'], 'first' => $s['first'], 'last' => $s['last'], 'last_path' => $s['last_path'], 'entry_path' => $s['entry_path'], 'first_event' => $s['first_event'], 'g' => $s['g'], 'a0' => $s['a0'], 'c0' => $s['c0'], 'a1' => $s['a1'], 'l1' => $s['l1'], 'vis' => $s['vis']];
+            if ($s['a0'] <= $bounds[0] + ANALYTICS_SESSION_EDGE) $st['edge_start'][$sid] = $rec;
+            if ($s['a1'] >= $bounds[1] - ANALYTICS_SESSION_EDGE) $st['edge_end'][$sid] = $rec;
         }
     }
     $st['span'] = $bounds;
@@ -2310,7 +2343,7 @@ function analytics_stats_collect($events, $tz = 'UTC', $seriesMode = 'day', $goa
         $s = $sessions[$sid];
         $st['recent'][(string)$sid] = [
             'first' => $s['first'], 'last' => $s['last'], 'entry' => $s['entry_path'], 'exit' => $s['last_path'],
-            'pv' => $s['pageviews'], 'dur' => $s['duration'], 'act' => $s['activity'], 'g' => $s['g'],
+            'pv' => $s['pageviews'], 'dur' => $s['duration'], 'vt' => ['a0' => $s['a0'], 'c0' => $s['c0'], 'a1' => $s['a1'], 'l1' => $s['l1'], 'vis' => $s['vis']], 'g' => $s['g'],
             'steps' => $visitSteps[$sid]['s'] ?? [], 'more' => $visitSteps[$sid]['more'] ?? 0,
             'meta' => analytics_visit_meta($s['first_event']),
         ];
@@ -2437,7 +2470,7 @@ function analytics_stats_output($st, $fromTs, $toTs, $demo = false, $tz = 'UTC',
             'entry' => (string)$v['entry'],
             'exit' => (string)$v['exit'],
             'pageviews' => (int)$v['pv'],
-            'duration' => (int)round(max((float)$v['dur'], analytics_active_seconds($v['act']))),
+            'duration' => (int)round(max((float)$v['dur'], (float)$v['vt']['vis'])),
             'live' => $v['last'] >= $nowTs - 300 && $v['last'] <= $nowTs,
             'goals' => $goalNames,
             'more' => (int)$v['more'],
@@ -2552,7 +2585,7 @@ function analytics_build_stats($events, $fromTs, $toTs, $demo = false, $tz = 'UT
 // sie nicht kleiner geworden ist als beim Speichern (siehe analytics_stats_cache_get).
 // Ändert sich die Auswertung selbst (andere Zahlen aus denselben Events), ANALYTICS_STATS_CACHE_FORMAT
 // erhöhen, sonst bleiben alte Zwischenstände gültig, auch über Updates hinweg.
-const ANALYTICS_STATS_CACHE_FORMAT = 8;
+const ANALYTICS_STATS_CACHE_FORMAT = 10;
 const ANALYTICS_STATS_CACHE_MAX_FILES = 1500;
 // Ein Abschnitt gilt erst als abgeschlossen, wenn sein Ende so viele Sekunden zurückliegt (laufende Schreibvorgänge).
 const ANALYTICS_STATS_CACHE_SETTLE = 120;

@@ -12,7 +12,7 @@ Self-hosted Web Analytics für einfachen PHP-Webspace: Keine Cookies, keine Date
 
 **Projektseite:** [dev.chrishoppe.de/quietcount](https://dev.chrishoppe.de/quietcount/)
 
-![QuietCount-Dashboard mit Besuchern, Sessions, Seitenaufrufen, Live-Besuchern und Traffic-Verlauf](docs/screenshot-dashboard.png)
+![QuietCount-Dashboard mit Besuchern, Besuchen, Seitenaufrufen, Live-Besuchern und Traffic-Verlauf](docs/screenshot-dashboard.png)
 
 ![Quellen, letzte Besuche und Aktivität nach Wochentag und Uhrzeit](docs/screenshot-details.png)
 
@@ -20,7 +20,7 @@ Self-hosted Web Analytics für einfachen PHP-Webspace: Keine Cookies, keine Date
 
 ## Was QuietCount kann
 
-- **Die wichtigsten Zahlen auf einen Blick:** Besucher, Sessions, Seitenaufrufe, Live-Besucher, Verweildauer, Bounce Rate und Vergleich mit dem Vorzeitraum.
+- **Die wichtigsten Zahlen auf einen Blick:** Besucher, Besuche, Seitenaufrufe, Live-Besucher, Verweildauer, Bounce Rate und Vergleich mit dem Vorzeitraum.
 - **Woher Besucher kommen:** Suchmaschinen, Social Media, Newsletter, andere Websites und eigene Kampagnen (UTM).
 - **Was sie ansehen:** Top-, Einstiegs- und Ausstiegsseiten, Klicks, Formulare, Downloads, E-Mail- und Telefon-Links, kaputte Links (404).
 - **Ziele:** etwa Anfragen oder Anrufe zählen, mit Conversion-Rate und bester Quelle.
@@ -50,7 +50,7 @@ Self-hosted Web Analytics für einfachen PHP-Webspace: Keine Cookies, keine Date
 Tracking-Code:
 
 ```html
-<script defer src="/analytics/tracker.js?v=2.3.0" data-site="website"></script>
+<script defer src="/analytics/tracker.js?v=2.3.1" data-site="website"></script>
 ```
 
 Alternativ kann `analytics/config.php` manuell angepasst werden.

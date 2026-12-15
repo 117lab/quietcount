@@ -197,16 +197,16 @@ $T->eq([count($whole['recent']), $lv['pageviews'] ?? null, count($lv['steps'] ??
     [1, 25, 20, 5, '/seite-5', '/seite-0', '/seite-24'], 'langer Besuch: Die letzten 20 Schritte, die früheren gezählt');
 $T->same($joinedLong['recent'], $whole['recent'], 'langer Besuch über Mitternacht: Zusammengefügt gleich');
 
-// Viele Besuche: Höchstens 5; live nur mit Seitenaufruf in den letzten 5 Minuten.
+// Viele Besuche: Höchstens 25; live nur mit Seitenaufruf in den letzten 5 Minuten.
 $many = [];
-for ($i = 0; $i < 15; $i++) {
+for ($i = 0; $i < 40; $i++) {
     $e = analytics_clean_stored_event(QcSeed::event('pageview', '2025-03-12 10:00:00', 'viele-' . $i, 'viele-v' . $i, '/p' . $i));
     $e['_t'] = time() - 60 * ($i * 3 + 1);
     $many[] = $e;
 }
 usort($many, function ($a, $b) { return $a['_t'] <=> $b['_t']; });
 $mo = analytics_build_stats($many, 0, 0, false, $tz);
-$T->eq([count($mo['recent']), $mo['recent'][0]['entry'], array_column(array_slice($mo['recent'], 0, 3), 'live')], [5, '/p0', [true, true, false]], 'höchstens 5 Besuche, „live“ bis 5 Minuten');
+$T->eq([count($mo['recent']), $mo['recent'][0]['entry'], array_column(array_slice($mo['recent'], 0, 3), 'live')], [25, '/p0', [true, true, false]], 'höchstens 25 Besuche, „live“ bis 5 Minuten');
 
 $T->section('Filter');
 $T->eq(qc_stats('2025-05-01', '2025-06-30', ['country' => 'Deutschland'])['kpis']['sessions'], 2, 'Land (Name wie im Dashboard)');
@@ -351,6 +351,68 @@ analytics_ignore_silent_visits(true);
 foreach (array_keys($oktFiles) as $f) unlink($f);
 analytics_stats_cache_clear();
 clearstatcache();
+
+// ---------------------------------------------------------------------------
+$T->section('Besucher-Kennung: Tageswechsel');
+// ---------------------------------------------------------------------------
+
+$dayAt = function ($utc, $zone) { return analytics_visitor_day(strtotime($utc . ' UTC'), $zone); };
+$T->eq([$dayAt('2025-01-14 22:59:59', 'Europe/Berlin'), $dayAt('2025-01-14 23:00:00', 'Europe/Berlin'), $dayAt('2025-01-15 00:30:00', 'Europe/Berlin')],
+    ['2025-01-14', '2025-01-15', '2025-01-15'], 'Winter: Wechsel um Mitternacht deutscher Zeit, nicht um 1 Uhr');
+$T->eq([$dayAt('2025-07-14 21:59:59', 'Europe/Berlin'), $dayAt('2025-07-14 22:00:00', 'Europe/Berlin'), $dayAt('2025-07-15 01:30:00', 'Europe/Berlin')],
+    ['2025-07-14', '2025-07-15', '2025-07-15'], 'Sommer: Wechsel um Mitternacht deutscher Zeit, nicht um 2 Uhr');
+$T->eq([$dayAt('2025-07-14 23:59:59', 'UTC'), $dayAt('2025-07-14 23:59:59', 'Unsinn/Zone'), $dayAt('2025-07-15 03:59:59', 'America/New_York')],
+    ['2025-07-14', '2025-07-14', '2025-07-14'], 'andere Zeitzonen; eine ungültige Zeitzone fällt auf Weltzeit zurück');
+$serverBefore = $_SERVER;
+$_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0';
+$seedDay = analytics_normalize_event(['type' => 'pageview', 'site' => 'example.com', 'url' => 'https://example.com/']);
+$_SERVER = $serverBefore;
+$T->eq($seedDay['visitor_hash'] ?? null, analytics_hash('visitor|203.0.113.9|Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0|' . analytics_visitor_day(time(), 'Europe/Berlin')),
+    'gespeicherte Besucher-Kennung nutzt den Tag der eingestellten Zeitzone');
+
+// ---------------------------------------------------------------------------
+$T->section('Dauer: Nur sichtbare Zeit');
+// ---------------------------------------------------------------------------
+
+// Die Zeit, in der der Tab im Hintergrund lag, zählt nicht zur Dauer eines Besuchs.
+$durOf = function ($rows) use ($tz) {
+    $events = [];
+    foreach ($rows as $r) {
+        $e = analytics_clean_stored_event(QcSeed::event($r[0], $r[1], 'dauer-1', 'dauer-v1', '/lesen', isset($r[2]) ? ['metrics' => ['duration' => $r[2]]] : []));
+        $e['_t'] = strtotime($e['ts']);
+        $events[] = $e;
+    }
+    $o = analytics_build_stats($events, 0, 0, false, $tz);
+    return [(int)$o['kpis']['avg_duration'], $o['recent'][0]['duration'] ?? null];
+};
+$T->eq($durOf([
+    ['pageview', '2025-03-03 14:57:27'], ['heartbeat', '2025-03-03 14:57:57', 30], ['pageleave', '2025-03-03 14:58:02', 35],
+    ['pageleave', '2025-03-03 15:20:20', 3],
+]), [38, 38], 'Tab nach 22 Minuten kurz hervorgeholt: 35 + 3 Sekunden, nicht 23 Minuten');
+$T->eq($durOf([
+    ['pageview', '2025-03-03 10:00:00'], ['pageleave', '2025-03-03 10:00:10', 10],
+    ['heartbeat', '2025-03-03 10:10:40', 40], ['heartbeat', '2025-03-03 10:11:10', 70],
+]), [80, 80], 'zurück im Tab ohne späteres Verlassen-Signal: Die gemeldete sichtbare Zeit zählt');
+$T->eq($durOf([
+    ['pageview', '2025-03-03 11:00:00'], ['click', '2025-03-03 11:10:00'], ['pageleave', '2025-03-03 11:10:30', 630],
+]), [630, 630], 'durchgehend sichtbar: Die ganze Zeit zählt');
+$T->eq($durOf([
+    ['pageview', '2025-03-03 12:00:00'], ['pageview', '2025-03-03 12:04:00'], ['pageview', '2025-03-03 12:09:00'],
+]), [540, 540], 'ohne Verlassen-Signale: Abstände zwischen den Seitenaufrufen zählen wie bisher');
+// Über Mitternacht in zwei Teilen gerechnet: Gleiche Dauer wie in einem Durchgang.
+$night = [];
+foreach ([['pageview', '2025-03-10 23:50:00'], ['pageleave', '2025-03-10 23:50:20', 20], ['pageleave', '2025-03-11 00:05:10', 10], ['pageview', '2025-03-11 00:05:11'], ['pageleave', '2025-03-11 00:05:41', 30]] as $r) {
+    $e = analytics_clean_stored_event(QcSeed::event($r[0], $r[1], 'dauer-2', 'dauer-v2', '/nacht', isset($r[2]) ? ['metrics' => ['duration' => $r[2]]] : []));
+    $e['_t'] = strtotime($e['ts']);
+    $night[] = $e;
+}
+$nightWhole = analytics_stats_output(analytics_stats_collect($night, $tz, 'day', [], [$midnight - 86400, $midnight + 86399]), 0, 0, false, $tz);
+$nightJoined = analytics_stats_output(analytics_stats_merge(
+    analytics_stats_collect(array_slice($night, 0, 2), $tz, 'day', [], [$midnight - 86400, $midnight - 1]),
+    analytics_stats_collect(array_slice($night, 2), $tz, 'day', [], [$midnight, $midnight + 86399])), 0, 0, false, $tz);
+$T->eq([$nightWhole['kpis']['sessions'], (int)$nightWhole['kpis']['avg_duration'], $nightWhole['recent'][0]['duration'] ?? null], [1, 60, 60], 'über Mitternacht mit Pause im Hintergrund: 20 + 10 + 30 Sekunden');
+$T->eq([$nightJoined['kpis']['sessions'], (int)$nightJoined['kpis']['avg_duration'], $nightJoined['recent'][0]['duration'] ?? null], [1, 60, 60], 'über Mitternacht: In zwei Teilen gerechnet gleich');
 
 // ---------------------------------------------------------------------------
 $T->section('Zwischenspeicher: Gleiche Zahlen wie ohne');
@@ -829,6 +891,9 @@ if (!$chrome) {
         'formular' => '/t/formular.html',
         'rum-aus' => '/t/rum.html?rum=disable&x=1#box',
         'rum-an' => '/t/rum.html?x=1&rum=enable',
+        'lesen' => '/t/lesen.html',
+        'still' => '/t/still.html',
+        'weg' => '/t/weg.html',
     ];
     $dom = [];
     foreach ($runs as $name => $path) $dom[$name] = qc_chrome_dom($chrome, $server->base . $path, $root . '/chrome-' . $name);
@@ -879,6 +944,23 @@ if (!$chrome) {
     $T->eq($formEvents, ['click Anfrage-Knopf', 'click Klick: Leer senden', 'formsubmit anfrage', 'formsubmit kontakt'],
         'Formular: Absenden zählt einmal (ohne Klick auf den Knopf); Klick zählt, wenn nichts gesendet wird oder der Knopf einen eigenen Namen hat');
     $T->eq([count($byPage('dnt.html')), count($byPage('gpc.html')), count($pvs('dnt-aus.html'))], [0, 0, 1], 'Do-Not-Track und Global Privacy Control im Browser: Nicht gezählt, mit data-respect-dnt="0" schon');
+
+    // Langes Lesen: Zahl der Signale je Art, Zahl der Sitzungen und die gemeldete Dauer beim Verlassen.
+    $shape = function ($file) use ($byPage) {
+        $n = ['pageview' => 0, 'heartbeat' => 0, 'pageleave' => 0];
+        $sids = [];
+        $left = null;
+        foreach ($byPage($file) as $e) {
+            if (!isset($n[$e['type']])) continue;
+            $n[$e['type']]++;
+            $sids[$e['session_hash']] = 1;
+            if ($e['type'] === 'pageleave') $left = (int)round(($e['metrics']['duration'] ?? 0) / 60);
+        }
+        return [$n['pageview'], $n['heartbeat'], $n['pageleave'], count($sids), $left];
+    };
+    $T->eq($shape('lesen.html'), [1, 20, 1, 1, 80], 'langes Lesen mit Scrollen: Herzschlag läuft 80 Minuten weiter, ein Besuch, Dauer 80 Minuten');
+    $T->eq($shape('still.html'), [2, 8, 1, 2, 4], 'offen gelassene Seite: Herzschlag endet nach 30 Minuten; Bedienung nach über einer Stunde beginnt einen neuen Besuch');
+    $T->eq($shape('weg.html'), [1, 7, 0, 1, null], 'offen gelassene Seite nach über einer Stunde geschlossen: Kein Verlassen-Signal ohne Besuch');
 
     // Ferngesteuerter Browser (navigator.webdriver): Mit normalem Browser-Kennzeichen, Bots werden ignoriert.
     $configBefore = file_get_contents($app . '/config.php');
@@ -1429,6 +1511,22 @@ function qc_tracker_pages($dir) {
         . '<form id="anfrage"><input name="c" value="x"><button id="b3" data-track-event="Anfrage-Knopf">Anfragen</button></form>'
         . '<script>document.addEventListener("submit",function(e){e.preventDefault();});'
         . 'window.addEventListener("load",function(){setTimeout(function(){["b1","b2","b3"].forEach(function(id,i){setTimeout(function(){document.getElementById(id).click();},i*150);});},200);});</script>'));
+    // Uhr zum Vorspulen: Date.now() lässt sich verstellen, der 30-Sekunden-Takt des Herzschlags wird von Hand
+    // ausgelöst. qcGo(Minuten) spult in Schritten von vier Minuten vor und lässt nach jedem Schritt den Takt laufen.
+    $clock = '<script>var qcOff=0,qcReal=Date.now.bind(Date),qcBeats=[],qcSet=window.setInterval;Date.now=function(){return qcReal()+qcOff;};'
+        . 'window.setInterval=function(fn,ms){if(ms===30000){qcBeats.push(fn);return 0;}return qcSet.apply(window,arguments);};'
+        . 'function qcGo(min,each){for(var i=4;i<=min;i+=4){qcOff+=240000;if(each)each(i);qcBeats.forEach(function(f){f();});}}'
+        . 'function qcUse(){window.dispatchEvent(new Event("wheel"));}'
+        . 'function qcRun(fn){window.addEventListener("load",function(){setTimeout(fn,300);});}</script>';
+    // 80 Minuten lesen, alle 12 Minuten scrollen, dann die Seite schließen.
+    file_put_contents("$dir/lesen.html", $page('Lesen', '', '<p>Langer Text</p>' . $clock
+        . '<script>qcRun(function(){qcGo(80,function(m){if(m%12===0)qcUse();});window.dispatchEvent(new Event("pagehide"));});</script>'));
+    // 80 Minuten offen, nie bedient, dann wieder scrollen und vier Minuten später schließen.
+    file_put_contents("$dir/still.html", $page('Still', '', '<p>Offen gelassen</p>' . $clock
+        . '<script>qcRun(function(){qcGo(80);qcUse();qcGo(4);window.dispatchEvent(new Event("pagehide"));});</script>'));
+    // 80 Minuten offen, nie bedient, dann geschlossen.
+    file_put_contents("$dir/weg.html", $page('Weg', '', '<p>Offen gelassen</p>' . $clock
+        . '<script>qcRun(function(){qcGo(80);window.dispatchEvent(new Event("pagehide"));});</script>'));
     file_put_contents("$dir/gpc.html", $page('GPC', '', '<p>Hallo</p><script>Object.defineProperty(Navigator.prototype, "globalPrivacyControl", {get: function () { return true; }});</script>'));
     // Wie eine Web-App mit Ankern als Adressen: Liest den Anker sofort (vor dem Tracker) und bei hashchange.
     file_put_contents("$dir/skip-app.html", $page('Skip-App', '', '<div id="box" style="margin-top:2000px">Box</div>'

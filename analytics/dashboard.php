@@ -215,14 +215,14 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
 
       <section id="overview" class="kpi-grid">
         <article class="metric-card"><span class="metric-label">Besucher</span><span id="kpiVisitors" class="metric-value">-</span><span class="metric-note">verschiedene Personen</span></article>
-        <article class="metric-card"><span class="metric-label">Sessions</span><span id="kpiSessions" class="metric-value">-</span><span class="metric-note">Besuche / Sitzungen</span></article>
+        <article class="metric-card"><span class="metric-label">Besuche</span><span id="kpiSessions" class="metric-value">-</span><span class="metric-note">ohne längere Pause</span></article>
         <article class="metric-card"><span class="metric-label">Seitenaufrufe</span><span id="kpiPageviews" class="metric-value">-</span><span class="metric-note">aufgerufene Seiten</span></article>
         <article class="metric-card is-live"><span class="metric-label"><span class="live-dot"></span>Live</span><span id="kpiLive" class="metric-value">-</span><span class="metric-note">aktive Besucher</span></article>
       </section>
       <section class="kpi-grid kpi-compact">
-        <article class="metric-card"><div><span class="metric-label">Ø Dauer</span><span class="metric-note">aktive Zeit pro Session</span></div><span id="kpiDuration" class="metric-value">-</span></article>
-        <article class="metric-card"><div><span class="metric-label">Bounce Rate</span><span class="metric-note">Sessions mit nur 1 Seite</span></div><span id="kpiBounce" class="metric-value">-</span></article>
-        <article class="metric-card"><div><span class="metric-label">Seiten / Session</span><span class="metric-note">Seitenaufrufe je Session</span></div><span id="kpiPps" class="metric-value">-</span></article>
+        <article class="metric-card"><div><span class="metric-label">Ø Dauer</span><span class="metric-note">aktive Zeit pro Besuch</span></div><span id="kpiDuration" class="metric-value">-</span></article>
+        <article class="metric-card"><div><span class="metric-label">Bounce Rate</span><span class="metric-note">Besuche mit nur 1 Seite</span></div><span id="kpiBounce" class="metric-value">-</span></article>
+        <article class="metric-card"><div><span class="metric-label">Seiten / Besuch</span><span class="metric-note">Seitenaufrufe je Besuch</span></div><span id="kpiPps" class="metric-value">-</span></article>
         <article class="metric-card"><div><span class="metric-label">Ø Ladezeit</span><span class="metric-note">gemessen im Browser</span></div><span id="kpiLoad" class="metric-value">-</span></article>
       </section>
 
@@ -233,11 +233,11 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
 
       <div class="grid grid-2">
         <section class="card card-donut">
-          <div class="card-header"><h2 class="card-title">Quellen</h2><span class="card-subtitle">Herkunft der Sessions</span></div>
-          <div class="donut-layout"><div id="sourceDonut" class="donut" data-unit="Sessions"></div><div id="sourceLegend" class="legend-wrap"></div></div>
+          <div class="card-header"><h2 class="card-title">Quellen</h2><span class="card-subtitle">Herkunft der Besuche</span></div>
+          <div class="donut-layout"><div id="sourceDonut" class="donut" data-unit="Besuche"></div><div id="sourceLegend" class="legend-wrap"></div></div>
         </section>
         <section class="card">
-          <div class="card-header"><h2 class="card-title">Letzte Besuche</h2></div>
+          <div class="card-header"><h2 class="card-title">Letzte Besuche</h2><button type="button" id="recentMore" class="card-action" aria-controls="recentList" aria-expanded="false" hidden>Weitere anzeigen</button></div>
           <div id="recentList"></div>
         </section>
       </div>
@@ -249,7 +249,7 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
 
       <section id="goals" class="section">
         <h2 class="section-label">Ziele</h2>
-        <article class="card"><div class="card-header"><h3 class="card-title">Ziele &amp; Conversions</h3><span class="card-subtitle">Anteil der Sessions, die ein Ziel erreicht haben</span></div><div id="goalTable"></div></article>
+        <article class="card"><div class="card-header"><h3 class="card-title">Ziele &amp; Conversions</h3><span class="card-subtitle">Anteil der Besuche, die ein Ziel erreicht haben</span></div><div id="goalTable"></div></article>
       </section>
 
       <section id="audience" class="section">
@@ -257,7 +257,7 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
         <div class="grid grid-3">
           <article class="card"><div class="card-header"><h3 class="card-title">Länder</h3></div><div id="countryBars"></div></article>
           <article class="card"><div class="card-header"><h3 class="card-title">Städte</h3></div><div id="cityBars"></div></article>
-          <article class="card card-donut"><div class="card-header"><h3 class="card-title">Geräte</h3></div><div class="donut-layout donut-stack"><div id="deviceDonut" class="donut" data-unit="Sessions"></div><div id="deviceLegend" class="legend-wrap"></div></div></article>
+          <article class="card card-donut"><div class="card-header"><h3 class="card-title">Geräte</h3></div><div class="donut-layout donut-stack"><div id="deviceDonut" class="donut" data-unit="Besuche"></div><div id="deviceLegend" class="legend-wrap"></div></div></article>
           <article class="card"><div class="card-header"><h3 class="card-title">Browser</h3></div><div id="browserBars"></div></article>
           <article class="card"><div class="card-header"><h3 class="card-title">Betriebssysteme</h3></div><div id="osBars"></div></article>
           <article class="card"><div class="card-header"><h3 class="card-title">Sprachen</h3></div><div id="languageBars"></div></article>

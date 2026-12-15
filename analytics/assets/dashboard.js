@@ -360,7 +360,7 @@
     setText('kpiSessions',  n(data.kpis.sessions));
     setText('kpiLive',      n(data.kpis.live));
     setText('kpiDuration',  seconds(data.kpis.avg_duration));
-    // Ohne Sessions gibt es keine Absprungrate und keine Seiten pro Session: "-" statt einer irreführenden 0.
+    // Ohne Besuche gibt es keine Absprungrate und keine Seiten pro Besuch: "-" statt einer irreführenden 0.
     var noSessions = !Number(data.kpis.sessions || 0);
     setText('kpiBounce',    noSessions ? '-' : String(data.kpis.bounce_rate||0).replace('.',',') + '%');
     setText('kpiPps',       noSessions ? '-' : String(data.kpis.pages_per_session||0).replace('.',','));
@@ -400,8 +400,8 @@
     renderBars('osBars',         data.tops.os        || []);
     renderBars('languageBars',   data.tops.languages || []);
     renderTable('pageTable',     data.tops.pages        || [], ['Seite','Aufrufe'], null, true);
-    renderTable('entryTable',    data.tops.entry_pages  || [], ['Einstieg','Sessions'], null, true);
-    renderTable('exitTable',     data.tops.exit_pages   || [], ['Ausstieg','Sessions'], null, true);
+    renderTable('entryTable',    data.tops.entry_pages  || [], ['Einstieg','Besuche'], null, true);
+    renderTable('exitTable',     data.tops.exit_pages   || [], ['Ausstieg','Besuche'], null, true);
     renderIconBars('referrerTable', data.tops.referrers || [], 'referrer', 'Keine externen Referrer-Domains erfasst');
     renderIconBars('utmSourceTable', data.tops.utm_sources || [], 'utm');
     renderIconBars('utmMediumTable', data.tops.utm_mediums || [], 'medium');
@@ -847,8 +847,10 @@
   }
 
   // Letzte Besuche: Die fünf neuesten, je Besuch eine Zeile, auf Klick der Weg durch die Seiten.
-  // Aufgeklappte Besuche bleiben beim automatischen Neuladen (jede Minute) offen.
+  // „Weitere anzeigen“ oben rechts zeigt alle gelieferten (bis zu 25). Aufgeklappte Besuche, die Wahl
+  // „Weitere“ und die Stelle in der Liste bleiben beim automatischen Neuladen (jede Minute) erhalten.
   var openVisits = {};
+  var recentShown = 5, recentMore = false, recentItems = [];
 
   function visitTime(iso) {
     if (!iso) return '-';
@@ -868,8 +870,17 @@
 
   function renderRecent(items) {
     var el=$('recentList'); if (!el) return;
+    recentItems = items;
+    var more = recentMore && items.length > recentShown;
+    var btn = $('recentMore');
+    if (btn) {
+      btn.hidden = items.length <= recentShown;
+      btn.textContent = more ? 'Weniger anzeigen' : 'Weitere anzeigen';
+      btn.setAttribute('aria-expanded', more ? 'true' : 'false');
+    }
     if (!items.length) { el.innerHTML=emptyHtml(); return; }
-    el.innerHTML='<div class="recent-list visit-list">'+items.slice(0, 5).map(function(v){
+    var before = el.firstChild, scrolled = before && before.scrollTop ? before.scrollTop : 0;
+    el.innerHTML='<div class="recent-list visit-list'+(more ? ' is-more' : '')+'">'+(more ? items : items.slice(0, recentShown)).map(function(v){
       var id = String(v.id || '').replace(/[^a-z0-9]/gi, '');
       var open = !!openVisits[id];
       var title = v.pageviews > 1 && v.exit && v.exit !== v.entry
@@ -903,10 +914,16 @@
         '<div class="visit-steps" id="visit-'+id+'"'+(open ? '' : ' hidden')+'>'+steps+'</div>'+
       '</div>';
     }).join('')+'</div>';
+    if (more && scrolled) el.firstChild.scrollTop = scrolled;
   }
 
   function initRecent() {
     var el = $('recentList'); if (!el) return;
+    var btn = $('recentMore');
+    if (btn) btn.addEventListener('click', function () {
+      recentMore = !recentMore;
+      renderRecent(recentItems);
+    });
     el.addEventListener('click', function (e) {
       var row = e.target.closest ? e.target.closest('.visit-row') : null;
       if (!row) return;
