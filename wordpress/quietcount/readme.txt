@@ -37,33 +37,14 @@ Wird das Plugin deaktiviert oder gelöscht, bleibt QuietCount selbst auf dem Ser
 == Changelog ==
 
 = 2.5.0 =
-* Keine Änderungen an der Funktion des Plugins, Versionsnummer an QuietCount 2.5.0 angeglichen. Neu in der Beschreibung: Was beim Deinstallieren bleibt.
+* Keine Änderungen an der Funktion des Plugins, Versionsnummer an QuietCount 2.5.0 angeglichen.
 
 = 2.4.0 =
 * QuietCount lässt sich direkt aus dem Plugin installieren: Passwort vergeben, ein Klick, fertig. Kein Upload per FTP mehr nötig.
 * Neue Seite „QuietCount“ mit Status, Knopf zum Dashboard und den Zahlen von heute (Besucher, Besuche, Seitenaufrufe).
-* Adresse und Site-ID stehen unter „Erweitert“. Bestehende Einstellungen bleiben.
-
-= 2.3.1 =
-* Die neue Versionsnummer sorgt dafür, dass Browser den geänderten Tracker von QuietCount 2.3.1 laden. Keine Änderungen an der Funktion des Plugins.
 
 = 2.3.0 =
-* Keine Änderungen an der Funktion des Plugins, Versionsnummer an QuietCount 2.3.0 angeglichen.
-
-= 2.2.0 =
-* Keine Änderungen an der Funktion des Plugins, Versionsnummer an QuietCount 2.2.0 angeglichen.
-
-= 2.1.2 =
-* Keine Änderungen an der Funktion des Plugins, Versionsnummer an QuietCount 2.1.2 angeglichen.
-
-= 2.1.1 =
-* Beim Update zeigt WordPress jetzt „Kompatibilität mit WordPress 7.2: Getestet“ statt „Nicht getestet“.
-
-= 2.1.0 =
-* Keine Änderungen an der Funktion des Plugins, Versionsnummer an QuietCount 2.1.0 angeglichen.
-
-= 2.0.1 =
-* Keine Änderungen am Plugin, Versionsnummer an QuietCount 2.0.1 angeglichen.
+* Die neue Versionsnummer sorgt dafür, dass Browser den geänderten Tracker von QuietCount laden. Keine Änderungen an der Funktion des Plugins.
 
 = 2.0.0 =
 * Erste stabile Version.
