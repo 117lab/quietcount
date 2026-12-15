@@ -89,6 +89,8 @@ Das Plugin bindet den Tracking-Code auf allen Seiten ein, zählt eingeloggte Ben
 
 Neue Versionen des Plugins zeigt WordPress (ab 5.8) wie bei jedem anderen Plugin unter "Plugins" und "Dashboard > Aktualisierungen" an, mit Changelog unter "Details ansehen" und auf Wunsch als automatisches Update. Dafür fragt der Server etwa zweimal am Tag bei GitHub nach dem neuesten Release, Besucherdaten werden dabei nicht übertragen. Installiert wird das ZIP nur, wenn es mit der Prüfsumme des Releases übereinstimmt. QuietCount selbst wird weiterhin im eigenen Dashboard aktualisiert.
 
+Wird das Plugin deaktiviert oder gelöscht, bleibt QuietCount selbst auf dem Server: Der Ordner `analytics` mit allen Daten und das Dashboard sind weiter da, es kommen nur keine neuen Besuche mehr dazu. Nach einer erneuten Installation erkennt das Plugin den Ordner und zählt weiter. Wer QuietCount ganz entfernen will, löscht zusätzlich den Ordner `analytics` per FTP.
+
 ## Saubere Adressen
 
 Auf Apache-Webspace mit `mod_rewrite` sind die Seiten ohne Endung erreichbar: `/analytics/dashboard`, `/analytics/integration`, `/analytics/hilfe` und `/analytics/setup`. Die Regeln stehen in `analytics/.htaccess`; Adressen mit `.php` werden automatisch dorthin umgeleitet. `/analytics/` führt immer zum Dashboard, auch ohne die Regeln. Ohne `mod_rewrite` (oder auf nginx) erkennt QuietCount das und verlinkt weiter die `.php`-Adressen, es funktioniert also beides.

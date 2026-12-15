@@ -30,6 +30,10 @@ Das Dashboard hat ein eigenes Passwort. Es wird bei der Installation vergeben un
 
 Ist QuietCount schon installiert, erkennt das Plugin den Ordner von selbst. Liegt es auf einer anderen Domain, unter „Schon installiert?“ deren Adresse eintragen.
 
+== Deinstallation ==
+
+Wird das Plugin deaktiviert oder gelöscht, bleibt QuietCount selbst auf dem Server: Der Ordner `analytics` mit allen Daten und das Dashboard sind weiter da, es kommen nur keine neuen Besuche mehr dazu. Nach einer erneuten Installation erkennt das Plugin den Ordner und zählt weiter. Wer QuietCount ganz entfernen will, löscht zusätzlich den Ordner `analytics` per FTP.
+
 == Changelog ==
 
 = 2.4.0 =
