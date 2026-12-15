@@ -50,7 +50,7 @@ Self-hosted Web Analytics für einfachen PHP-Webspace: Keine Cookies, keine Date
 Tracking-Code:
 
 ```html
-<script defer src="/analytics/tracker.js?v=2.2.4" data-site="website"></script>
+<script defer src="/analytics/tracker.js?v=2.3.0" data-site="website"></script>
 ```
 
 Alternativ kann `analytics/config.php` manuell angepasst werden.
@@ -251,7 +251,7 @@ Besser getarnte Bots laden eine Seite und werden dann hart beendet. Ein echter B
 
 ## Datenschutz
 
-- Keine Cookies auf der Website. Besuche werden über eine zufällige Kennung im Sitzungsspeicher des Browsers (`sessionStorage`) zusammengehalten, die beim Schließen des Tabs verschwindet; eine dauerhafte Kennung im `localStorage` gibt es nur mit `data-returning-visitors="1"`.
+- Keine Cookies auf der Website. Besuche werden über eine zufällige Kennung im Sitzungsspeicher des Browsers (`sessionStorage`) zusammengehalten, die beim Schließen des Tabs verschwindet. Aufrufe aus mehreren Tabs fasst der Server über die täglich wechselnde Prüfsumme des Besuchers zu einem Besuch zusammen, solange höchstens 30 Minuten dazwischen liegen. Eine dauerhafte Kennung im `localStorage` gibt es nur mit `data-returning-visitors="1"`.
 - Die IP-Adresse wird nicht gespeichert, auch nicht als dauerhafte Prüfsumme. Sie fließt nur in eine Besucher-Kennung ein, die jeden Tag wechselt.
 - Do-Not-Track und Global Privacy Control werden respektiert: Solche Besuche werden weder gezählt noch bekommt der Browser eine Kennung. Abschaltbar mit `RESPECT_DO_NOT_TRACK = false` in `config.php`; der Tracking-Code auf der Integrationsseite enthält dann zusätzlich `data-respect-dnt="0"` und muss auf der Website ausgetauscht werden (das WordPress-Plugin übernimmt es bei einer Installation auf demselben Server automatisch).
 - Query-Strings sind standardmäßig deaktiviert.

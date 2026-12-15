@@ -1922,21 +1922,117 @@ function analytics_without_sessions($events, $ids) {
     }
 }
 
-// Events eines Zeitraums, bei aktiven Filtern nur die passenden Sitzungen (zwei Durchläufe).
-// $window: Zeitraum, in dem geprüft wird, ob eine Sitzung passt. Er reicht bei Monatsstücken etwas über
-// die Monatsgrenze, damit ein Besuch über Mitternacht in beiden Monaten gleich beurteilt wird.
-// Besuche ohne Lebenszeichen fallen heraus; ob einer kam, zeigt auch die Stunde vor und nach dem Zeitraum.
-function analytics_filtered_events($fromTs, $toTs, $filters, $goals, $tz, $window = null) {
-    $silent = analytics_ignore_silent_visits()
-        ? analytics_silent_session_ids(analytics_counted_events($fromTs - ANALYTICS_SESSION_EDGE, $toTs + ANALYTICS_SESSION_EDGE), $tz)
-        : [];
-    if (!$filters) {
-        $events = analytics_counted_events($fromTs, $toTs);
-        return $silent ? analytics_without_sessions($events, $silent) : $events;
+// ---------- Besuche ----------
+// Ein Besuch ist alles, was ein Besucher ohne mehr als 30 Minuten Pause macht, auch über mehrere Tabs,
+// App-Starts oder Treffer aus der Suche hinweg. Der Tracker vergibt seine Sitzungskennung je Tab; ein
+// neuer Tab hätte sonst immer einen neuen Besuch begonnen. Zwei Einträge gehören deshalb zum selben
+// Besuch, wenn höchstens 30 Minuten dazwischen liegen und die Sitzungskennung (derselbe Tab, hält den
+// Besuch auch bei einem Netzwechsel zusammen) oder die Besucherkennung (derselbe Besucher) gleich ist.
+// Nach einer längeren Pause beginnt ein neuer Besuch, auch bei gleicher Kennung.
+// Die Zuordnung entsteht beim Auswerten, nicht beim Speichern: Sie gilt damit auch für ältere Daten.
+
+// So weit vor einem Zeitraum wird mitgelesen, um zu wissen, welche Besuche an seinem Anfang schon laufen.
+// Reicht ein Besuch weiter zurück, greift die nächste Stufe (Sekunden).
+const ANALYTICS_VISIT_LOOKBACK = [7200, 43200, 172800];
+// Einträge, die einen Besuch fortsetzen. Messwerte und Fehler kommen auch aus Tabs im Hintergrund.
+const ANALYTICS_VISIT_ACTIVE = ['pageview' => 1, 'pageleave' => 1, 'event' => 1, 'click' => 1, 'formsubmit' => 1, 'heartbeat' => 1];
+
+function analytics_visit_state() {
+    return ['sid' => [], 'vid' => [], 'first' => [], 'last' => [], 'n' => 0];
+}
+
+// Besuch zu einem Eintrag (Einträge in zeitlicher Reihenfolge). Die Kennung des Besuchs ergibt sich aus
+// seinem ersten Eintrag und ist damit dieselbe, egal in welchem Abschnitt der Besuch gelesen wird.
+function analytics_visit_assign(&$vs, $e, $t) {
+    $sid = (string)analytics_event_session_id($e, $t);
+    $vid = (string)($e['visitor_hash'] ?? ('visitor-' . ($e['ip_hash'] ?? '') . '-' . date('Y-m-d', $t)));
+    $id = null;
+    foreach ([$vs['sid'][$sid] ?? null, $vs['vid'][$vid] ?? null] as $known) {
+        if ($known !== null && isset($vs['last'][$known]) && $t - $vs['last'][$known] <= ANALYTICS_SESSION_GAP) { $id = $known; break; }
     }
+    if ($id === null) {
+        $id = $sid . '@' . $t;
+        if (!isset($vs['last'][$id])) { $vs['first'][$id] = $t; $vs['last'][$id] = $t; }
+    }
+    $vs['sid'][$sid] = $id;
+    $vs['vid'][$vid] = $id;
+    if ($t > $vs['last'][$id] && isset(ANALYTICS_VISIT_ACTIVE[$e['type'] ?? ''])) $vs['last'][$id] = $t;
+    // Längst beendete Besuche vergessen, damit der Speicher bei langen Zeiträumen klein bleibt.
+    if (++$vs['n'] % 5000 === 0) {
+        $before = $t - ANALYTICS_SESSION_GAP - ANALYTICS_SORT_TOLERANCE;
+        foreach ($vs['last'] as $old => $last) {
+            if ($last < $before) unset($vs['last'][$old], $vs['first'][$old]);
+        }
+        foreach (['sid', 'vid'] as $map) {
+            foreach ($vs[$map] as $key => $old) {
+                if (!isset($vs['last'][$old])) unset($vs[$map][$key]);
+            }
+        }
+    }
+    return $id;
+}
+
+// Sitzungen ohne Lebenszeichen in einem Zeitraum: [sid => true]. $memo merkt sich das letzte Ergebnis,
+// damit die beiden Durchläufe einer gefilterten Auswertung die Daten dafür nur einmal lesen.
+function analytics_visit_silent($fromTs, $toTs, $tz, &$memo) {
+    if (!analytics_ignore_silent_visits()) return [];
+    if (is_array($memo) && $memo[0] <= $fromTs && $memo[1] >= $toTs) return $memo[2];
+    $ids = analytics_silent_session_ids(analytics_counted_events($fromTs, $toTs), $tz);
+    $memo = [$fromTs, $toTs, $ids];
+    return $ids;
+}
+
+// Einträge eines Zeitraums, die mitzählen, jeder mit der Kennung seines Besuchs in session_hash (die
+// Sitzungskennung des Tabs bleibt in _sid). Besuche ohne Lebenszeichen fallen heraus; ob eines kam,
+// zeigt auch die Stunde vor und nach dem Zeitraum. Geprüft wird das je Tab, vor dem Zusammenfassen:
+// Mehrere Seitenaufrufe ohne Lebenszeichen aus immer neuen Tabs sind kein echter Besuch.
+// Gelesen wird mit Vorlauf, um zu wissen, welche Besuche am Anfang des Zeitraums schon laufen.
+function analytics_visit_events($fromTs, $toTs, $tz, &$memo = null) {
+    $fromTs = (int)$fromTs;
+    $toTs = (int)$toTs;
+    $levels = ANALYTICS_VISIT_LOOKBACK;
+    foreach ($levels as $i => $back) {
+        $start = $fromTs - $back;
+        $silent = analytics_visit_silent($start - ANALYTICS_SESSION_EDGE, $toTs + ANALYTICS_SESSION_EDGE, $tz, $memo);
+        $vs = analytics_visit_state();
+        $events = analytics_counted_events($start, $toTs);
+        $checked = false;
+        $retry = false;
+        foreach (($silent ? analytics_without_sessions($events, $silent) : $events) as $e) {
+            $t = isset($e['_t']) ? (int)$e['_t'] : strtotime($e['ts'] ?? '');
+            if ($t === false) continue;
+            if (!$checked && $t >= $fromTs) {
+                $checked = true;
+                // Läuft zu Beginn des Zeitraums noch ein Besuch, der schon am Anfang des Vorlaufs da war,
+                // kann er früher begonnen haben: Dann weiter zurück lesen, sonst hieße er je nach
+                // Abschnitt anders und würde an der Grenze doppelt gezählt.
+                if ($i < count($levels) - 1) {
+                    foreach ($vs['last'] as $id => $last) {
+                        if ($last >= $fromTs - ANALYTICS_SESSION_GAP && $vs['first'][$id] <= $start + ANALYTICS_SESSION_GAP) { $retry = true; break; }
+                    }
+                    if ($retry) break;
+                }
+            }
+            $sid = (string)analytics_event_session_id($e, $t);
+            $visit = analytics_visit_assign($vs, $e, $t);
+            if ($t < $fromTs) continue;
+            $e['_sid'] = $sid;
+            $e['session_hash'] = $visit;
+            yield $e;
+        }
+        if (!$retry) return;
+    }
+}
+
+// Events eines Zeitraums, bei aktiven Filtern nur die passenden Besuche (zwei Durchläufe).
+// $window: Zeitraum, in dem geprüft wird, ob ein Besuch passt. Er reicht bei Monatsstücken etwas über
+// die Monatsgrenze, damit ein Besuch über Mitternacht in beiden Monaten gleich beurteilt wird.
+function analytics_filtered_events($fromTs, $toTs, $filters, $goals, $tz, $window = null) {
+    $memo = null;
+    if (!$filters) return analytics_visit_events($fromTs, $toTs, $tz, $memo);
     $window = $window ?: [$fromTs, $toTs];
-    $ids = array_diff_key(analytics_filter_session_ids(analytics_counted_events($window[0], $window[1]), $filters, $goals, $tz), $silent);
-    return analytics_filter_by_sessions(analytics_counted_events($fromTs, $toTs), $ids);
+    $ids = analytics_filter_session_ids(analytics_visit_events($window[0], $window[1], $tz, $memo), $filters, $goals, $tz);
+    return analytics_filter_by_sessions(analytics_visit_events($fromTs, $toTs, $tz, $memo), $ids);
 }
 
 // ---------- Ausgeblendete Länder ----------
@@ -2456,7 +2552,7 @@ function analytics_build_stats($events, $fromTs, $toTs, $demo = false, $tz = 'UT
 // sie nicht kleiner geworden ist als beim Speichern (siehe analytics_stats_cache_get).
 // Ändert sich die Auswertung selbst (andere Zahlen aus denselben Events), ANALYTICS_STATS_CACHE_FORMAT
 // erhöhen, sonst bleiben alte Zwischenstände gültig, auch über Updates hinweg.
-const ANALYTICS_STATS_CACHE_FORMAT = 7;
+const ANALYTICS_STATS_CACHE_FORMAT = 8;
 const ANALYTICS_STATS_CACHE_MAX_FILES = 1500;
 // Ein Abschnitt gilt erst als abgeschlossen, wenn sein Ende so viele Sekunden zurückliegt (laufende Schreibvorgänge).
 const ANALYTICS_STATS_CACHE_SETTLE = 120;
@@ -2603,8 +2699,11 @@ function analytics_stats_for_range($fromTs, $toTs, $tz, $seriesMode, $filters = 
         $part = null;
         // Mit Filtern zählt die ganze Sitzung: Auch die Minuten im Nachbarmonat (innerhalb des Zeitraums).
         $window = $filters ? [max((int)$fromTs, $g[0] - ANALYTICS_SESSION_EDGE), min((int)$toTs, $g[1] + ANALYTICS_SESSION_EDGE)] : [$g[0], $g[1]];
-        // Gelesen wird ohne Lebenszeichen-Prüfung nur das Fenster, mit ihr auch die Stunde davor und danach.
-        $files = $g[2] !== null ? analytics_stats_cache_files($silent ? [min($window[0], $g[0] - ANALYTICS_SESSION_EDGE), max($window[1], $g[1] + ANALYTICS_SESSION_EDGE)] : $window) : null;
+        // Gelesen wird auch der Vorlauf für die Besuche (siehe analytics_visit_warmup) und mit der
+        // Lebenszeichen-Prüfung die Stunde davor und danach.
+        $edge = $silent ? ANALYTICS_SESSION_EDGE : 0;
+        $back = max(ANALYTICS_VISIT_LOOKBACK) + $edge;
+        $files = $g[2] !== null ? analytics_stats_cache_files([min($window[0], $g[0]) - $back, max($window[1], $g[1]) + $edge]) : null;
         $key = $files ? analytics_stats_cache_key($g[0], $g[1], $tz, $filters, $goals, $window, $files) : '';
         if ($key !== '') $part = analytics_stats_cache_get($key, $files[1]);
         if ($part === null) {

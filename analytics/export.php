@@ -67,7 +67,7 @@ foreach ($events as $e) {
     $type = $e['type'] ?? '';
     if ($type === 'heartbeat') continue;
     $t = (int)($e['_t'] ?? 0);
-    $sid = (string)($e['session_hash'] ?? '');
+    $sid = (string)($e['_sid'] ?? ($e['session_hash'] ?? ''));
     if ($type === 'perf') {
         $load = $e['metrics']['load_time'] ?? null;
         $i = $waiting[$sid] ?? null;

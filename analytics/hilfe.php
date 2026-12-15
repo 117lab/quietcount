@@ -16,7 +16,7 @@ $updateAvailable = $updateStatus['state'] === 'available';
 $sections = [
     ['id' => 'kennzahlen', 'icon' => 'bi-speedometer2', 'title' => 'Kennzahlen', 'terms' => [
         ['Besucher', 'Verschiedene Personen im Zeitraum, ohne Cookies. Standardmäßig erkennt QuietCount einen Besucher nur am selben Tag wieder (anonymer Tageswert aus IP-Prüfsumme und Browser); wer an zwei Tagen kommt, zählt zweimal. Mit <code>data-returning-visitors="1"</code> am Tracker-Code merkt sich der Browser eine zufällige Kennung und Besucher werden auch über Tage wiedererkannt.'],
-        ['Sessions', 'Besuche. Eine Session endet nach 30 Minuten ohne Aktivität; kommt dieselbe Person später wieder, beginnt eine neue.'],
+        ['Sessions', 'Besuche. Ein Besuch ist alles, was ein Besucher ohne mehr als 30 Minuten Pause macht, auch in mehreren Tabs oder wenn er die Seite zwischendurch schließt und wieder öffnet. Nach einer längeren Pause beginnt ein neuer Besuch.'],
         ['Seitenaufrufe', 'Jedes Laden einer Seite (Pageview). Mit <code>TRACK_HASH</code> zählen auch Wechsel zwischen Ankern wie <code>/#kontakt</code>.'],
         ['Live', 'Sessions mit Aktivität in den letzten 5 Minuten.'],
         ['Ø Dauer', 'Durchschnittliche aktive Zeit pro Session. Gemessen wird nur, solange die Seite sichtbar ist; Zeit in einem Hintergrund-Tab zählt nicht.'],
@@ -94,7 +94,7 @@ $sections = [
         ['Dunkles Design', 'Folgt der Hell-/Dunkel-Einstellung des Geräts.'],
     ]],
     ['id' => 'datenschutz', 'icon' => 'bi-shield-check', 'title' => 'Datenschutz und Bots', 'terms' => [
-        ['Ohne Cookies', 'QuietCount setzt auf der Website keine Cookies. Besuche werden über eine zufällige Kennung im Sitzungsspeicher des Browser-Tabs zusammengehalten, die beim Schließen des Tabs verschwindet.'],
+        ['Ohne Cookies', 'QuietCount setzt auf der Website keine Cookies. Besuche werden über eine zufällige Kennung im Sitzungsspeicher des Browser-Tabs zusammengehalten, die beim Schließen des Tabs verschwindet. Aufrufe aus mehreren Tabs fasst der Server über die täglich wechselnde Prüfsumme des Besuchers zu einem Besuch zusammen.'],
         ['Keine IP-Adresse', 'Die IP-Adresse wird nicht gespeichert, auch nicht als dauerhafte Prüfsumme. Sie fließt nur in eine Besucher-Kennung ein, die jeden Tag wechselt.'],
         ['Datenschutzerklärung', 'Auf der Integrationsseite steht ein Textvorschlag für die eigene Datenschutzerklärung, passend zu den aktuellen Einstellungen, zum Kopieren. Er ist ein Vorschlag, keine Rechtsberatung. Auch ohne Cookies legt QuietCount eine Kennung im Sitzungsspeicher des Browsers ab; ob dafür eine Einwilligung (Cookie-Banner) nötig ist, sollte jede Website für sich klären.'],
         ['Do-Not-Track', 'Hat ein Besucher „Nicht verfolgen“ im Browser eingeschaltet, wird er nicht gezählt; dasselbe gilt für „Global Privacy Control“. Abschaltbar mit <code>RESPECT_DO_NOT_TRACK = false</code> in config.php, der Tracker-Code auf der Integrationsseite bekommt dann <code>data-respect-dnt="0"</code>.'],

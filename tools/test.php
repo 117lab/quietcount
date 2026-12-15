@@ -278,6 +278,81 @@ analytics_stats_cache_clear();
 clearstatcache();
 
 // ---------------------------------------------------------------------------
+$T->section('Besuche zusammenfassen');
+// ---------------------------------------------------------------------------
+
+// Ein Besuch ist alles, was ein Besucher ohne mehr als 30 Minuten Pause macht, auch über mehrere Tabs.
+// Oktober/November 2025; jeder Seitenaufruf mit Verlassen nach 20 Sekunden als Lebenszeichen.
+$okt = [];
+$seen = function ($local, $sid, $vid, $path) use (&$okt) {
+    $okt[] = QcSeed::event('pageview', $local, $sid, $vid, $path);
+    $leave = (new DateTimeImmutable($local, new DateTimeZone('Europe/Berlin')))->modify('+20 seconds')->format('Y-m-d H:i:s');
+    $okt[] = QcSeed::event('pageleave', $leave, $sid, $vid, $path, ['metrics' => ['duration' => 20]]);
+};
+// A: Zwei Tabs kurz nacheinander (Treffer aus der Suche zweimal geöffnet): Ein Besuch mit zwei Seiten.
+$seen('2025-10-05 21:31:20', 'okt-a1', 'okt-v1', '/');
+$seen('2025-10-05 21:32:00', 'okt-a2', 'okt-v1', '/zwei');
+// B: Derselbe Besucher nach 44 Minuten Pause in neuem Tab: Zwei Besuche.
+$seen('2025-10-06 09:00:00', 'okt-b1', 'okt-v2', '/b');
+$seen('2025-10-06 09:45:00', 'okt-b2', 'okt-v2', '/b');
+// C: Dieselbe Sitzungskennung über Stunden (Tracker ohne Speicher im Browser): Drei Besuche.
+$seen('2025-10-07 09:16:00', 'okt-c', 'okt-v3', '/c');
+$seen('2025-10-07 14:57:00', 'okt-c', 'okt-v3', '/c');
+$seen('2025-10-07 17:14:00', 'okt-c', 'okt-v3', '/c');
+// D: Netzwechsel im selben Tab (andere Besucherkennung, gleiche Sitzung): Ein Besuch.
+$seen('2025-10-08 12:00:00', 'okt-d', 'okt-v4', '/d');
+$seen('2025-10-08 12:10:00', 'okt-d', 'okt-v4b', '/d2');
+// E: Zwei verschiedene Besucher zur selben Zeit: Zwei Besuche.
+$seen('2025-10-09 15:00:00', 'okt-e1', 'okt-v5', '/e');
+$seen('2025-10-09 15:00:05', 'okt-e2', 'okt-v6', '/e');
+// F: Ferngesteuerter Browser, drei Aufrufe aus immer neuen Tabs ohne Lebenszeichen: Zählt nicht.
+foreach (['okt-f1' => '10:00:00', 'okt-f2' => '10:02:00', 'okt-f3' => '10:04:00'] as $sid => $time) {
+    $okt[] = QcSeed::event('pageview', '2025-10-10 ' . $time, $sid, 'okt-bot', '/f');
+}
+// G: Zwei Tabs über das Monatsende: Ein Besuch.
+$seen('2025-10-31 23:50:00', 'okt-g1', 'okt-v7', '/g');
+$seen('2025-11-01 00:05:00', 'okt-g2', 'okt-v7', '/g2');
+// H: Langer Besuch über Mitternacht, alle 20 Minuten ein neuer Tab (20:00 bis 00:40): Ein Besuch.
+$hStart = new DateTimeImmutable('2025-10-14 20:00:00', new DateTimeZone('Europe/Berlin'));
+for ($i = 0; $i < 15; $i++) $seen($hStart->modify('+' . ($i * 20) . ' minutes')->format('Y-m-d H:i:s'), 'okt-h' . $i, 'okt-v8', '/h' . $i);
+usort($okt, function ($x, $y) { return strcmp($x['ts'], $y['ts']); });
+$oktFiles = [];
+foreach ($okt as $e) {
+    $f = analytics_events_file_for_ts(strtotime($e['ts']));
+    $oktFiles[$f] = ($oktFiles[$f] ?? '') . json_encode($e) . "\n";
+}
+foreach ($oktFiles as $f => $lines) file_put_contents($f, $lines);
+clearstatcache();
+analytics_stats_cache_clear();
+
+$oktOn = qc_stats('2025-10-01', '2025-10-31');
+$T->eq([$oktOn['kpis']['sessions'], $oktOn['kpis']['pageviews'], $oktOn['kpis']['visitors']], [11, 27, 9],
+    'Oktober: 11 Besuche aus 27 Aufrufen von 9 Besuchern');
+$T->eq($oktOn['kpis']['bounce_rate'], round(8 / 11 * 100, 1), 'zwei Tabs kurz nacheinander sind kein Absprung');
+$T->same(qc_stats('2025-10-01', '2025-10-31'), qc_stats_direct('2025-10-01', '2025-10-31'), 'Zwischenspeicher rechnet wie ohne');
+$both = qc_stats('2025-10-01', '2025-11-30');
+$T->eq([$both['kpis']['sessions'], $both['kpis']['pageviews']], [11, 28], 'zwei Tabs über das Monatsende bleiben ein Besuch');
+$T->same($both, qc_stats_direct('2025-10-01', '2025-11-30'), 'über das Monatsende: Zwischenspeicher rechnet wie ohne');
+// Angebrochener Monat: Jeder Tag wird einzeln gerechnet und gespeichert, der lange Besuch läuft über Mitternacht.
+$part = qc_stats('2025-10-12', '2025-10-18');
+$T->eq([$part['kpis']['sessions'], $part['kpis']['pageviews'], $part['recent'][0]['pageviews'] ?? null, $part['recent'][0]['entry'] ?? null, $part['recent'][0]['exit'] ?? null],
+    [1, 15, 15, '/h0', '/h14'], 'langer Besuch über Mitternacht aus 15 Tabs ist ein Besuch');
+$T->same(qc_stats('2025-10-12', '2025-10-18'), qc_stats_direct('2025-10-12', '2025-10-18'), 'langer Besuch: Tageweise gespeichert gleich wie in einem Durchgang');
+$T->eq(qc_stats('2025-10-15', '2025-10-18')['kpis']['sessions'], 1, 'langer Besuch: Der Teil nach Mitternacht allein ist ein Besuch');
+$zwei = qc_stats('2025-10-01', '2025-10-31', ['page' => '/zwei']);
+$T->eq([$zwei['kpis']['sessions'], $zwei['kpis']['pageviews'], qc_top($zwei, 'entry_pages')], [1, 2, ['/' => 1]], 'Filter auf eine Seite zeigt den ganzen Besuch aus beiden Tabs');
+$T->eq(qc_stats('2025-10-01', '2025-10-31', ['entry' => '/c'])['kpis']['sessions'], 3, 'gleiche Sitzungskennung nach langer Pause: Jeder Teil ein eigener Besuch');
+$T->eq(qc_stats('2025-10-01', '2025-10-31', ['page' => '/d2'])['kpis']['pageviews'], 2, 'Netzwechsel im selben Tab bleibt ein Besuch');
+$T->eq(qc_stats('2025-10-01', '2025-10-31', ['page' => '/f'])['kpis']['sessions'], 0, 'Aufrufe ohne Lebenszeichen aus mehreren Tabs zählen nicht');
+analytics_ignore_silent_visits(false);
+$oktOff = qc_stats('2025-10-01', '2025-10-31');
+$T->eq([$oktOff['kpis']['sessions'], $oktOff['kpis']['pageviews']], [12, 30], 'Prüfung auf Lebenszeichen aus: Die drei Aufrufe sind ein Besuch');
+analytics_ignore_silent_visits(true);
+foreach (array_keys($oktFiles) as $f) unlink($f);
+analytics_stats_cache_clear();
+clearstatcache();
+
+// ---------------------------------------------------------------------------
 $T->section('Zwischenspeicher: Gleiche Zahlen wie ohne');
 // ---------------------------------------------------------------------------
 

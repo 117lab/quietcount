@@ -1,23 +1,11 @@
 # Änderungen
 
-## 2.2.4
+## 2.3.0
 
-- Logo: In der Seitenleiste, in der Kopfzeile auf dem Handy und auf der Login-Seite steht jetzt nur das „Q“, ohne das dunkle Quadrat dahinter. Im dunklen Modus war das Quadrat bisher als Fläche sichtbar. Größe und Abstände bleiben gleich.
-- Projektseite: Unter Integration → Über QuietCount und in der Hilfe gibt es einen Link auf die Projektseite [dev.chrishoppe.de/quietcount](https://dev.chrishoppe.de/quietcount/). Anleitung, Release-Notizen und Problemmeldungen bleiben auf GitHub.
-- Credits: Der Name unter der Anmeldung und auf der Setup-Seite verlinkt auf [dev.chrishoppe.de](https://dev.chrishoppe.de/).
-- WordPress-Plugin: Plugin- und Autorenseite verweisen auf die Projektseite und auf dev.chrishoppe.de.
-
-## 2.2.3
-
+- Besuche: Ein Besuch ist jetzt alles, was ein Besucher ohne mehr als 30 Minuten Pause macht, auch über mehrere Tabs hinweg. Bisher begann mit jedem neuen Tab ein eigener Besuch, zum Beispiel wenn jemand einen Treffer aus der Suche zweimal öffnete oder eine Web-App schloss und gleich wieder startete. Besucher erkennt QuietCount dafür wie bisher an der täglich wechselnden Prüfsumme; am Tracker und an dem, was im Browser gespeichert wird, ändert sich nichts.
+- Besuche: Nach mehr als 30 Minuten Pause beginnt immer ein neuer Besuch. Das gilt jetzt auch für Aufrufe, die ohne Sitzungskennung gespeichert wurden; sie wurden bisher für den ganzen Tag zu einem Besuch zusammengefasst.
+- Die neue Zählweise gilt auch rückwirkend, weil das Dashboard aus den gespeicherten Aufrufen rechnet. Besuche werden dadurch etwas weniger, Seiten pro Session und Ø Dauer etwas höher, die Bounce Rate etwas niedriger. Besucher und Seitenaufrufe bleiben gleich. Der Zwischenspeicher wird nach dem Update einmal neu aufgebaut; der erste Aufruf des Dashboards dauert deshalb länger.
 - Dashboard: Der gewählte Zeitraum bleibt gemerkt, auch in einem neuen Tab und nach einem Neustart des Browsers. Bisher galt er nur, solange der Tab offen war. Endet ein eigener Zeitraum am heutigen Tag, rückt das Ende an den folgenden Tagen mit. Der Standardfilter aus der Integration gilt beim ersten Öffnen und wieder, sobald er geändert wird.
-
-## 2.2.2
-
-- Neue Adresse: Das Repository heißt jetzt [github.com/chrishoppe/quietcount-analytics](https://github.com/chrishoppe/quietcount-analytics), zur Unterscheidung von einem anderen Projekt namens QuietCount. Update-Suche, „Update per Klick“, WordPress-Plugin und alle Links zeigen dorthin. An der Funktion ändert sich nichts.
-
-## 2.2.1
-
-- Vorbereitung für die neue Adresse. An der Funktion ändert sich nichts.
 
 ## 2.2.0
 
