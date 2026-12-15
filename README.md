@@ -39,11 +39,22 @@ Self-hosted Web Analytics für einfachen PHP-Webspace: Keine Cookies, keine Date
 
 ## Installation
 
-1. Unter [Releases](https://github.com/chrishoppe/quietcount-analytics/releases/latest) die neueste `QuietCount-x.y.z.zip` herunterladen und entpacken (nicht „Code → Download ZIP“, das enthält auch Entwicklerwerkzeuge). Für WordPress zusätzlich `QuietCount-WordPress-x.y.z.zip`, siehe [WordPress](#wordpress).
+Es gibt zwei Wege, je nachdem, ob die Website mit WordPress läuft:
+
+| | Download | So geht es |
+|---|---|---|
+| **Mit WordPress** | `QuietCount-WordPress-x.y.z.zip` | Plugin hochladen, Passwort vergeben, ein Klick. Das Plugin installiert QuietCount und bindet den Tracking-Code ein. Siehe [WordPress](#wordpress). |
+| **Ohne WordPress** | `QuietCount-x.y.z.zip` | Ordner `analytics` per FTP hochladen, Setup aufrufen, Tracking-Code einfügen. Schritte folgen hier. |
+
+Beide Dateien liegen unter [Releases](https://github.com/chrishoppe/quietcount-analytics/releases/latest). Es braucht jeweils nur eine davon.
+
+### Ohne WordPress
+
+1. Unter [Releases](https://github.com/chrishoppe/quietcount-analytics/releases/latest) die neueste `QuietCount-x.y.z.zip` herunterladen und entpacken (nicht „Code → Download ZIP“, das enthält auch Entwicklerwerkzeuge).
 2. Den Ordner `analytics` auf den Webspace hochladen, inklusive der versteckten `.htaccess`-Dateien (in `analytics/`, `data/`, `backup/` und `geo/`; am Mac im Finder mit Cmd + Shift + Punkt einblenden, im FTP-Programm die Anzeige versteckter Dateien einschalten). Sie sperren die Daten nach außen und sorgen für die sauberen Adressen; fehlt eine, meldet das der Systemstatus. Das ZIP enthält bewusst keine `config.php`: Bei einer Neuinstallation legt das Setup sie automatisch aus `config.example.php` an. Ist der Ordner nicht beschreibbar, zeigt das Setup einen Hinweis; dann `config.example.php` von Hand in `config.php` umbenennen.
 3. `https://example.com/analytics/setup` im Browser öffnen (ohne `mod_rewrite`: `setup.php`).
 4. Domain, Dashboard-Passwort und Optionen speichern.
-5. Den angezeigten Tracking-Code in die Website einfügen, am besten direkt vor `</body>`; bei WordPress übernimmt das stattdessen das Plugin.
+5. Den angezeigten Tracking-Code in die Website einfügen, am besten direkt vor `</body>`.
 6. `setup.php` nach erfolgreicher Einrichtung löschen.
 7. Dashboard öffnen: `https://example.com/analytics/dashboard` (ohne `mod_rewrite`: `dashboard.php`)
 
@@ -63,9 +74,9 @@ Darunter erklärt die Seite `Hilfe` alle Begriffe und Möglichkeiten kurz, von B
 
 ## WordPress
 
-Für WordPress-Websites gibt es ein Plugin (`QuietCount-WordPress-x.y.z.zip` im Release, Quelle in `wordpress/quietcount/`). Es installiert QuietCount gleich mit, ein Upload per FTP ist nicht nötig:
+Für WordPress-Websites gibt es ein Plugin (`QuietCount-WordPress-x.y.z.zip` im Release, Quelle in `wordpress/quietcount/`). Es installiert QuietCount gleich mit; das große ZIP und ein Upload per FTP sind nicht nötig:
 
-1. Das Plugin unter "Plugins > Installieren > Plugin hochladen" einspielen und aktivieren.
+1. `QuietCount-WordPress-x.y.z.zip` unter [Releases](https://github.com/chrishoppe/quietcount-analytics/releases/latest) herunterladen (nicht entpacken) und unter "Plugins > Installieren > Plugin hochladen" einspielen und aktivieren.
 2. Im Menüpunkt "QuietCount" ein Passwort für das Dashboard vergeben und auf "QuietCount installieren" klicken.
 
 Das Plugin lädt dann das aktuelle QuietCount von GitHub, prüft es gegen die Prüfsumme des Releases und legt es als Ordner `analytics` neben `wp-admin` ab (ist der Name schon vergeben: `quietcount` oder `statistik`). Domain und Zeitzone übernimmt es aus WordPress; das Passwort wird nur als Prüfsumme in der `config.php` von QuietCount gespeichert, nicht in WordPress. Danach zählt QuietCount sofort.
