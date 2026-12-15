@@ -1,5 +1,12 @@
 <?php
 require_once __DIR__ . '/lib.php';
+// Kurzfassung für das WordPress-Plugin auf demselben Server (siehe analytics_summary_valid).
+if (isset($_GET['summary'])) {
+    if (!analytics_summary_valid($_SERVER['HTTP_X_QUIETCOUNT_SIGNATURE'] ?? '')) {
+        analytics_json_response(['error' => 'not_authenticated'], 401);
+    }
+    analytics_json_response(analytics_summary());
+}
 // Angemeldet oder über einen gültigen Teilen-Link (nur lesen).
 if (!analytics_is_logged_in() && !analytics_share_valid($_GET['share'] ?? '')) {
     analytics_json_response(['error' => 'not_authenticated'], 401);

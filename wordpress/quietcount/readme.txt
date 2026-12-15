@@ -4,31 +4,38 @@ Tags: analytics, statistics, privacy, cookieless, self-hosted
 Requires at least: 5.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.3.1
+Stable tag: 2.4.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
-Bindet QuietCount Web Analytics unkompliziert in deine WordPress-Installation ein.
+QuietCount Web Analytics für WordPress in einem Schritt: Installieren, einbinden, Zahlen von heute sehen.
 
 == Description ==
 
-QuietCount ist eine selbst gehostete Web-Analyse ohne Cookies, ohne Datenbank und ohne Daten bei Dritten. Dieses Plugin verbindet eine WordPress-Website mit einer QuietCount-Installation:
+QuietCount ist eine selbst gehostete Web-Analyse ohne Cookies, ohne Datenbank und ohne Daten bei Dritten. Dieses Plugin richtet QuietCount auf einer WordPress-Website ein:
 
+* installiert QuietCount mit einem Klick auf demselben Server (Download von GitHub, vor dem Entpacken gegen die Prüfsumme des Releases geprüft),
 * fügt den Tracking-Code auf allen Seiten ein (mit `defer`, Site-ID und festem Endpunkt),
 * zählt eingeloggte Benutzer auf Wunsch nicht mit (Standard),
 * erkennt eine QuietCount-Installation auf demselben Server automatisch und übernimmt deren Version, damit Browser nach einem Update den neuen Tracker laden,
-* zeigt im Menü „QuietCount“ den Status und einen Link zum Dashboard,
+* zeigt im Menü „QuietCount“ den Status, einen Knopf zum Dashboard und bei einer Installation auf demselben Server Besucher, Besuche und Seitenaufrufe von heute,
 * meldet neue Plugin-Versionen wie andere Plugins unter „Aktualisierungen“ (ab WordPress 5.8). Dafür fragt der Server etwa zweimal am Tag bei GitHub nach, ohne Besucherdaten.
 
-QuietCount selbst wird separat installiert (Ordner `analytics` aus dem QuietCount-ZIP). Das Dashboard hat ein eigenes Passwort.
+Das Dashboard hat ein eigenes Passwort. Es wird bei der Installation vergeben und nur als Prüfsumme in der `config.php` von QuietCount gespeichert, nicht in WordPress.
 
 == Installation ==
 
-1. Den Ordner `analytics` aus dem QuietCount-ZIP per FTP ins Hauptverzeichnis der Website laden (neben `wp-admin`) und `/analytics/setup` aufrufen.
-2. Dieses Plugin unter „Plugins → Installieren → Plugin hochladen“ einspielen und aktivieren.
-3. Unter „QuietCount“ prüfen, ob die Installation gefunden wurde. Liegt QuietCount auf einer anderen Domain, deren Adresse eintragen.
+1. Dieses Plugin unter „Plugins → Installieren → Plugin hochladen“ einspielen und aktivieren.
+2. Unter „QuietCount“ ein Passwort für das Dashboard vergeben und auf „QuietCount installieren“ klicken. QuietCount landet im Ordner `analytics` neben `wp-admin`.
+
+Ist QuietCount schon installiert, erkennt das Plugin den Ordner von selbst. Liegt es auf einer anderen Domain, unter „Schon installiert?“ deren Adresse eintragen.
 
 == Changelog ==
+
+= 2.4.0 =
+* QuietCount lässt sich direkt aus dem Plugin installieren: Passwort vergeben, ein Klick, fertig. Kein Upload per FTP mehr nötig.
+* Neue Seite „QuietCount“ mit Status, Knopf zum Dashboard und den Zahlen von heute (Besucher, Besuche, Seitenaufrufe).
+* Adresse und Site-ID stehen unter „Erweitert“. Bestehende Einstellungen bleiben.
 
 = 2.3.1 =
 * Die neue Versionsnummer sorgt dafür, dass Browser den geänderten Tracker von QuietCount 2.3.1 laden. Keine Änderungen an der Funktion des Plugins.

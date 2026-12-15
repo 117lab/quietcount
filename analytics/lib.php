@@ -1726,6 +1726,45 @@ function analytics_share_valid($given) {
     return $token !== '' && is_string($given) && hash_equals($token, $given);
 }
 
+// ---------- Kurzfassung für das WordPress-Plugin ----------
+// Das Plugin auf demselben Server zeigt die Zahlen von heute an. Es weist sich mit einer Signatur aus,
+// die nur bilden kann, wer config.php lesen darf (SECRET_SALT), also wer ohnehin an die Daten käme.
+// Sie gilt fünf Minuten und nur für diese Kurzfassung, nicht für das Dashboard.
+function analytics_summary_signature($ts) {
+    return hash_hmac('sha256', 'summary|' . (int)$ts, (string)analytics_config('SECRET_SALT', ''));
+}
+
+function analytics_summary_valid($given, $now = null) {
+    $salt = (string)analytics_config('SECRET_SALT', '');
+    if (strlen($salt) < 16 || in_array($salt, ['change-me', 'bitte-durch-setup-ersetzen'], true)) return false;
+    if (!is_string($given) || !preg_match('/^(\d{9,11})\.([a-f0-9]{64})$/', $given, $m)) return false;
+    if (abs(($now ?? time()) - (int)$m[1]) > 300) return false;
+    return hash_equals(analytics_summary_signature($m[1]), $m[2]);
+}
+
+// Besucher, Besuche und Seitenaufrufe von heute (eingestellte Zeitzone) und der Zeitpunkt des letzten Besuchs.
+function analytics_summary() {
+    $tz = (string)analytics_config('DASHBOARD_TIMEZONE', 'UTC');
+    $zone = @timezone_open($tz) ?: timezone_open('UTC');
+    $tz = $zone->getName();
+    $now = time();
+    $from = (new DateTimeImmutable('@' . $now))->setTimezone($zone)->setTime(0, 0, 0)->getTimestamp();
+    $out = analytics_stats_output(analytics_stats_for_range($from, $now, $tz, 'day', [], analytics_goals()), $from, $now, false, $tz);
+    $last = null;
+    if (!empty($out['recent'][0]['time'])) {
+        $dt = DateTimeImmutable::createFromFormat('!Y-m-d H:i', (string)$out['recent'][0]['time'], $zone);
+        if ($dt) $last = $dt->getTimestamp();
+    }
+    return [
+        'version' => QUIETCOUNT_VERSION,
+        'visitors' => (int)($out['kpis']['visitors'] ?? 0),
+        'visits' => (int)($out['kpis']['sessions'] ?? 0),
+        'pageviews' => (int)($out['kpis']['pageviews'] ?? 0),
+        'last_visit' => $last,
+        'now' => $now,
+    ];
+}
+
 // ---------- Ziele ----------
 // Ziele stehen in config.php: [['name' => 'Kontakt', 'type' => 'page'|'event', 'value' => '/danke'], ...].
 // Ein Seiten-Ziel passt auf genau diese Seite oder, mit * am Ende, auf alle Seiten mit diesem Anfang

@@ -1,5 +1,12 @@
 # Änderungen
 
+## 2.4.0
+
+- WordPress-Plugin: QuietCount lässt sich jetzt direkt aus dem Plugin installieren. Auf der Seite „QuietCount“ ein Passwort für das Dashboard vergeben und auf „QuietCount installieren“ klicken, mehr braucht es nicht; der Upload per FTP und das Setup entfallen. Das Plugin lädt das aktuelle QuietCount von GitHub, prüft es gegen die Prüfsumme des Releases und legt es als Ordner `analytics` neben WordPress ab (ist der Name vergeben: `quietcount` oder `statistik`). Domain und Zeitzone kommen aus WordPress. Das Passwort wird nur als Prüfsumme in der `config.php` von QuietCount gespeichert, nicht in WordPress.
+- WordPress-Plugin: Die Seite „QuietCount“ ist neu gestaltet. Sie zeigt auf einen Blick, ob QuietCount installiert ist, ob der Tracking-Code eingebunden ist und wann der letzte Besuch war, dazu einen Knopf zum Dashboard. Adresse und Site-ID stehen jetzt unter „Erweitert“.
+- WordPress-Plugin: Liegt QuietCount auf demselben Server, zeigt die Seite Besucher, Besuche und Seitenaufrufe von heute. WordPress fragt dafür QuietCount auf dem eigenen Server ab und weist sich mit einer Signatur aus, die fünf Minuten und nur für diese Zahlen gilt. Dafür muss auch QuietCount selbst auf 2.4.0 sein.
+- Wer QuietCount schon installiert hat, muss nichts tun: Das Plugin erkennt die Installation wie bisher, alle Einstellungen bleiben.
+
 ## 2.3.1
 
 - Dauer: Zur Dauer eines Besuchs zählt nur noch die Zeit, in der die Seite zu sehen war. Lag der Tab zwischendurch im Hintergrund und wurde innerhalb von 30 Minuten wieder hervorgeholt, zählte diese Pause bisher mit; ein Besuch mit 40 Sekunden Lesezeit konnte so als 20 Minuten erscheinen. Das gilt auch rückwirkend, die Ø Dauer fällt dadurch etwas niedriger aus. Der Zwischenspeicher wird nach dem Update einmal neu aufgebaut.

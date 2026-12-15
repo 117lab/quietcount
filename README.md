@@ -50,7 +50,7 @@ Self-hosted Web Analytics für einfachen PHP-Webspace: Keine Cookies, keine Date
 Tracking-Code:
 
 ```html
-<script defer src="/analytics/tracker.js?v=2.3.1" data-site="website"></script>
+<script defer src="/analytics/tracker.js?v=2.4.0" data-site="website"></script>
 ```
 
 Alternativ kann `analytics/config.php` manuell angepasst werden.
@@ -63,11 +63,16 @@ Darunter erklärt die Seite `Hilfe` alle Begriffe und Möglichkeiten kurz, von B
 
 ## WordPress
 
-Für WordPress-Websites gibt es ein kleines Plugin (`QuietCount-WordPress-x.y.z.zip` im Release, Quelle in `wordpress/quietcount/`). Es ersetzt nicht QuietCount selbst, sondern verbindet WordPress damit:
+Für WordPress-Websites gibt es ein Plugin (`QuietCount-WordPress-x.y.z.zip` im Release, Quelle in `wordpress/quietcount/`). Es installiert QuietCount gleich mit, ein Upload per FTP ist nicht nötig:
 
-1. Den Ordner `analytics` wie oben ins Hauptverzeichnis der Website legen (neben `wp-admin`) und das Setup ausführen. WordPress lässt echte Ordner in Ruhe, `/analytics/` funktioniert also normal.
-2. Das Plugin unter "Plugins > Installieren > Plugin hochladen" einspielen und aktivieren.
-3. Im Menüpunkt "QuietCount" prüfen, ob die Installation gefunden wurde. Liegt QuietCount auf einer anderen Domain (z. B. eine zentrale Installation für mehrere Websites), deren Adresse eintragen.
+1. Das Plugin unter "Plugins > Installieren > Plugin hochladen" einspielen und aktivieren.
+2. Im Menüpunkt "QuietCount" ein Passwort für das Dashboard vergeben und auf "QuietCount installieren" klicken.
+
+Das Plugin lädt dann das aktuelle QuietCount von GitHub, prüft es gegen die Prüfsumme des Releases und legt es als Ordner `analytics` neben `wp-admin` ab (ist der Name schon vergeben: `quietcount` oder `statistik`). Domain und Zeitzone übernimmt es aus WordPress; das Passwort wird nur als Prüfsumme in der `config.php` von QuietCount gespeichert, nicht in WordPress. Danach zählt QuietCount sofort.
+
+Ist QuietCount schon installiert, erkennt das Plugin den Ordner auf demselben Server von selbst. Liegt es auf einer anderen Domain (z. B. eine zentrale Installation für mehrere Websites), lässt sich deren Adresse von Hand eintragen. Darf WordPress auf dem Server keine Ordner anlegen, bleibt der Weg von Hand: Den Ordner `analytics` wie oben hochladen und das Setup ausführen.
+
+Die Seite "QuietCount" in WordPress zeigt den Status, einen Knopf zum Dashboard und bei einer Installation auf demselben Server Besucher, Besuche und Seitenaufrufe von heute. Dafür fragt WordPress QuietCount auf dem eigenen Server ab und weist sich mit einer kurzlebigen Signatur aus dem geheimen Schlüssel der `config.php` aus; sie gilt nur für diese drei Zahlen, nicht für das Dashboard.
 
 Das Plugin bindet den Tracking-Code auf allen Seiten ein, zählt eingeloggte Benutzer standardmäßig nicht mit und übernimmt bei einer Installation auf demselben Server automatisch deren Version, sodass `tracker.js?v=` nach Updates nicht von Hand angepasst werden muss. Das Dashboard behält sein eigenes Passwort.
 

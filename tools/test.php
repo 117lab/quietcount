@@ -1014,6 +1014,116 @@ $T->eq($newServer->problems(), [], 'Server-Log der Neuinstallation ohne Warnunge
 $newServer->stop();
 
 // ---------------------------------------------------------------------------
+$T->section('WordPress-Plugin');
+// ---------------------------------------------------------------------------
+
+// Das Plugin läuft hier ohne WordPress: Die wenigen WordPress-Funktionen, die es braucht, sind unten als
+// einfache Nachbauten definiert (qc_wp_*). Geprüft wird die Installation von QuietCount aus dem Plugin.
+if (!class_exists('ZipArchive')) {
+    $T->skip('PHP ohne ZIP-Erweiterung');
+} else {
+    // Eigener Ordner ohne Nachbarn: Das Plugin sucht QuietCount auch eine Ebene über WordPress.
+    $wpRoot = $root . '/wp/site';
+    @mkdir($wpRoot . '/tools', 0755, true);
+    copy($projectDir . '/tools/dev-router.php', $wpRoot . '/tools/dev-router.php');
+    $wpServer = QcServer::start($wpRoot);
+    define('ABSPATH', $wpRoot . '/');
+    define('MINUTE_IN_SECONDS', 60);
+    define('HOUR_IN_SECONDS', 3600);
+    $GLOBALS['qc_wp'] = ['home' => $wpServer->base, 'options' => [], 'transients' => [], 'release' => '', 'zip' => '', 'calls' => []];
+    require $projectDir . '/wordpress/quietcount/quietcount.php';
+
+    // Release-ZIP wie auf GitHub: README und der Ordner analytics.
+    $zipSrc = $root . '/zip-src';
+    qc_copy_app($source, $zipSrc);
+    $makeZip = function ($file, $extra = []) use ($zipSrc) {
+        $zip = new ZipArchive();
+        $zip->open($file, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+        $zip->addFromString('README.md', "QuietCount\n");
+        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($zipSrc, FilesystemIterator::SKIP_DOTS));
+        foreach ($it as $f) $zip->addFile($f->getPathname(), 'analytics/' . str_replace('\\', '/', substr($f->getPathname(), strlen($zipSrc) + 1)));
+        foreach ($extra as $name => $content) $zip->addFromString($name, $content);
+        $zip->close();
+        return $file;
+    };
+    $goodZip = $makeZip($root . '/QuietCount.zip');
+    $evilZip = $makeZip($root . '/QuietCount-boese.zip', ['analytics/../boese.php' => '<?php // gehört nicht hierher']);
+    $releaseJson = function ($zipFile, $digest = null) {
+        return json_encode(['tag_name' => 'v' . QUIETCOUNT_VERSION, 'html_url' => 'https://github.com/chrishoppe/quietcount-analytics/releases/tag/v' . QUIETCOUNT_VERSION, 'assets' => [
+            ['name' => 'QuietCount-WordPress-' . QUIETCOUNT_VERSION . '.zip', 'browser_download_url' => 'https://github.com/x/plugin.zip', 'digest' => 'sha256:' . str_repeat('a', 64)],
+            ['name' => 'QuietCount-' . QUIETCOUNT_VERSION . '.zip', 'browser_download_url' => 'https://github.com/x/app.zip', 'digest' => 'sha256:' . ($digest ?? hash_file('sha256', $zipFile))],
+        ]]);
+    };
+    $leftovers = function () use ($wpRoot) { return array_values(array_diff(scandir($wpRoot), ['.', '..', 'tools', 'server.out'])); };
+
+    $rel = quietcount_wp_parse_release($releaseJson($goodZip), 'QuietCount-%s.zip');
+    $T->eq([$rel['package'] ?? null, $rel['sha256'] ?? null, quietcount_wp_parse_release($releaseJson($goodZip))['package'] ?? null],
+        ['https://github.com/x/app.zip', hash_file('sha256', $goodZip), 'https://github.com/x/plugin.zip'], 'Release: Programm-ZIP und Plugin-ZIP werden getrennt gefunden');
+
+    ob_start(); quietcount_wp_render_page(); $pageSetup = ob_get_clean();
+    $T->ok(strpos($pageSetup, 'QuietCount installieren') !== false && strpos($pageSetup, 'name="quietcount_password"') !== false && strpos($pageSetup, 'Ordner: <code>/analytics</code>') !== false
+        && strpos($pageSetup, 'Europe/Vienna') !== false, 'Seite ohne Installation: Einrichten in einem Schritt mit Domain, Zeitzone und Ordner', preg_replace('/\s+/', ' ', strip_tags(substr($pageSetup, (int)strpos($pageSetup, '<div class="wrap')))));
+
+    $wpPassword = "Geh'eim\\ \"\$1 wörd";
+    $GLOBALS['qc_wp']['zip'] = $goodZip;
+    $GLOBALS['qc_wp']['release'] = $releaseJson($goodZip);
+    $T->eq([quietcount_wp_install('kurz')['ok'], $leftovers()], [false, []], 'Passwort unter 8 Zeichen: Keine Installation');
+    $GLOBALS['qc_wp']['release'] = $releaseJson($goodZip, str_repeat('0', 64));
+    $r = quietcount_wp_install($wpPassword);
+    $T->eq([$r['ok'], strpos($r['text'], 'Prüfsumme') !== false, $leftovers()], [false, true, []], 'falsche Prüfsumme: Abbruch, nichts bleibt zurück', $r['text']);
+    $GLOBALS['qc_wp']['zip'] = $evilZip;
+    $GLOBALS['qc_wp']['release'] = $releaseJson($evilZip);
+    $r = quietcount_wp_install($wpPassword);
+    $T->eq([$r['ok'], strpos($r['text'], 'unerwartete Pfade') !== false, $leftovers(), is_file($root . '/boese.php')], [false, true, [], false], 'ZIP mit Pfad nach außen: Abbruch, nichts bleibt zurück');
+    $GLOBALS['qc_wp']['release'] = '';
+    $r = quietcount_wp_install($wpPassword);
+    $T->eq([$r['ok'], strpos($r['text'], 'GitHub') !== false, $leftovers()], [false, true, []], 'GitHub nicht erreichbar: Verständliche Meldung');
+
+    mkdir($wpRoot . '/analytics');
+    $T->eq(quietcount_wp_install_check()['name'] ?? null, 'quietcount', 'Ordner analytics schon vergeben: Ausweichen auf quietcount');
+    rmdir($wpRoot . '/analytics');
+
+    $GLOBALS['qc_wp']['options'][QUIETCOUNT_WP_OPTION] = ['url' => '', 'site_id' => 'mein-blog', 'skip_logged_in' => 1];
+    $GLOBALS['qc_wp']['zip'] = $goodZip;
+    $GLOBALS['qc_wp']['release'] = $releaseJson($goodZip);
+    $r = quietcount_wp_install($wpPassword);
+    $wpApp = $wpRoot . '/analytics';
+    $T->eq([$r['ok'], $leftovers(), is_file($wpApp . '/config.php'), is_file($wpApp . '/setup.php'), is_file($wpApp . '/data/.htaccess'), is_file($wpRoot . '/README.md')],
+        [true, ['analytics'], true, false, true, false], 'Installation: Ordner analytics mit Konfiguration, ohne setup.php, sonst nichts', $r['text']);
+    putenv('QC_WP_PW=' . $wpPassword);
+    $cfg = json_decode((string)shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg('require $argv[1]; echo json_encode([SETUP_COMPLETED, PROJECT_DOMAIN, DASHBOARD_TIMEZONE, DASHBOARD_PASSWORD, password_verify(getenv("QC_WP_PW"), DASHBOARD_PASSWORD_HASH), strlen(SECRET_SALT) >= 32, DEMO_WHEN_EMPTY, DATA_RETENTION_MONTHS]);') . ' ' . escapeshellarg($wpApp . '/config.php')), true);
+    putenv('QC_WP_PW');
+    $T->eq($cfg, [true, parse_url($wpServer->base, PHP_URL_HOST) . ':' . parse_url($wpServer->base, PHP_URL_PORT), 'Europe/Vienna', '', true, true, true, 13],
+        'Konfiguration: Domain und Zeitzone aus WordPress, Passwort mit Sonderzeichen als Prüfsumme, eigener Schlüssel, Rest wie in der Vorlage');
+    $T->eq($GLOBALS['qc_wp']['options'][QUIETCOUNT_WP_OPTION] ?? null, ['url' => $wpServer->base . '/analytics/', 'site_id' => 'mein-blog', 'skip_logged_in' => 1], 'Plugin-Einstellungen: Adresse eingetragen, Site-ID und Haken bleiben');
+    $r = quietcount_wp_install($wpPassword);
+    $T->eq([$r['ok'], strpos($r['text'], 'schon installiert') !== false], [false, true], 'zweite Installation wird abgelehnt');
+
+    $wpBase = $wpServer->base . '/analytics';
+    $wpHttp = new QcHttp();
+    $T->eq([$wpHttp->post("$wpBase/dashboard", ['password' => $wpPassword])->code, (new QcHttp())->post("$wpBase/dashboard", ['password' => 'falsches-passwort'])->code], [302, 200], 'Anmeldung am Dashboard mit dem Passwort aus dem Plugin');
+    $secret = quietcount_wp_local_secret($wpApp);
+    $sum = function ($sig) use ($wpBase) { return (new QcHttp())->postJson("$wpBase/api.php?summary=1", '{}', $sig === null ? [] : ['X-QuietCount-Signature: ' . $sig]); };
+    $okSum = $sum(quietcount_wp_summary_signature($secret, time()));
+    $T->eq([$sum(null)->code, $sum(quietcount_wp_summary_signature('falscher-schluessel-0000', time()))->code, $sum(quietcount_wp_summary_signature($secret, time() - 3600))->code, $okSum->code],
+        [401, 401, 401, 200], 'Kurzabfrage: Nur mit gültiger, frischer Signatur');
+    $T->eq(quietcount_wp_parse_summary($okSum->body) !== null ? array_slice(quietcount_wp_parse_summary($okSum->body), 0, 4) : null, ['visitors' => 0, 'visits' => 0, 'pageviews' => 0, 'last_visit' => null], 'Kurzabfrage: Zahlen von heute, noch ohne Besuch');
+    $T->eq((new QcHttp())->get("$wpBase/api.php?from=2026-01-01&to=2026-01-07")->code, 401, 'die Signatur öffnet nicht das Dashboard: Ohne Anmeldung keine Auswertung');
+    $visitor = new QcHttp('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36');
+    $hit = function ($type, $extra = []) use ($visitor, $wpBase) {
+        return $visitor->postJson("$wpBase/collect.php", array_merge(['type' => $type, 'site' => 'mein-blog', 'url' => 'https://example.com/hallo', 'path' => '/hallo', 'session_id' => 'wp-besuch-1', 'client' => ['language' => 'de']], $extra))->code;
+    };
+    $T->eq([$hit('pageview'), $hit('pageleave', ['metrics' => ['duration' => 12]])], [204, 204], 'Tracker-Aufrufe werden angenommen');
+    delete_transient('quietcount_summary');
+    ob_start(); quietcount_wp_render_page(); $pageDone = ob_get_clean();
+    $T->ok(strpos($pageDone, 'Dashboard öffnen') !== false && strpos($pageDone, 'Installiert') !== false && strpos($pageDone, 'Version ' . QUIETCOUNT_VERSION) !== false
+        && strpos($pageDone, 'Zählung aktiv') !== false && preg_match('#Besuche heute</span><b>1</b>#', $pageDone) && strpos($pageDone, 'QuietCount installieren') === false,
+        'Seite nach der Installation: Status, Dashboard-Knopf und die Zahlen von heute', preg_replace('/\s+/', ' ', strip_tags(substr($pageDone, (int)strpos($pageDone, 'qcwp-head')))));
+    $T->eq($wpServer->problems(), [], 'Server-Log der Plugin-Installation ohne Warnungen und Fehler');
+    $wpServer->stop();
+}
+
+// ---------------------------------------------------------------------------
 $T->section('Aufräumen');
 // ---------------------------------------------------------------------------
 
@@ -1533,3 +1643,57 @@ function qc_tracker_pages($dir) {
         . '<script>var seen = [location.hash]; window.addEventListener("hashchange", function () { seen.push(location.hash); });'
         . 'window.addEventListener("load", function () { setTimeout(function () { document.body.setAttribute("data-app", seen[seen.length - 1]); }, 300); });</script>'));
 }
+
+// ---------------------------------------------------------------------------
+// Nachbauten der WordPress-Funktionen, die das Plugin benutzt (nur für den Bereich „WordPress-Plugin“).
+// ---------------------------------------------------------------------------
+function add_action($hook, $fn, $prio = 10, $args = 1) { $GLOBALS['qc_wp_hooks'][$hook][] = $fn; }
+function add_filter($hook, $fn, $prio = 10, $args = 1) { $GLOBALS['qc_wp_hooks'][$hook][] = $fn; }
+function plugin_basename($file) { return 'quietcount/' . basename($file); }
+function plugins_url($path, $file) { return $GLOBALS['qc_wp']['home'] . '/wp-content/plugins/quietcount/' . $path; }
+function wp_parse_url($url, $component = -1) { return parse_url($url, $component); }
+function home_url($path = '') { return $GLOBALS['qc_wp']['home'] . $path; }
+function site_url($path = '') { return $GLOBALS['qc_wp']['home'] . $path; }
+function admin_url($path = '') { return $GLOBALS['qc_wp']['home'] . '/wp-admin/' . $path; }
+function trailingslashit($s) { return rtrim($s, '/\\') . '/'; }
+function get_option($name, $default = false) { return $GLOBALS['qc_wp']['options'][$name] ?? $default; }
+function update_option($name, $value) { $GLOBALS['qc_wp']['options'][$name] = $value; return true; }
+function get_transient($key) { return $GLOBALS['qc_wp']['transients'][$key] ?? false; }
+function set_transient($key, $value, $ttl = 0) { $GLOBALS['qc_wp']['transients'][$key] = $value; return true; }
+function delete_transient($key) { unset($GLOBALS['qc_wp']['transients'][$key]); return true; }
+function get_site_transient($key) { return get_transient('site_' . $key); }
+function set_site_transient($key, $value, $ttl = 0) { return set_transient('site_' . $key, $value); }
+function wp_timezone_string() { return 'Europe/Vienna'; }
+function is_wp_error($x) { return false; }
+// Anfragen an GitHub beantwortet der Test selbst; alles andere geht wirklich an den Testserver.
+function wp_remote_get($url, $args = []) {
+    $GLOBALS['qc_wp']['calls'][] = $url;
+    if (strpos($url, 'https://api.github.com/') === 0) {
+        return ['code' => $GLOBALS['qc_wp']['release'] === '' ? 503 : 200, 'body' => $GLOBALS['qc_wp']['release']];
+    }
+    $headers = [];
+    foreach ((array)($args['headers'] ?? []) as $k => $v) $headers[] = "$k: $v";
+    $body = @file_get_contents($url, false, stream_context_create(['http' => ['header' => implode("\r\n", $headers), 'ignore_errors' => true, 'timeout' => 10]]));
+    $head = function_exists('http_get_last_response_headers') ? (http_get_last_response_headers() ?? []) : ($http_response_header ?? []);
+    return ['code' => preg_match('#^HTTP/\S+ (\d+)#', (string)($head[0] ?? ''), $m) ? (int)$m[1] : 0, 'body' => (string)$body];
+}
+function wp_remote_head($url, $args = []) { return wp_remote_get($url, $args); }
+function wp_remote_retrieve_response_code($res) { return $res['code']; }
+function wp_remote_retrieve_body($res) { return $res['body']; }
+function download_url($url, $timeout = 300) {
+    $tmp = tempnam(sys_get_temp_dir(), 'qcwp');
+    copy($GLOBALS['qc_wp']['zip'], $tmp);
+    return $tmp;
+}
+function current_user_can($cap) { return true; }
+function get_current_user_id() { return 1; }
+function esc_html($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
+function esc_attr($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
+function esc_url($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
+function settings_errors() {}
+function settings_fields($group) { echo '<input type="hidden" name="option_page" value="' . esc_attr($group) . '">'; }
+function submit_button($text) { echo '<button type="submit">' . esc_html($text) . '</button>'; }
+function wp_nonce_field($action) { echo '<input type="hidden" name="_wpnonce" value="test">'; }
+function checked($on) { if ($on) echo 'checked'; }
+function human_time_diff($from, $to) { return max(1, (int)round(($to - $from) / 60)) . ' Min.'; }
+function number_format_i18n($n) { return number_format((float)$n, 0, ',', '.'); }
