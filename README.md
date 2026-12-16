@@ -12,7 +12,7 @@ Self-hosted Web Analytics für einfachen PHP-Webspace: Keine Cookies, keine Date
 
 **Projektseite:** [dev.chrishoppe.de/quietcount](https://dev.chrishoppe.de/quietcount/)
 
-![QuietCount-Dashboard mit Besuchern, Besuchen, Seitenaufrufen, Live-Besuchern und Traffic-Verlauf](docs/screenshot-dashboard.png)
+![QuietCount-Dashboard mit Besuchern, Besuchen, Seitenaufrufen, Live-Besuchern und Traffic pro Tag](docs/screenshot-dashboard.png)
 
 ![Quellen, letzte Besuche und Aktivität nach Wochentag und Uhrzeit](docs/screenshot-details.png)
 
