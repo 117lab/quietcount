@@ -388,24 +388,25 @@
 
     renderLine('trafficChart',   data.series || [], data.series_granularity || 'day', data.notes || []);
     renderNotes(data);
-    setText('trafficSubtitle', data.series_granularity === 'hour' ? 'Seitenaufrufe pro Stunde' : 'Seitenaufrufe pro Tag');
+    // Der Titel sagt, ob das Diagramm Tage oder (bei einem einzelnen Tag) Stunden zeigt.
+    setText('trafficTitle', data.series_granularity === 'hour' ? 'Traffic pro Stunde' : 'Traffic pro Tag');
     renderDonut('sourceDonut',   'sourceLegend',  data.tops.sources   || []);
-    renderBars('countryBars',    data.tops.countries || []);
+    renderMoreBars('countryBars', data.tops.countries || []);
     var cities = data.tops.cities || [];
     if (!data.demo && data.tops.cities_enabled === false) {
       cities = cities.filter(function(x){ return !/^unbekannt$/i.test(String(x.label||'')); });
+      renderMoreBars('cityBars', cities);
       if (!cities.length) { var cityEl = $('cityBars'); if (cityEl) cityEl.innerHTML = emptyHtml('Städte sind ausgeschaltet. Einschalten unter Integration → Konfiguration.'); }
-      else renderBars('cityBars', cities);
     } else {
-      renderBars('cityBars', cities);
+      renderMoreBars('cityBars', cities);
     }
     renderDonut('deviceDonut',   'deviceLegend',  data.tops.devices   || []);
-    renderBars('browserBars',    data.tops.browsers  || []);
-    renderBars('osBars',         data.tops.os        || []);
-    renderBars('languageBars',   data.tops.languages || []);
-    renderTable('pageTable',     data.tops.pages        || [], ['Seite','Aufrufe'], null, true);
-    renderTable('entryTable',    data.tops.entry_pages  || [], ['Einstieg','Besuche'], null, true);
-    renderTable('exitTable',     data.tops.exit_pages   || [], ['Ausstieg','Besuche'], null, true);
+    renderMoreBars('browserBars',  data.tops.browsers  || []);
+    renderMoreBars('osBars',       data.tops.os        || []);
+    renderMoreBars('languageBars', data.tops.languages || []);
+    renderMoreTable('pageTable',  data.tops.pages       || [], ['Seite','Aufrufe'], null, true);
+    renderMoreTable('entryTable', data.tops.entry_pages || [], ['Einstieg','Besuche'], null, true);
+    renderMoreTable('exitTable',  data.tops.exit_pages  || [], ['Ausstieg','Besuche'], null, true);
     renderIconBars('referrerTable', data.tops.referrers || [], 'referrer', 'Keine externen Referrer-Domains erfasst');
     renderIconBars('utmSourceTable', data.tops.utm_sources || [], 'utm');
     renderIconBars('utmMediumTable', data.tops.utm_mediums || [], 'medium');
@@ -415,10 +416,9 @@
     renderTable('outboundTable', data.tops.outbound     || [], ['Website','Klicks'], 'Noch keine Klicks auf Links zu anderen Websites');
     renderTable('downloadTable', data.tops.downloads    || [], ['Datei','Klicks'], 'Noch keine Downloads');
     renderTable('contactTable',  data.tops.contacts     || [], ['Kontakt','Klicks'], 'Noch keine Klicks auf E-Mail- oder Telefon-Links');
-    renderNotFound(data.tops.not_found || []);
-    renderTable('searchTable', data.tops.searches || [], ['Suchbegriff','Suchen'], data.tops.search_enabled === false
-      ? 'Suchbegriffe sind ausgeschaltet. Einschalten unter Integration → Konfiguration.'
-      : 'Noch keine Suchen erfasst');
+    renderMore('notFoundTable', data.tops.not_found || [], renderNotFound);
+    // Die Karte fehlt, wenn „Suchbegriffe erfassen“ aus ist (dann tut renderMore nichts).
+    renderMoreTable('searchTable', data.tops.searches || [], ['Suchbegriff','Suchen'], 'Noch keine Suchen erfasst');
     renderTable('slowTable',     data.tops.slow_pages   || [], ['Seite','Ø Load ms'], null, true);
     renderPerformance(data.performance || {});
     renderHeatmap(data.heatmap || []);
@@ -649,6 +649,55 @@
     }).join('') + '</div>';
   }
 
+  // Länder, Städte, Browser, Betriebssysteme, Sprachen, Seiten, 404 und Suche: Die acht größten, „Mehr anzeigen“ oben rechts zeigt alle gelieferten (bis zu 25).
+  // Aufgeklappt scrollt die Liste, statt die Karte zu verlängern (auf dem Handy wächst sie).
+  // Wie bei „Letzte Besuche“ bleiben die Wahl und die Stelle in der Liste beim Neuladen erhalten.
+  var MORE_LISTS = {countryBars: 'countryMore', cityBars: 'cityMore', browserBars: 'browserMore', osBars: 'osMore',
+    languageBars: 'languageMore', pageTable: 'pageMore', entryTable: 'entryMore',
+    exitTable: 'exitMore', notFoundTable: 'notFoundMore', searchTable: 'searchMore'};
+  var moreShown = 8, moreState = {};
+  Object.keys(MORE_LISTS).forEach(function (id) { moreState[id] = {more: false, items: [], draw: null}; });
+
+  // Balkenlisten scrollen in ihrer .bar-list, Tabellen im Kasten der Karte selbst.
+  function moreScrollBox(el) {
+    var first = el.firstChild;
+    return first && first.classList && first.classList.contains('bar-list') ? first : el;
+  }
+
+  function renderMore(id, items, draw) {
+    var el = $(id), st = moreState[id]; if (!el || !st) return;
+    st.items = items; st.draw = draw;
+    var more = st.more && items.length > moreShown;
+    var btn = $(MORE_LISTS[id]);
+    if (btn) {
+      btn.hidden = items.length <= moreShown;
+      btn.textContent = more ? 'Weniger anzeigen' : 'Mehr anzeigen';
+      btn.setAttribute('aria-expanded', more ? 'true' : 'false');
+    }
+    var scrolled = moreScrollBox(el).scrollTop || 0;
+    el.classList.remove('is-more', 'more-scroll');
+    draw(more ? items : items.slice(0, moreShown));
+    if (more) {
+      var box = moreScrollBox(el);
+      box.classList.add('is-more');
+      if (box === el) el.classList.add('more-scroll');
+      if (scrolled) box.scrollTop = scrolled;
+    }
+  }
+
+  function renderMoreBars(id, items) { renderMore(id, items, function (list) { renderBars(id, list); }); }
+
+  function initMoreLists() {
+    Object.keys(MORE_LISTS).forEach(function (id) {
+      var btn = $(MORE_LISTS[id]);
+      if (btn) btn.addEventListener('click', function () {
+        var st = moreState[id];
+        st.more = !st.more;
+        if (st.draw) renderMore(id, st.items, st.draw);
+      });
+    });
+  }
+
   // Länder-Karte: Das Auge blendet ein Land nach kurzer Rückfrage aus (Liste unter Integration → Ausschlüsse).
   function hideCountryAsk(btn) {
     var row = btn.closest('.bar-row'); if (!row || row.querySelector('.bar-confirm')) return;
@@ -850,6 +899,10 @@
     return base + raw + (raw.indexOf('#') === -1 ? '#qc-skip' : '&qc-skip');
   }
 
+  function renderMoreTable(id, items, headers, emptyText, linkPaths) {
+    renderMore(id, items, function (list) { renderTable(id, list, headers, emptyText, linkPaths); });
+  }
+
   function renderTable(id, items, headers, emptyText, linkPaths, variant) {
     var el=$(id); if (!el) return;
     if (!items.length) { el.innerHTML=emptyHtml(emptyText || 'Keine Daten'); return; }
@@ -949,7 +1002,7 @@
   }
 
   // Letzte Besuche: Die fünf neuesten, je Besuch eine Zeile, auf Klick der Weg durch die Seiten.
-  // „Weitere anzeigen“ oben rechts zeigt alle gelieferten (bis zu 25). Aufgeklappte Besuche, die Wahl
+  // „Mehr anzeigen“ oben rechts zeigt alle gelieferten (bis zu 25). Aufgeklappte Besuche, die Wahl
   // „Weitere“ und die Stelle in der Liste bleiben beim automatischen Neuladen (jede Minute) erhalten.
   var openVisits = {};
   var recentShown = 5, recentMore = false, recentItems = [];
@@ -977,7 +1030,7 @@
     var btn = $('recentMore');
     if (btn) {
       btn.hidden = items.length <= recentShown;
-      btn.textContent = more ? 'Weniger anzeigen' : 'Weitere anzeigen';
+      btn.textContent = more ? 'Weniger anzeigen' : 'Mehr anzeigen';
       btn.setAttribute('aria-expanded', more ? 'true' : 'false');
     }
     if (!items.length) { el.innerHTML=emptyHtml(); return; }
@@ -1057,8 +1110,9 @@
     var el = $('goalTable'); if (!el) return;
     var cfg = window.ANALYTICS_CONFIG || {};
     if (!goals.length) {
-      el.innerHTML = '<div class="empty goal-empty"><i class="bi bi-flag"></i><span>Noch keine Ziele angelegt.' +
-        (cfg.readOnly ? '' : ' Unter <a class="table-link" href="' + escapeHtml(cfg.integrationUrl || 'integration.php#goals') + '">Integration → Ziele</a> legst du fest, was als Abschluss zählt, zum Beispiel die Danke-Seite nach einer Anfrage.') +
+      // Angemeldet steht nur, wo man Ziele anlegt; der Teilen-Link kann das nicht und sagt nur, dass es keine gibt.
+      el.innerHTML = '<div class="empty goal-empty"><i class="bi bi-flag"></i><span>' +
+        (cfg.readOnly ? 'Noch keine Ziele angelegt' : 'Unter <a class="table-link" href="' + escapeHtml(cfg.integrationUrl || 'integration.php#goals') + '">Integration → Ziele</a> legst du fest, was als Abschluss zählt, zum Beispiel die Danke-Seite nach einer Anfrage') +
         '</span></div>';
       return;
     }
@@ -1211,6 +1265,7 @@
     renderFilterBar();
     bind();
     initRecent();
+    initMoreLists();
     initNotes();
     load();
     setInterval(load, 60000);

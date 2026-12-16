@@ -1,5 +1,12 @@
 # Änderungen
 
+## 2.7.0
+
+- Dashboard: Länder, Städte, Browser, Betriebssysteme, Sprachen, Top-Seiten, Einstiegs- und Ausstiegsseiten, „Nicht gefunden (404)“ und „Suche auf der Website“ zeigen zuerst die acht häufigsten Einträge. Mit „Mehr anzeigen“ oben rechts sind es bis zu 25, die Liste scrollt dann in ihrer Karte.
+- Länder: Liefert der Dienst für Städte andere Schreibweisen (etwa „Viet Nam“ oder „Czechia“), bekommen diese Länder jetzt Flagge und deutschen Namen, und das Ausblenden einzelner Länder greift auch bei ihnen. Nach dem Update dauert der erste Aufruf langer Zeiträume einmal etwas länger.
+- Dashboard: Ist „Suchbegriffe erfassen“ ausgeschaltet, fällt die Karte „Suche auf der Website“ weg, und „Nicht gefunden (404)“ nutzt die volle Breite.
+- Dashboard: Ruhigere Kartenköpfe. Das Diagramm heißt „Traffic pro Tag“ bzw. „Traffic pro Stunde“, „Notiz hinzufügen“ steht oben rechts in der Karte. Im Teilen-Link steht „Nur lesen“ auf dem Handy neben der Domain.
+
 ## 2.6.1
 
 - Suche auf der Website: Ist „Query-Strings erfassen“ an, stehen Suchen wie `/?s=preise` nicht mehr zusätzlich als eigene Seiten in Top-Seiten, Einstiegs- und Ausstiegsseiten. Die Suchparameter fallen aus der Adresse, andere Parameter bleiben. Gilt auch rückwirkend.

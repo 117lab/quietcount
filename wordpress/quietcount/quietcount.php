@@ -3,7 +3,7 @@
  * Plugin Name:       QuietCount
  * Plugin URI:        https://dev.chrishoppe.de/quietcount/
  * Description:       QuietCount Web Analytics für WordPress in einem Schritt: Das Plugin installiert QuietCount auf deinem Server, bindet den Tracking-Code auf allen Seiten ein und zeigt die Zahlen von heute. Ohne Cookies, ohne Datenbank und ohne Daten bei Dritten.
- * Version:           2.6.1
+ * Version:           2.7.0
  * Requires at least: 5.0
  * Requires PHP:      7.4
  * Author:            Chris Hoppe
@@ -18,7 +18,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-const QUIETCOUNT_WP_VERSION = '2.6.1';
+const QUIETCOUNT_WP_VERSION = '2.7.0';
 // Wie „Requires at least“ und „Tested up to“ in readme.txt. Bei Updates über GitHub liest WordPress sie nicht
 // selbst, ohne diese Angaben stünde dort „Nicht getestet“.
 const QUIETCOUNT_WP_REQUIRES = '5.0';

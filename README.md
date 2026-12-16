@@ -62,7 +62,7 @@ Beide Dateien liegen unter [Releases](https://github.com/chrishoppe/quietcount-a
 Tracking-Code:
 
 ```html
-<script defer src="/analytics/tracker.js?v=2.6.1" data-site="website"></script>
+<script defer src="/analytics/tracker.js?v=2.7.0" data-site="website"></script>
 ```
 
 Alternativ kann `analytics/config.php` manuell angepasst werden.
@@ -190,7 +190,7 @@ Der Tracker zählt Klicks auf Links zu anderen Websites, auf Dateien (z. B. PDF,
 
 ## Nicht gefundene Seiten (404)
 
-Die Karte "Nicht gefundene Seiten (404)" unter "Inhalte" zeigt, welche Adressen auf der Fehlerseite gelandet sind und woher die Besuche kamen (z. B. `Intern: /blog` für einen kaputten Link auf der eigenen Website). QuietCount erkennt eine Fehlerseite an ihrem Titel ("404", "Seite nicht gefunden", "Page not found"). Hat die Fehlerseite einen anderen Titel, das Attribut `data-not-found` am Tracker-Code der Fehlerseite ergänzen:
+Die Karte "Nicht gefunden (404)" unter "Inhalte" zeigt, welche Adressen auf der Fehlerseite gelandet sind und woher die Besuche kamen (z. B. `Intern: /blog` für einen kaputten Link auf der eigenen Website). QuietCount erkennt eine Fehlerseite an ihrem Titel ("404", "Seite nicht gefunden", "Page not found"). Hat die Fehlerseite einen anderen Titel, das Attribut `data-not-found` am Tracker-Code der Fehlerseite ergänzen:
 
 ```html
 <script defer src="/analytics/tracker.js" data-site="example.com" data-not-found></script>
@@ -200,11 +200,11 @@ Das WordPress-Plugin setzt das Attribut auf Fehlerseiten automatisch.
 
 ## Suche auf der Website
 
-Die Karte "Suche auf der Website" unter "Inhalte" zeigt, wonach Besucher in der Suche der eigenen Website suchen. Gezählt werden Adressen mit `?s=` (WordPress), `?q=`, `?search=`, `?query=` oder `?suche=`. Jeder Begriff zählt je Besuch einmal, ein Klick darauf filtert das Dashboard. Gespeichert wird nur der Suchbegriff, klein geschrieben; E-Mail-Adressen und längere Zahlenfolgen werden vorher ersetzt, die übrigen Parameter der Adresse nicht gespeichert. Abschaltbar unter Integration > "Konfiguration" ("Suchbegriffe erfassen", `SITE_SEARCH` in `config.php`). Der Textvorschlag für die Datenschutzerklärung erwähnt die Suche, solange sie eingeschaltet ist.
+Die Karte "Suche auf der Website" unter "Inhalte" zeigt, wonach Besucher in der Suche der eigenen Website suchen. Gezählt werden Adressen mit `?s=` (WordPress), `?q=`, `?search=`, `?query=` oder `?suche=`. Jeder Begriff zählt je Besuch einmal, ein Klick darauf filtert das Dashboard. Gespeichert wird nur der Suchbegriff, klein geschrieben; E-Mail-Adressen und längere Zahlenfolgen werden vorher ersetzt, die übrigen Parameter der Adresse nicht gespeichert. Abschaltbar unter Integration > "Konfiguration" ("Suchbegriffe erfassen", `SITE_SEARCH` in `config.php`); dann fällt die Karte weg. Der Textvorschlag für die Datenschutzerklärung erwähnt die Suche, solange sie eingeschaltet ist.
 
 ## Notizen
 
-Mit "Notiz hinzufügen" oben rechts im Traffic-Verlauf lässt sich ein Tag beschriften, etwa "Newsletter verschickt". Ein Punkt im Diagramm markiert den Tag, der Text erscheint beim Darüberfahren und in der Liste unter dem Diagramm. Notizen liegen in `analytics/data/notes.json`, gehören zum Backup und sind nur angemeldet zu sehen, nicht über den Teilen-Link.
+Mit "Notiz hinzufügen" oben rechts in der Karte "Traffic pro Tag" lässt sich ein Tag beschriften, etwa "Newsletter verschickt". Ein Punkt im Diagramm markiert den Tag, der Text erscheint beim Darüberfahren und in der Liste unter dem Diagramm. Notizen liegen in `analytics/data/notes.json`, gehören zum Backup und sind nur angemeldet zu sehen, nicht über den Teilen-Link.
 
 ## Ziele
 

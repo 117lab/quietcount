@@ -995,7 +995,7 @@ function analytics_geo_db_info() {
 
 // Laendercode zu einem gespeicherten Laendernamen (fuer Flaggen im Dashboard).
 // Deutsche Ländernamen für die Anzeige. Gespeichert wird weiter der englische Name plus Ländercode.
-const ANALYTICS_COUNTRY_SHORT_NAMES = ['HK' => 'Hongkong', 'MO' => 'Macau'];
+const ANALYTICS_COUNTRY_SHORT_NAMES = ['HK' => 'Hongkong', 'MO' => 'Macau', 'CZ' => 'Tschechien'];
 
 function analytics_geo_country_names_de() {
     static $names = null;
@@ -1027,7 +1027,18 @@ function analytics_geo_code_for_name($name) {
         foreach (analytics_geo_country_names_de() as $code => $n) $reverse[strtolower($n)] = $code;
         foreach (analytics_geo_country_names() as $code => $n) $reverse[strtolower($n)] = $code;
         // Frühere Langformen, falls sie irgendwo gespeichert sind.
-        $reverse += ['sonderverwaltungszone hongkong' => 'HK', 'sonderverwaltungsregion macau' => 'MO'];
+        $reverse += ['sonderverwaltungszone hongkong' => 'HK', 'sonderverwaltungsregion macau' => 'MO', 'tschechische republik' => 'CZ'];
+        // Andere englische Schreibweisen, wie sie der Städte-Dienst (ipwho.is) liefert.
+        $reverse += [
+            'hong kong' => 'HK', 'macao' => 'MO', 'viet nam' => 'VN', 'czechia' => 'CZ', 'czech republic' => 'CZ',
+            'türkiye' => 'TR', 'turkiye' => 'TR', 'turkey' => 'TR', 'korea' => 'KR', 'republic of korea' => 'KR',
+            'russian federation' => 'RU', 'united states of america' => 'US', 'iran, islamic republic of' => 'IR',
+            'taiwan, province of china' => 'TW', 'syrian arab republic' => 'SY', "lao people's democratic republic" => 'LA',
+            'moldova, republic of' => 'MD', 'tanzania, united republic of' => 'TZ', 'brunei darussalam' => 'BN',
+            "cote d'ivoire" => 'CI', "côte d'ivoire" => 'CI', 'ivory coast' => 'CI', 'cabo verde' => 'CV',
+            'eswatini' => 'SZ', 'north macedonia' => 'MK', 'macedonia' => 'MK', 'myanmar' => 'MM', 'burma' => 'MM',
+            'palestine' => 'PS', 'palestine, state of' => 'PS', 'bolivia' => 'BO', 'venezuela' => 'VE',
+        ];
     }
     $key = strtolower(trim((string)$name));
     return $reverse[$key] ?? '';
@@ -2749,18 +2760,18 @@ function analytics_stats_output($st, $fromTs, $toTs, $demo = false, $tz = 'UTC',
         'series' => array_values($series),
         'series_granularity' => $seriesMode === 'hour' ? 'hour' : 'day',
         'tops' => [
-            'pages' => analytics_top($c['pages'], 10),
-            'entry_pages' => analytics_top($c['entry'], 10),
-            'exit_pages' => analytics_top($c['exit'], 10),
-            'countries' => array_map(function ($row) { $row['code'] = analytics_geo_code_for_name($row['label']); return $row; }, analytics_top($c['countries'], 8)),
-            'cities' => analytics_top($c['cities'], 8),
+            'pages' => analytics_top($c['pages'], 25),
+            'entry_pages' => analytics_top($c['entry'], 25),
+            'exit_pages' => analytics_top($c['exit'], 25),
+            'countries' => array_map(function ($row) { $row['code'] = analytics_geo_code_for_name($row['label']); return $row; }, analytics_top($c['countries'], 25)),
+            'cities' => analytics_top($c['cities'], 25),
             'cities_enabled' => (bool)analytics_config('ENABLE_GEO_LOOKUP', false),
             'regions' => analytics_top($c['regions'], 8),
-            'browsers' => analytics_top($c['browsers'], 8),
-            'os' => analytics_top($c['os'], 8),
+            'browsers' => analytics_top($c['browsers'], 25),
+            'os' => analytics_top($c['os'], 25),
             'devices' => analytics_top($c['devices'], 6),
             'screens' => analytics_top($c['screens'], 8),
-            'languages' => analytics_top($c['languages'], 8),
+            'languages' => analytics_top($c['languages'], 25),
             'sources' => analytics_top($c['sources'], 8),
             'referrers' => analytics_top($c['referrers'], 8),
             'utm_sources' => analytics_top($c['utm_sources'], 8),
@@ -2771,8 +2782,8 @@ function analytics_stats_output($st, $fromTs, $toTs, $demo = false, $tz = 'UTC',
             'outbound' => analytics_top($c['outbound'], 8),
             'downloads' => analytics_top($c['downloads'], 8),
             'contacts' => analytics_top($c['contacts'], 8),
-            'not_found' => analytics_not_found_top($c['notfound'], $c['notfound_src'], 10),
-            'searches' => analytics_top($c['searches'] ?? [], 10),
+            'not_found' => analytics_not_found_top($c['notfound'], $c['notfound_src'], 25),
+            'searches' => analytics_top($c['searches'] ?? [], 25),
             'search_total' => array_sum($c['searches'] ?? []),
             'search_enabled' => analytics_site_search_enabled(),
             'slow_pages' => $slowOut,
@@ -2807,7 +2818,7 @@ function analytics_build_stats($events, $fromTs, $toTs, $demo = false, $tz = 'UT
 // sie nicht kleiner geworden ist als beim Speichern (siehe analytics_stats_cache_get).
 // Ändert sich die Auswertung selbst (andere Zahlen aus denselben Events), ANALYTICS_STATS_CACHE_FORMAT
 // erhöhen, sonst bleiben alte Zwischenstände gültig, auch über Updates hinweg.
-const ANALYTICS_STATS_CACHE_FORMAT = 13;
+const ANALYTICS_STATS_CACHE_FORMAT = 14;
 const ANALYTICS_STATS_CACHE_MAX_FILES = 1500;
 // Ein Abschnitt gilt erst als abgeschlossen, wenn sein Ende so viele Sekunden zurückliegt (laufende Schreibvorgänge).
 const ANALYTICS_STATS_CACHE_SETTLE = 120;

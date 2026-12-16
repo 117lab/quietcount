@@ -218,12 +218,16 @@ code { font-family: var(--mono); font-size: .92em; background: var(--ink-100); p
 
 /* ---------- Karten & Raster ---------- */
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px 24px; min-width: 0; }
-.card-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; margin-bottom: 16px; }
+.card-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: 16px; }
 .card-title { font-size: 16px; font-weight: 600; color: var(--ink); display: flex; align-items: center; gap: 8px; }
 h3.card-title { font-size: 15px; }
 .card-title i { color: var(--faint); font-size: 15px; }
 .card-subtitle { font-size: 12px; color: var(--muted); }
-.card-header-end { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; }
+/* Karten mit Knopf oben rechts: Wird es eng, bricht ein langer Titel ausgewogen um (z. B. „Suche auf der Website“),
+   statt den Knopf in eine eigene Zeile zu schieben. Der Knopf steht dabei auf Höhe der ersten Titelzeile. */
+.card-header:has(> .card-action) { align-items: flex-start; column-gap: 10px; }
+.card-header:has(> .card-action) > .card-title { flex: 1 1 0; min-width: 0; text-wrap: balance; }
+.card-header:has(> h2.card-title) > .card-action { margin-top: 1px; }
 /* Notizen im Traffic-Verlauf */
 .traffic-note-line { stroke: var(--amber); stroke-width: 1; stroke-dasharray: 3 4; opacity: .7; pointer-events: none; }
 .traffic-note-mark { fill: var(--amber); stroke: var(--card); stroke-width: 2; pointer-events: none; }
@@ -246,9 +250,16 @@ h3.card-title { font-size: 15px; }
 .note-del:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 /* Schmale Bildschirme: Datum und Löschen in einer Zeile, der Text darunter in voller Breite. */
 @media (max-width: 520px) { .note-item { flex-wrap: wrap; } .note-day { flex: 1 1 auto; } .note-body { flex-basis: 100%; order: 3; padding-left: 18px; } }
-.card-action { border: 0; background: none; padding: 0; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; }
-.card-action:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
-.card-action:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 4px; }
+/* Knöpfe oben rechts in Karten („Mehr anzeigen“, „Notiz hinzufügen“): grauer Text wie die Unterzeilen, abgesetzt durch
+   den Pfeil (auf- oder zugeklappt) bzw. das Plus; beim Überfahren dunkler. Screenreader lesen Pfeil und Plus nicht vor. */
+.card-action { display: inline-flex; align-items: center; gap: 5px; flex: none; border: 0; border-radius: 4px; padding: 3px 0; background: none; color: var(--muted); font: inherit; font-size: 12px; line-height: 16px; white-space: nowrap; cursor: pointer; }
+.card-action[hidden] { display: none; }
+.card-action:hover { color: var(--ink); }
+.card-action:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.card-action::after { font-family: bootstrap-icons; font-weight: 400; font-size: 10px; line-height: 1; content: "\f282"; content: "\f282" / ""; }
+.card-action[aria-expanded="true"]::after { content: "\f286"; content: "\f286" / ""; }
+.card-action-add::after { content: none; }
+.card-action-add::before { font-family: bootstrap-icons; font-weight: 400; font-size: 11px; line-height: 1; content: "\f64d"; content: "\f64d" / ""; }
 .sub-title { font-size: 15px; font-weight: 600; color: var(--ink); margin: 22px 0 10px; }
 .grid { display: grid; gap: 16px; }
 .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -321,6 +332,11 @@ h3.card-title { font-size: 15px; }
 
 /* Balkenlisten */
 .bar-list { display: flex; flex-direction: column; gap: 6px; }
+/* Länder und Städte aufgeklappt: Auf breiten Bildschirmen so hoch wie acht Zeilen, der Rest scrollt (wie „Letzte Besuche“).
+   Innenabstand und Gegenrand, damit die Klickflächen der Filterzeilen nicht abgeschnitten werden. */
+@media (min-width: 901px) { .bar-list.is-more { max-height: 314px; overflow-y: auto; scrollbar-width: thin; margin: 0 -6px; padding: 0 6px; } .bar-list.is-more > .bar-row { flex-shrink: 0; } }
+/* Seiten, 404 und Suche aufgeklappt: Die Tabelle scrollt in ihrer Karte, die Kopfzeile bleibt stehen. Der Streifen rechts gibt der Bildlaufleiste Platz. */
+@media (min-width: 901px) { .more-scroll.is-more { max-height: 352px; overflow-y: auto; scrollbar-width: thin; margin-right: -12px; padding-right: 12px; } .more-scroll.is-more thead th { position: sticky; top: 0; z-index: 1; background: var(--card); } }
 .bar-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 34px; padding: 0 10px; font-size: 13px; }
 .bar-track { position: absolute; inset: 0; border-radius: 8px; overflow: hidden; z-index: 0; }
 .bar-fill { height: 100%; background: var(--bar); border-radius: 8px; }
@@ -393,7 +409,7 @@ h3.card-title { font-size: 15px; }
 .recent-title { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recent-meta { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .visit { border-bottom: 1px solid var(--line-soft); }
-/* „Weitere anzeigen“: Die Liste behält die Höhe von fünf Besuchen und lässt sich darin scrollen, damit die
+/* „Mehr anzeigen“: Die Liste behält die Höhe von fünf Besuchen und lässt sich darin scrollen, damit die
    Karten daneben nicht springen. Einspaltig (schmal) wächst sie stattdessen nach unten. */
 @media (min-width: 901px) { .visit-list.is-more { max-height: 292px; overflow-y: auto; scrollbar-width: thin; } }
 .visit:last-child { border-bottom: 0; }
@@ -595,6 +611,8 @@ tr:hover .row-ext, .row-ext:focus-visible { opacity: 1; }
 @media (hover: none) { .row-ext { opacity: .7; } }
 .pill-readonly { background: var(--ink-100); color: var(--ink); font-size: 13px; padding: 6px 12px; }
 .topbar-actions .pill-readonly { flex: 0 0 auto; width: auto; justify-self: start; }
+/* Teilen-Link auf dem Handy: „Nur lesen“ rechts neben der Domain (space-between der .topbar); passt es nicht daneben (lange Domain), steht es linksbündig darunter. */
+@media (max-width: 900px) { .topbar-actions.topbar-readonly { width: auto; display: flex; } }
 
 /* ---------- Ziele ---------- */
 .goal-table th.num, .goal-table td.num { text-align: right; }

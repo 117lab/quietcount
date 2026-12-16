@@ -684,6 +684,30 @@ $searchEvents = [
     QcSeed::event('pageview', '2024-04-02 11:01:00', 'su-2', 'suv-2', '/preise'),
     QcSeed::event('pageview', '2024-04-02 12:00:00', 'su-3', 'suv-3', '/blog'),
 ];
+$T->eq(array_map(function ($n) { $d = analytics_geo_display_country($n); return $d['code'] . ' ' . $d['name']; }, ['Hong Kong', 'Viet Nam', 'Czechia', 'Türkiye', 'Russian Federation', 'Germany']),
+    ['HK Hongkong', 'VN Vietnam', 'CZ Tschechien', 'TR Türkei', 'RU Russland', 'DE Deutschland'], 'Länder: Schreibweisen des Städte-Dienstes bekommen Code, Flagge und deutschen Namen');
+$cityEvents = [];
+for ($ci = 1; $ci <= 30; $ci++) $cityEvents[] = QcSeed::event('pageview', '2024-04-02 ' . sprintf('%02d', 8 + intdiv($ci, 4)) . ':' . sprintf('%02d', ($ci % 4) * 10) . ':00', 'ci-' . $ci, 'civ-' . $ci, '/', ['geo' => ['country' => 'Germany', 'region' => '', 'city' => 'Stadt ' . $ci]]);
+$cityTop = analytics_build_stats($cityEvents, strtotime('2024-04-02 00:00:00 Europe/Berlin'), strtotime('2024-04-02 00:00:00 Europe/Berlin') + 86399, false, 'Europe/Berlin', 'hour')['tops']['cities'] ?? [];
+$countryEvents = [];
+$countryNames = ['Germany', 'Austria', 'Switzerland', 'France', 'Italy', 'Spain', 'Netherlands', 'Belgium', 'Poland', 'Denmark', 'Sweden', 'Norway', 'Finland', 'Portugal', 'Ireland', 'Greece', 'Czechia', 'Hungary', 'Romania', 'Croatia', 'Slovenia', 'Slovakia', 'Bulgaria', 'Estonia', 'Latvia', 'Lithuania', 'Luxembourg', 'Malta', 'Iceland', 'Japan'];
+foreach ($countryNames as $ci => $cn) $countryEvents[] = QcSeed::event('pageview', '2024-04-02 ' . sprintf('%02d', 8 + intdiv($ci, 4)) . ':' . sprintf('%02d', ($ci % 4) * 10) . ':00', 'co-' . $ci, 'cov-' . $ci, '/', ['geo' => ['country' => $cn, 'region' => '', 'city' => '']]);
+$countryTop = analytics_build_stats($countryEvents, strtotime('2024-04-02 00:00:00 Europe/Berlin'), strtotime('2024-04-02 00:00:00 Europe/Berlin') + 86399, false, 'Europe/Berlin', 'hour')['tops']['countries'] ?? [];
+$T->eq(count($cityTop), 25, 'Städte: Bis zu 25 Städte für „Mehr anzeigen“, die Karte zeigt zuerst acht');
+$techEvents = [];
+for ($ti = 1; $ti <= 30; $ti++) $techEvents[] = QcSeed::event('pageview', '2024-04-02 ' . sprintf('%02d', 8 + intdiv($ti, 4)) . ':' . sprintf('%02d', ($ti % 4) * 10) . ':00', 'te-' . $ti, 'tev-' . $ti, '/', ['browser' => 'Browser ' . $ti, 'os' => 'System ' . $ti, 'client' => ['language' => 'x' . $ti]]);
+$techTops = analytics_build_stats($techEvents, strtotime('2024-04-02 00:00:00 Europe/Berlin'), strtotime('2024-04-02 00:00:00 Europe/Berlin') + 86399, false, 'Europe/Berlin', 'hour')['tops'];
+$T->eq([count($techTops['browsers'] ?? []), count($techTops['os'] ?? []), count($techTops['languages'] ?? [])], [25, 25, 25], 'Publikum: Browser, Betriebssysteme und Sprachen liefern bis zu 25 für „Mehr anzeigen“');
+$T->eq([count($countryTop), isset($countryTop[0]['code'])], [25, true], 'Länder: Bis zu 25 Länder mit Ländercode (für Flagge und Auge), die Karte zeigt zuerst acht');
+$listEvents = [];
+for ($li = 1; $li <= 30; $li++) {
+    $lt = '2024-04-02 ' . sprintf('%02d', 8 + intdiv($li, 4)) . ':' . sprintf('%02d', ($li % 4) * 10) . ':00';
+    $listEvents[] = QcSeed::event('pageview', $lt, 'li-' . $li, 'liv-' . $li, '/seite-' . $li, ['search' => 'begriff ' . $li]);
+    $listEvents[] = QcSeed::event('pageview', $lt, 'lf-' . $li, 'lfv-' . $li, '/fehlt-' . $li, ['event' => ['name' => '404', 'category' => '404']]);
+}
+$listTops = analytics_build_stats($listEvents, strtotime('2024-04-02 00:00:00 Europe/Berlin'), strtotime('2024-04-02 00:00:00 Europe/Berlin') + 86399, false, 'Europe/Berlin', 'hour')['tops'];
+$T->eq(array_map(function ($k) use ($listTops) { return count($listTops[$k] ?? []); }, ['pages', 'entry_pages', 'exit_pages', 'not_found', 'searches']), [25, 25, 25, 25, 25],
+    'Inhalte: Seiten, Einstieg, Ausstieg, 404 und Suche liefern bis zu 25 für „Mehr anzeigen“, die Karten zeigen zuerst acht');
 $searchFrom = strtotime('2024-04-02 00:00:00 Europe/Berlin');
 $searchStats = analytics_build_stats($searchEvents, $searchFrom, $searchFrom + 86399, false, 'Europe/Berlin', 'hour');
 $T->eq([qc_top($searchStats, 'searches'), $searchStats['tops']['search_total'] ?? null], [['preise' => 2, 'kontakt' => 1], 3], 'Suche: Je Besuch einmal gezählt, auch ältere Einträge mit gespeichertem Query-String');
@@ -863,12 +887,17 @@ preg_match('/name="csrf" value="([a-f0-9]+)"/', $page->body, $m);
 $T->ok(strpos($page->body, 'data-respect-dnt=&quot;0&quot;') !== false, 'Tracking-Code: data-respect-dnt="0", wenn Do-Not-Track abgeschaltet ist');
 $T->ok(strpos($page->body, 'name="ignore_silent" checked') !== false, 'Integration: „Besuche ohne Lebenszeichen nicht zählen“ ist ab Werk an');
 $T->ok(strpos($page->body, 'name="site_search" checked') !== false, 'Integration: „Suchbegriffe erfassen“ ist ab Werk an');
+$dashSearch = $user->get("$base/dashboard")->body;
+$T->ok(strpos($dashSearch, 'id="searchTable"') !== false && strpos($dashSearch, '<div class="grid grid-2">') !== false, 'Dashboard: Mit eingeschalteter Suche stehen 404- und Suchkarte nebeneinander');
+$T->eq(array_map(function ($id) use ($dashSearch) { return strpos($dashSearch, 'id="' . $id . '" class="card-action"') !== false; }, ['countryMore', 'cityMore', 'browserMore', 'osMore', 'languageMore', 'pageMore', 'entryMore', 'exitMore', 'notFoundMore', 'searchMore']), array_fill(0, 10, true), 'Dashboard: Länder, Städte, Browser, Betriebssysteme, Sprachen, Seiten, 404 und Suche haben „Mehr anzeigen“');
 $T->ok(strpos($page->body, '<details class="settings-advanced">') !== false && strpos($page->body, 'name="track_query"') > strpos($page->body, 'class="settings-advanced"'), 'Integration: Anker, Query-Strings und Subdomains liegen zugeklappt unter „Erweitert“');
 $r = $user->post("$base/integration", ['action' => 'save_config', 'csrf' => $m[1] ?? '', 'project_domain' => 'example.com', 'timezone' => 'Europe/Berlin', 'default_days' => '30', 'retention' => '0']);
 clearstatcache();
 $saved = (string)file_get_contents($app . '/config.php');
 $T->ok(strpos($saved, 'const IGNORE_SILENT_VISITS = false;') !== false, 'Einstellungen speichern: Häkchen „Besuche ohne Lebenszeichen nicht zählen“ abwählbar');
 $T->ok(strpos($saved, 'const SITE_SEARCH = false;') !== false, 'Einstellungen speichern: Häkchen „Suchbegriffe erfassen“ abwählbar');
+$dashNoSearch = $user->get("$base/dashboard")->body;
+$T->eq([strpos($dashNoSearch, 'id="searchTable"') !== false, strpos($dashNoSearch, 'id="notFoundTable"') !== false, strpos($dashNoSearch, '<div class="grid">') !== false], [false, true, true], 'Dashboard: Ist die Suche aus, fehlt die Suchkarte und die 404-Karte nutzt die volle Breite');
 $T->eq([$dirSet, strpos($saved, 'const DATA_DIR = ' . var_export($customData, true) . ';') !== false, strpos($saved, "const BACKUP_DIR = __DIR__ . '/backup';") !== false, strpos($saved, 'const RESPECT_DO_NOT_TRACK = false;') !== false, strpos($saved, 'const DASHBOARD_DEFAULT_DAYS = 30;') !== false],
     [1, true, true, true, true], 'Einstellungen speichern: Eigener Datenordner und von Hand gesetzte Werte bleiben erhalten');
 $T->eq(count(glob($app . '/backup/config-backup-*.php') ?: []), 10, 'nur die zehn neuesten Config-Backups bleiben');

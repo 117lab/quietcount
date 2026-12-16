@@ -165,7 +165,7 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
           <button id="createBackup" class="btn" type="button"><i class="bi bi-archive"></i> Backup</button>
         </div>
         <?php else: ?>
-        <div class="topbar-actions"><span class="pill pill-readonly"><i class="bi bi-eye"></i> Nur lesen</span></div>
+        <div class="topbar-actions topbar-readonly"><span class="pill pill-readonly"><i class="bi bi-eye"></i> Nur lesen</span></div>
         <?php endif; ?>
       </header>
 
@@ -219,7 +219,7 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
 
       <section id="overview" class="kpi-grid">
         <article class="metric-card"><span class="metric-label">Besucher</span><span id="kpiVisitors" class="metric-value">-</span><span class="metric-note">unterschiedliche Personen</span></article>
-        <article class="metric-card"><span class="metric-label">Besuche</span><span id="kpiSessions" class="metric-value">-</span><span class="metric-note">ohne Pause über 30 Minuten</span></article>
+        <article class="metric-card"><span class="metric-label">Besuche</span><span id="kpiSessions" class="metric-value">-</span><span class="metric-note">Aufenthalte auf der Website</span></article>
         <article class="metric-card"><span class="metric-label">Seitenaufrufe</span><span id="kpiPageviews" class="metric-value">-</span><span class="metric-note">insgesamt geöffnete Seiten</span></article>
         <article class="metric-card is-live"><span class="metric-label"><span class="live-dot"></span>Live</span><span id="kpiLive" class="metric-value">-</span><span class="metric-note">aktive Besucher</span></article>
       </section>
@@ -231,7 +231,7 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
       </section>
 
       <section id="traffic" class="card">
-        <div class="card-header"><h2 class="card-title">Traffic-Verlauf</h2><span class="card-header-end"><span id="trafficSubtitle" class="card-subtitle">Seitenaufrufe pro Tag</span><button type="button" id="noteAdd" class="card-action" aria-controls="noteForm" aria-expanded="false" hidden>Notiz hinzufügen</button></span></div>
+        <div class="card-header"><h2 class="card-title" id="trafficTitle">Traffic pro Tag</h2><button type="button" id="noteAdd" class="card-action card-action-add" aria-controls="noteForm" aria-expanded="false" hidden>Notiz hinzufügen</button></div>
         <div id="trafficChart" class="chart"></div>
         <form id="noteForm" class="note-form" autocomplete="off" hidden>
           <label class="note-field note-date"><span>Tag</span><input id="noteDate" class="date-control" type="date" required></label>
@@ -248,7 +248,7 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
           <div class="donut-layout"><div id="sourceDonut" class="donut" data-unit="Besuche"></div><div id="sourceLegend" class="legend-wrap"></div></div>
         </section>
         <section class="card">
-          <div class="card-header"><h2 class="card-title">Letzte Besuche</h2><button type="button" id="recentMore" class="card-action" aria-controls="recentList" aria-expanded="false" hidden>Weitere anzeigen</button></div>
+          <div class="card-header"><h2 class="card-title">Letzte Besuche</h2><button type="button" id="recentMore" class="card-action" aria-controls="recentList" aria-expanded="false" hidden>Mehr anzeigen</button></div>
           <div id="recentList"></div>
         </section>
       </div>
@@ -266,25 +266,29 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
       <section id="audience" class="section">
         <h2 class="section-label">Publikum</h2>
         <div class="grid grid-3">
-          <article class="card"><div class="card-header"><h3 class="card-title">Länder</h3></div><div id="countryBars"></div></article>
-          <article class="card"><div class="card-header"><h3 class="card-title">Städte</h3></div><div id="cityBars"></div></article>
+          <article class="card"><div class="card-header"><h3 class="card-title">Länder</h3><button type="button" id="countryMore" class="card-action" aria-controls="countryBars" aria-expanded="false" hidden>Mehr anzeigen</button></div><div id="countryBars"></div></article>
+          <article class="card"><div class="card-header"><h3 class="card-title">Städte</h3><button type="button" id="cityMore" class="card-action" aria-controls="cityBars" aria-expanded="false" hidden>Mehr anzeigen</button></div><div id="cityBars"></div></article>
           <article class="card card-donut"><div class="card-header"><h3 class="card-title">Geräte</h3></div><div class="donut-layout donut-stack"><div id="deviceDonut" class="donut" data-unit="Besuche"></div><div id="deviceLegend" class="legend-wrap"></div></div></article>
-          <article class="card"><div class="card-header"><h3 class="card-title">Browser</h3></div><div id="browserBars"></div></article>
-          <article class="card"><div class="card-header"><h3 class="card-title">Betriebssysteme</h3></div><div id="osBars"></div></article>
-          <article class="card"><div class="card-header"><h3 class="card-title">Sprachen</h3></div><div id="languageBars"></div></article>
+          <article class="card"><div class="card-header"><h3 class="card-title">Browser</h3><button type="button" id="browserMore" class="card-action" aria-controls="browserBars" aria-expanded="false" hidden>Mehr anzeigen</button></div><div id="browserBars"></div></article>
+          <article class="card"><div class="card-header"><h3 class="card-title">Betriebssysteme</h3><button type="button" id="osMore" class="card-action" aria-controls="osBars" aria-expanded="false" hidden>Mehr anzeigen</button></div><div id="osBars"></div></article>
+          <article class="card"><div class="card-header"><h3 class="card-title">Sprachen</h3><button type="button" id="languageMore" class="card-action" aria-controls="languageBars" aria-expanded="false" hidden>Mehr anzeigen</button></div><div id="languageBars"></div></article>
         </div>
       </section>
 
       <section id="content" class="section">
         <h2 class="section-label">Inhalte</h2>
         <div class="grid grid-3">
-          <article class="card"><div class="card-header"><h3 class="card-title">Top-Seiten</h3></div><div id="pageTable"></div></article>
-          <article class="card"><div class="card-header"><h3 class="card-title">Einstiegsseiten</h3></div><div id="entryTable"></div></article>
-          <article class="card"><div class="card-header"><h3 class="card-title">Ausstiegsseiten</h3></div><div id="exitTable"></div></article>
+          <article class="card"><div class="card-header"><h3 class="card-title">Top-Seiten</h3><button type="button" id="pageMore" class="card-action" aria-controls="pageTable" aria-expanded="false" hidden>Mehr anzeigen</button></div><div id="pageTable"></div></article>
+          <article class="card"><div class="card-header"><h3 class="card-title">Einstiegsseiten</h3><button type="button" id="entryMore" class="card-action" aria-controls="entryTable" aria-expanded="false" hidden>Mehr anzeigen</button></div><div id="entryTable"></div></article>
+          <article class="card"><div class="card-header"><h3 class="card-title">Ausstiegsseiten</h3><button type="button" id="exitMore" class="card-action" aria-controls="exitTable" aria-expanded="false" hidden>Mehr anzeigen</button></div><div id="exitTable"></div></article>
         </div>
-        <div class="grid grid-2">
-          <article class="card nf-card"><div class="card-header"><h3 class="card-title">Nicht gefundene Seiten (404)</h3><span class="card-subtitle">Kaputte Links und vertippte Adressen</span></div><div id="notFoundTable"></div></article>
-          <article class="card"><div class="card-header"><h3 class="card-title">Suche auf der Website</h3><span class="card-subtitle">Wonach Besucher suchen</span></div><div id="searchTable"></div></article>
+        <?php // Ist „Suchbegriffe erfassen“ aus, fällt die Suchkarte weg und die 404-Karte nutzt die volle Breite. ?>
+        <?php $siteSearch = analytics_site_search_enabled(); ?>
+        <div class="grid<?php echo $siteSearch ? ' grid-2' : ''; ?>">
+          <article class="card nf-card"><div class="card-header"><h3 class="card-title">Nicht gefunden (404)</h3><button type="button" id="notFoundMore" class="card-action" aria-controls="notFoundTable" aria-expanded="false" hidden>Mehr anzeigen</button></div><div id="notFoundTable"></div></article>
+          <?php if ($siteSearch): ?>
+          <article class="card"><div class="card-header"><h3 class="card-title">Suche auf der Website</h3><button type="button" id="searchMore" class="card-action" aria-controls="searchTable" aria-expanded="false" hidden>Mehr anzeigen</button></div><div id="searchTable"></div></article>
+          <?php endif; ?>
         </div>
       </section>
 
