@@ -63,7 +63,7 @@ $sections = [
     ['id' => 'marketing', 'icon' => 'bi-megaphone', 'title' => 'Marketing und Quellen', 'terms' => [
         ['Quellen', 'Woher ein Besuch kam, zusammengefasst: <strong>Direkt</strong> (Adresse eingetippt, Lesezeichen, App ohne Verweis), <strong>Suchmaschine</strong>, <strong>Social Media</strong>, <strong>E-Mail</strong> (z. B. Newsletter), <strong>Referral</strong> (Link auf einer anderen Website) und <strong>Kampagne</strong> (UTM-Parameter ohne bekannte Quelle).'],
         ['Referrer', 'Die genaue Website, von der ein Besucher kam, z. B. <code>google.com</code> oder <code>instagram.com</code>. Unterseiten der eigenen Domain zählen nicht als Referrer.'],
-        ['UTM-Parameter', 'Zusätze an Links für eigene Kampagnen, z. B. <code>?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=fruehling</code>. Daraus entstehen die Karten „UTM-Quellen“, „UTM-Medium“ und „Kampagnen“. Die Parameter selbst werden nicht als Teil der Adresse gespeichert.'],
+        ['UTM-Parameter', 'Zusätze an Links für eigene Kampagnen, z. B. <code>?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=fruehling</code>. Daraus entstehen die Karten „UTM-Quellen“, „UTM-Medium“ und „Kampagnen“. Die Parameter selbst werden nicht als Teil der Adresse gespeichert. Wie alle Karten dieses Bereichs zeigen sie die acht häufigsten, mit „Mehr anzeigen“ oben rechts bis zu 25.'],
     ]],
     ['id' => 'performance', 'icon' => 'bi-lightning-charge', 'title' => 'Performance', 'terms' => [
         ['Core-Web-Vitals-nahe Messwerte', 'Ladezeiten, gemessen in echten Browsern der Besucher. Bewertet wie bei Google: <strong>gut</strong>, <strong>prüfen</strong> oder <strong>kritisch</strong>.'],
@@ -76,7 +76,7 @@ $sections = [
     ]],
     ['id' => 'events', 'icon' => 'bi-bullseye', 'title' => 'Events, Links und Fehler', 'terms' => [
         ['Events', 'Alle gezählten Aktionen: Klicks, Formulare und Link-Klicks zusammen.'],
-        ['Events &amp; Klicks', 'Klicks auf Buttons und Links innerhalb der Website sowie abgeschickte Formulare. Eigene Namen per <code>data-track-event="Name"</code> am Element.'],
+        ['Events &amp; Klicks', 'Klicks auf Buttons und Links innerhalb der Website sowie abgeschickte Formulare. Eigene Namen per <code>data-track-event="Name"</code> am Element. Wie die übrigen Listen dieses Bereichs zeigt die Karte die acht häufigsten, mit „Mehr anzeigen“ oben rechts bis zu 25.'],
         ['Ausgehende Links', 'Klicks auf Links zu anderen Websites, ohne Parameter gespeichert.'],
         ['Downloads', 'Klicks auf Dateien wie PDF, ZIP oder Office-Dokumente und auf Links mit <code>download</code>-Attribut.'],
         ['E-Mail &amp; Telefon', 'Klicks auf <code>mailto:</code>- und <code>tel:</code>-Links.'],

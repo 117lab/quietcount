@@ -708,6 +708,17 @@ for ($li = 1; $li <= 30; $li++) {
 $listTops = analytics_build_stats($listEvents, strtotime('2024-04-02 00:00:00 Europe/Berlin'), strtotime('2024-04-02 00:00:00 Europe/Berlin') + 86399, false, 'Europe/Berlin', 'hour')['tops'];
 $T->eq(array_map(function ($k) use ($listTops) { return count($listTops[$k] ?? []); }, ['pages', 'entry_pages', 'exit_pages', 'not_found', 'searches']), [25, 25, 25, 25, 25],
     'Inhalte: Seiten, Einstieg, Ausstieg, 404 und Suche liefern bis zu 25 für „Mehr anzeigen“, die Karten zeigen zuerst acht');
+$mktEvents = [];
+for ($li = 1; $li <= 30; $li++) {
+    $lt = '2024-04-03 ' . sprintf('%02d', 8 + intdiv($li, 4)) . ':' . sprintf('%02d', ($li % 4) * 10) . ':00';
+    $mktEvents[] = QcSeed::event('pageview', $lt, 'mk-' . $li, 'mkv-' . $li, '/', ['referrer' => 'https://quelle-' . $li . '.de/', 'referrer_domain' => 'quelle-' . $li . '.de', 'source_type' => 'Referral', 'source_name' => 'quelle-' . $li . '.de',
+        'utm' => ['source' => 'quelle' . $li, 'medium' => 'medium' . $li, 'campaign' => 'kampagne' . $li, 'term' => '', 'content' => '']]);
+    $mktEvents[] = QcSeed::event('click', $lt, 'mk-' . $li, 'mkv-' . $li, '/', ['event' => ['name' => 'Knopf ' . $li, 'category' => '', 'label' => '', 'value' => null]]);
+    $mktEvents[] = QcSeed::event('error', $lt, 'mk-' . $li, 'mkv-' . $li, '/', ['error' => ['message' => 'Fehler ' . $li, 'source' => '', 'line' => null, 'column' => null]]);
+}
+$mktTops = analytics_build_stats($mktEvents, strtotime('2024-04-03 00:00:00 Europe/Berlin'), strtotime('2024-04-03 00:00:00 Europe/Berlin') + 86399, false, 'Europe/Berlin', 'hour')['tops'];
+$T->eq(array_map(function ($k) use ($mktTops) { return count($mktTops[$k] ?? []); }, ['referrers', 'utm_sources', 'utm_mediums', 'utm_campaigns', 'events', 'errors']), [25, 25, 25, 25, 25, 25],
+    'Marketing und Events: Referrer, UTM, Kampagnen, Events und Fehler liefern bis zu 25 für „Mehr anzeigen“');
 $searchFrom = strtotime('2024-04-02 00:00:00 Europe/Berlin');
 $searchStats = analytics_build_stats($searchEvents, $searchFrom, $searchFrom + 86399, false, 'Europe/Berlin', 'hour');
 $T->eq([qc_top($searchStats, 'searches'), $searchStats['tops']['search_total'] ?? null], [['preise' => 2, 'kontakt' => 1], 3], 'Suche: Je Besuch einmal gezählt, auch ältere Einträge mit gespeichertem Query-String');
@@ -889,7 +900,7 @@ $T->ok(strpos($page->body, 'name="ignore_silent" checked') !== false, 'Integrati
 $T->ok(strpos($page->body, 'name="site_search" checked') !== false, 'Integration: „Suchbegriffe erfassen“ ist ab Werk an');
 $dashSearch = $user->get("$base/dashboard")->body;
 $T->ok(strpos($dashSearch, 'id="searchTable"') !== false && strpos($dashSearch, '<div class="grid grid-2">') !== false, 'Dashboard: Mit eingeschalteter Suche stehen 404- und Suchkarte nebeneinander');
-$T->eq(array_map(function ($id) use ($dashSearch) { return strpos($dashSearch, 'id="' . $id . '" class="card-action"') !== false; }, ['countryMore', 'cityMore', 'browserMore', 'osMore', 'languageMore', 'pageMore', 'entryMore', 'exitMore', 'notFoundMore', 'searchMore']), array_fill(0, 10, true), 'Dashboard: Länder, Städte, Browser, Betriebssysteme, Sprachen, Seiten, 404 und Suche haben „Mehr anzeigen“');
+$T->eq(array_map(function ($id) use ($dashSearch) { return strpos($dashSearch, 'id="' . $id . '" class="card-action"') !== false; }, ['countryMore', 'cityMore', 'browserMore', 'osMore', 'languageMore', 'pageMore', 'entryMore', 'exitMore', 'notFoundMore', 'searchMore', 'referrerMore', 'utmSourceMore', 'utmMediumMore', 'utmCampaignMore', 'eventMore', 'errorMore', 'outboundMore', 'downloadMore', 'contactMore']), array_fill(0, 19, true), 'Dashboard: Alle Listen von Ländern bis „E-Mail & Telefon“ haben „Mehr anzeigen“');
 $T->ok(strpos($page->body, '<details class="settings-advanced">') !== false && strpos($page->body, 'name="track_query"') > strpos($page->body, 'class="settings-advanced"'), 'Integration: Anker, Query-Strings und Subdomains liegen zugeklappt unter „Erweitert“');
 $r = $user->post("$base/integration", ['action' => 'save_config', 'csrf' => $m[1] ?? '', 'project_domain' => 'example.com', 'timezone' => 'Europe/Berlin', 'default_days' => '30', 'retention' => '0']);
 clearstatcache();

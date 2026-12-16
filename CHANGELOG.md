@@ -1,5 +1,9 @@
 # Änderungen
 
+## 2.7.1
+
+- Dashboard: „Mehr anzeigen“ jetzt auch bei Referrer, UTM-Quellen, UTM-Medium, Kampagnen, Events & Klicks, Fehler, ausgehenden Links, Downloads und E-Mail & Telefon. Auch diese Karten zeigen zuerst die acht häufigsten Einträge, aufgeklappt bis zu 25.
+
 ## 2.7.0
 
 - Dashboard: Länder, Städte, Browser, Betriebssysteme, Sprachen, Top-Seiten, Einstiegs- und Ausstiegsseiten, „Nicht gefunden (404)“ und „Suche auf der Website“ zeigen zuerst die acht häufigsten Einträge. Mit „Mehr anzeigen“ oben rechts sind es bis zu 25, die Liste scrollt dann in ihrer Karte.

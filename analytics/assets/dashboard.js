@@ -384,7 +384,7 @@
     setDelta('kpiLoad', data.kpis.avg_load_time, g('avg_load_time'), {label: pl, needBoth: true, lowerIsBetter: true, format: ms});
 
     var genAt = data.generated_at ? new Date(data.generated_at) : null;
-    setText('lastUpdated', genAt ? 'Stand: ' + genAt.toLocaleString('de-DE') : '-');
+    setText('lastUpdated', genAt ? 'Stand: ' + genAt.toLocaleString('de-DE', {day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit'}) : '-');
 
     renderLine('trafficChart',   data.series || [], data.series_granularity || 'day', data.notes || []);
     renderNotes(data);
@@ -407,15 +407,15 @@
     renderMoreTable('pageTable',  data.tops.pages       || [], ['Seite','Aufrufe'], null, true);
     renderMoreTable('entryTable', data.tops.entry_pages || [], ['Einstieg','Besuche'], null, true);
     renderMoreTable('exitTable',  data.tops.exit_pages  || [], ['Ausstieg','Besuche'], null, true);
-    renderIconBars('referrerTable', data.tops.referrers || [], 'referrer', 'Keine externen Referrer-Domains erfasst');
-    renderIconBars('utmSourceTable', data.tops.utm_sources || [], 'utm');
-    renderIconBars('utmMediumTable', data.tops.utm_mediums || [], 'medium');
-    renderIconBars('utmCampaignTable', data.tops.utm_campaigns || [], 'campaign');
-    renderTable('eventTable',    data.tops.events       || [], ['Event','Anzahl']);
-    renderTable('errorTable',    data.tops.errors       || [], ['Fehler','Anzahl']);
-    renderTable('outboundTable', data.tops.outbound     || [], ['Website','Klicks'], 'Noch keine Klicks auf Links zu anderen Websites');
-    renderTable('downloadTable', data.tops.downloads    || [], ['Datei','Klicks'], 'Noch keine Downloads');
-    renderTable('contactTable',  data.tops.contacts     || [], ['Kontakt','Klicks'], 'Noch keine Klicks auf E-Mail- oder Telefon-Links');
+    renderMoreIconBars('referrerTable', data.tops.referrers || [], 'referrer', 'Keine externen Referrer-Domains erfasst');
+    renderMoreIconBars('utmSourceTable', data.tops.utm_sources || [], 'utm');
+    renderMoreIconBars('utmMediumTable', data.tops.utm_mediums || [], 'medium');
+    renderMoreIconBars('utmCampaignTable', data.tops.utm_campaigns || [], 'campaign');
+    renderMoreTable('eventTable',    data.tops.events       || [], ['Event','Anzahl']);
+    renderMoreTable('errorTable',    data.tops.errors       || [], ['Fehler','Anzahl']);
+    renderMoreTable('outboundTable', data.tops.outbound     || [], ['Website','Klicks'], 'Noch keine Klicks auf Links zu anderen Websites');
+    renderMoreTable('downloadTable', data.tops.downloads    || [], ['Datei','Klicks'], 'Noch keine Downloads');
+    renderMoreTable('contactTable',  data.tops.contacts     || [], ['Kontakt','Klicks'], 'Noch keine Klicks auf E-Mail- oder Telefon-Links');
     renderMore('notFoundTable', data.tops.not_found || [], renderNotFound);
     // Die Karte fehlt, wenn „Suchbegriffe erfassen“ aus ist (dann tut renderMore nichts).
     renderMoreTable('searchTable', data.tops.searches || [], ['Suchbegriff','Suchen'], 'Noch keine Suchen erfasst');
@@ -481,7 +481,7 @@
         return m ? m[1] : String(value || '').slice(-5);
       }
       var parts = String(value || '').split('-');
-      if (parts.length === 3) return String(Number(parts[2])) + '.' + String(Number(parts[1])) + '.';
+      if (parts.length === 3) return parts[2] + '.' + parts[1] + '.';
       return String(value || '').slice(5);
     }
     var labs = '';
@@ -497,7 +497,7 @@
       if (item && item.tooltip_label) return String(item.tooltip_label);
       if (granularity === 'hour') return String(value || '');
       var parts = String(value || '').split('-');
-      if (parts.length === 3) return String(Number(parts[2])) + '.' + String(Number(parts[1])) + '.' + parts[0];
+      if (parts.length === 3) return parts[2] + '.' + parts[1] + '.' + parts[0];
       return String(value || '');
     }
     var hover = '';
@@ -557,7 +557,7 @@
     list.hidden = !notes.length;
     list.innerHTML = notes.map(function (nt) {
       var p = String(nt.date).split('-');
-      var day = p.length === 3 ? Number(p[2]) + '.' + Number(p[1]) + '.' + p[0] : nt.date;
+      var day = p.length === 3 ? p[2] + '.' + p[1] + '.' + p[0] : nt.date;
       return '<li class="note-item"><span class="note-day">' + escapeHtml(day) + '</span><span class="note-body">' + escapeHtml(nt.text) + '</span>' +
         (editable ? '<button type="button" class="note-del" data-note-id="' + escapeHtml(nt.id) + '" aria-label="Notiz vom ' + escapeHtml(day) + ' löschen">Löschen</button>' : '') + '</li>';
     }).join('');
@@ -649,12 +649,14 @@
     }).join('') + '</div>';
   }
 
-  // Länder, Städte, Browser, Betriebssysteme, Sprachen, Seiten, 404 und Suche: Die acht größten, „Mehr anzeigen“ oben rechts zeigt alle gelieferten (bis zu 25).
+  // Länder, Städte, Browser, Betriebssysteme, Sprachen, Seiten, 404, Suche, Marketing, Events und Fehler: Die acht größten, „Mehr anzeigen“ oben rechts zeigt alle gelieferten (bis zu 25).
   // Aufgeklappt scrollt die Liste, statt die Karte zu verlängern (auf dem Handy wächst sie).
   // Wie bei „Letzte Besuche“ bleiben die Wahl und die Stelle in der Liste beim Neuladen erhalten.
   var MORE_LISTS = {countryBars: 'countryMore', cityBars: 'cityMore', browserBars: 'browserMore', osBars: 'osMore',
     languageBars: 'languageMore', pageTable: 'pageMore', entryTable: 'entryMore',
-    exitTable: 'exitMore', notFoundTable: 'notFoundMore', searchTable: 'searchMore'};
+    exitTable: 'exitMore', notFoundTable: 'notFoundMore', searchTable: 'searchMore',
+    referrerTable: 'referrerMore', utmSourceTable: 'utmSourceMore', utmMediumTable: 'utmMediumMore', utmCampaignTable: 'utmCampaignMore',
+    eventTable: 'eventMore', errorTable: 'errorMore', outboundTable: 'outboundMore', downloadTable: 'downloadMore', contactTable: 'contactMore'};
   var moreShown = 8, moreState = {};
   Object.keys(MORE_LISTS).forEach(function (id) { moreState[id] = {more: false, items: [], draw: null}; });
 
@@ -686,6 +688,7 @@
   }
 
   function renderMoreBars(id, items) { renderMore(id, items, function (list) { renderBars(id, list); }); }
+  function renderMoreIconBars(id, items, variant, emptyText) { renderMore(id, items, function (list) { renderIconBars(id, list, variant, emptyText); }); }
 
   function initMoreLists() {
     Object.keys(MORE_LISTS).forEach(function (id) {

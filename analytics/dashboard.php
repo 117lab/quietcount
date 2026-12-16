@@ -295,10 +295,10 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
       <section id="marketing" class="section">
         <h2 class="section-label">Marketing</h2>
         <div class="grid grid-2">
-          <article class="card"><div class="card-header"><h3 class="card-title">Referrer</h3></div><div id="referrerTable"></div></article>
-          <article class="card"><div class="card-header"><h3 class="card-title">UTM-Quellen</h3></div><div id="utmSourceTable"></div></article>
-          <article class="card"><div class="card-header"><h3 class="card-title">UTM-Medium</h3></div><div id="utmMediumTable"></div></article>
-          <article class="card"><div class="card-header"><h3 class="card-title">Kampagnen</h3></div><div id="utmCampaignTable"></div></article>
+          <article class="card"><div class="card-header"><h3 class="card-title">Referrer</h3><button type="button" id="referrerMore" class="card-action" aria-controls="referrerTable" aria-expanded="false" hidden>Mehr anzeigen</button></div><div id="referrerTable"></div></article>
+          <article class="card"><div class="card-header"><h3 class="card-title">UTM-Quellen</h3><button type="button" id="utmSourceMore" class="card-action" aria-controls="utmSourceTable" aria-expanded="false" hidden>Mehr anzeigen</button></div><div id="utmSourceTable"></div></article>
+          <article class="card"><div class="card-header"><h3 class="card-title">UTM-Medium</h3><button type="button" id="utmMediumMore" class="card-action" aria-controls="utmMediumTable" aria-expanded="false" hidden>Mehr anzeigen</button></div><div id="utmMediumTable"></div></article>
+          <article class="card"><div class="card-header"><h3 class="card-title">Kampagnen</h3><button type="button" id="utmCampaignMore" class="card-action" aria-controls="utmCampaignTable" aria-expanded="false" hidden>Mehr anzeigen</button></div><div id="utmCampaignTable"></div></article>
         </div>
       </section>
 
@@ -326,13 +326,13 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
           <article class="metric-card"><span class="metric-label">Ø Scrolltiefe</span><span id="kpiScroll" class="metric-value">-</span></article>
         </div>
         <div class="grid grid-2">
-          <article class="card"><div class="card-header"><h3 class="card-title">Events &amp; Klicks</h3></div><div id="eventTable"></div></article>
-          <article class="card"><div class="card-header"><h3 class="card-title">Fehler</h3></div><div id="errorTable"></div></article>
+          <article class="card"><div class="card-header"><h3 class="card-title">Events &amp; Klicks</h3><button type="button" id="eventMore" class="card-action" aria-controls="eventTable" aria-expanded="false" hidden>Mehr anzeigen</button></div><div id="eventTable"></div></article>
+          <article class="card"><div class="card-header"><h3 class="card-title">Fehler</h3><button type="button" id="errorMore" class="card-action" aria-controls="errorTable" aria-expanded="false" hidden>Mehr anzeigen</button></div><div id="errorTable"></div></article>
         </div>
         <div class="grid grid-3">
-          <article class="card"><div class="card-header"><h3 class="card-title">Ausgehende Links</h3></div><div id="outboundTable"></div></article>
-          <article class="card"><div class="card-header"><h3 class="card-title">Downloads</h3></div><div id="downloadTable"></div></article>
-          <article class="card"><div class="card-header"><h3 class="card-title">E-Mail &amp; Telefon</h3></div><div id="contactTable"></div></article>
+          <article class="card"><div class="card-header"><h3 class="card-title">Ausgehende Links</h3><button type="button" id="outboundMore" class="card-action" aria-controls="outboundTable" aria-expanded="false" hidden>Mehr anzeigen</button></div><div id="outboundTable"></div></article>
+          <article class="card"><div class="card-header"><h3 class="card-title">Downloads</h3><button type="button" id="downloadMore" class="card-action" aria-controls="downloadTable" aria-expanded="false" hidden>Mehr anzeigen</button></div><div id="downloadTable"></div></article>
+          <article class="card"><div class="card-header"><h3 class="card-title">E-Mail &amp; Telefon</h3><button type="button" id="contactMore" class="card-action" aria-controls="contactTable" aria-expanded="false" hidden>Mehr anzeigen</button></div><div id="contactTable"></div></article>
         </div>
       </section>
 
