@@ -22,8 +22,9 @@ Self-hosted Web Analytics für einfachen PHP-Webspace: Keine Cookies, keine Date
 
 - **Die wichtigsten Zahlen auf einen Blick:** Besucher, Besuche, Seitenaufrufe, Live-Besucher, Verweildauer, Bounce Rate und Vergleich mit dem Vorzeitraum.
 - **Woher Besucher kommen:** Suchmaschinen, Social Media, Newsletter, andere Websites und eigene Kampagnen (UTM).
-- **Was sie ansehen:** Top-, Einstiegs- und Ausstiegsseiten, Klicks, Formulare, Downloads, E-Mail- und Telefon-Links, kaputte Links (404).
+- **Was sie ansehen:** Top-, Einstiegs- und Ausstiegsseiten, Klicks, Formulare, Downloads, E-Mail- und Telefon-Links, kaputte Links (404) und wonach in der Suche der Website gesucht wird.
 - **Ziele:** etwa Anfragen oder Anrufe zählen, mit Conversion-Rate und bester Quelle.
+- **Notizen im Verlauf:** Tage beschriften, etwa „Newsletter verschickt“, damit später klar ist, woher eine Spitze kam.
 - **Filter per Klick:** eine Seite, Quelle, ein Land oder Gerät anklicken, und das ganze Dashboard zeigt nur diese Besuche.
 - **Ladezeiten:** Web-Vitals wie LCP, CLS und INP, gemessen in echten Browsern.
 - **Teilen:** ein geheimer Link, über den Kunden oder Kollegen das Dashboard ohne Passwort ansehen.
@@ -61,7 +62,7 @@ Beide Dateien liegen unter [Releases](https://github.com/chrishoppe/quietcount-a
 Tracking-Code:
 
 ```html
-<script defer src="/analytics/tracker.js?v=2.5.0" data-site="website"></script>
+<script defer src="/analytics/tracker.js?v=2.6.0" data-site="website"></script>
 ```
 
 Alternativ kann `analytics/config.php` manuell angepasst werden.
@@ -196,6 +197,14 @@ Die Karte "Nicht gefundene Seiten (404)" unter "Inhalte" zeigt, welche Adressen 
 ```
 
 Das WordPress-Plugin setzt das Attribut auf Fehlerseiten automatisch.
+
+## Suche auf der Website
+
+Die Karte "Suche auf der Website" unter "Inhalte" zeigt, wonach Besucher in der Suche der eigenen Website suchen. Gezählt werden Adressen mit `?s=` (WordPress), `?q=`, `?search=`, `?query=` oder `?suche=`. Jeder Begriff zählt je Besuch einmal, ein Klick darauf filtert das Dashboard. Gespeichert wird nur der Suchbegriff, klein geschrieben; E-Mail-Adressen und längere Zahlenfolgen werden vorher ersetzt, die übrigen Parameter der Adresse nicht gespeichert. Abschaltbar unter Integration > "Konfiguration" ("Suchbegriffe erfassen", `SITE_SEARCH` in `config.php`). Der Textvorschlag für die Datenschutzerklärung erwähnt die Suche, solange sie eingeschaltet ist.
+
+## Notizen
+
+Mit "Notiz hinzufügen" oben rechts im Traffic-Verlauf lässt sich ein Tag beschriften, etwa "Newsletter verschickt". Ein Punkt im Diagramm markiert den Tag, der Text erscheint beim Darüberfahren und in der Liste unter dem Diagramm. Notizen liegen in `analytics/data/notes.json`, gehören zum Backup und sind nur angemeldet zu sehen, nicht über den Teilen-Link.
 
 ## Ziele
 

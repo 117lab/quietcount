@@ -223,6 +223,27 @@ code { font-family: var(--mono); font-size: .92em; background: var(--ink-100); p
 h3.card-title { font-size: 15px; }
 .card-title i { color: var(--faint); font-size: 15px; }
 .card-subtitle { font-size: 12px; color: var(--muted); }
+.card-header-end { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; }
+/* Notizen im Traffic-Verlauf */
+.traffic-note-line { stroke: var(--amber); stroke-width: 1; stroke-dasharray: 3 4; opacity: .7; pointer-events: none; }
+.traffic-note-mark { fill: var(--amber); stroke: var(--card); stroke-width: 2; pointer-events: none; }
+.traffic-tooltip-note { fill: var(--amber); font: 500 12px var(--font-sans); }
+.note-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line-soft); }
+.note-form[hidden], .note-list[hidden], .note-error[hidden] { display: none; }
+.note-field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); }
+.note-field .date-control, .note-field .form-control { height: 34px; padding: 0 10px; font-size: 13px; border-radius: 9px; }
+.note-text { flex: 1 1 260px; }
+.note-actions { display: inline-flex; gap: 8px; }
+.note-error { flex-basis: 100%; margin: 0; font-size: 12.5px; color: var(--red); }
+.note-list { list-style: none; margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 6px; }
+.note-item { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text); min-height: 28px; }
+.note-item::before { content: ""; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
+.note-day { flex: 0 0 auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.note-body { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.note-del { flex: 0 0 auto; border: 0; background: none; padding: 2px 6px; font: inherit; font-size: 12px; color: var(--faint); cursor: pointer; border-radius: 6px; }
+.note-del:hover { color: var(--red); }
+.note-del.is-confirm { color: var(--red); font-weight: 600; }
+.note-del:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .card-action { border: 0; background: none; padding: 0; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer; }
 .card-action:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 .card-action:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 4px; }
@@ -685,7 +706,7 @@ tr:hover .row-ext, .row-ext:focus-visible { opacity: 1; }
 :root[data-theme="dark"] .btn-danger:hover { filter: brightness(1.08); }
 
 /* ---------- Links, Downloads, Kontakt und 404 ---------- */
-.nf-table th.num, .nf-table td.num { text-align: right; width: 90px; }
+.nf-table th.num, .nf-table td.num { text-align: right; width: 72px; }
 .nf-table th:first-child { width: 45%; }
 .nf-src { color: var(--muted); padding-left: 16px !important; }
 @media (max-width: 640px) { .nf-table .nf-src { display: none; } .nf-table th:first-child { width: auto; } }

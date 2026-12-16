@@ -88,6 +88,9 @@ function analytics_privacy_text($domain, $returning = false) {
     $out[] = ['h' => 'Webanalyse mit QuietCount'];
     $out[] = ['p' => 'Um zu verstehen, wie unsere Website genutzt wird, und sie zu verbessern, setzen wir die Analyse-Software QuietCount ein. QuietCount läuft auf unserem eigenen Webserver; die erfassten Daten werden dort gespeichert und ' . ($geo ? 'nur für die unten beschriebene Standortabfrage an Dritte übermittelt.' : 'nicht an Dritte übermittelt.')];
     $out[] = ['p' => 'Beim Aufruf einer Seite werden erfasst: Die aufgerufene Adresse' . ($query ? '' : ' (ohne Parameter)') . ' und der Seitentitel, der Zeitpunkt, die Website, von der Sie gekommen sind (Referrer), Kampagnen-Angaben in der Adresse (utm-Parameter), Browser, Betriebssystem und Gerätetyp, Spracheinstellung und Zeitzone des Browsers, Bildschirm- und Fenstergröße, Ladezeiten, Scrolltiefe und Verweildauer, Klicks auf Links, Schaltflächen und Downloads, das Absenden von Formularen (ohne deren Inhalt) sowie technische Fehlermeldungen des Browsers.'];
+    if (analytics_config('SITE_SEARCH', true)) {
+        $out[] = ['p' => 'Wenn Sie die Suche auf unserer Website nutzen, wird der Suchbegriff gespeichert, damit wir sehen, wonach gesucht wird. E-Mail-Adressen und längere Zahlenfolgen wie Telefonnummern werden dabei vor dem Speichern entfernt.'];
+    }
     $out[] = ['p' => 'Ihre IP-Adresse wird nicht gespeichert. Sie wird beim Aufruf kurz verarbeitet, um daraus das Land zu bestimmen (mit einer Datenbank auf unserem Server, ohne Anfrage bei Dritten) und um pseudonyme Kennungen zu bilden: Aus IP-Adresse, Browserkennung und Datum entsteht mit einem geheimen Schlüssel eine Prüfsumme (Hash), mit der Seitenaufrufe zusammengefasst werden. Aus den gespeicherten Prüfsummen lässt sich die IP-Adresse nicht ablesen.'];
     if ($geo) {
         $out[] = ['p' => 'Um zusätzlich Region und Stadt zu bestimmen, wird Ihre IP-Adresse an den Dienst ' . $geoHost . ' übermittelt. Gespeichert werden nur Land, Region und Stadt, nicht die IP-Adresse.'];
@@ -191,10 +194,78 @@ function analytics_apply_retention($force = false) {
 function analytics_stats_files() {
     $dir = rtrim((string)analytics_config('DATA_DIR', __DIR__ . '/data'), '/\\');
     $files = glob($dir . '/events-????-??.ndjson') ?: [];
-    foreach ([analytics_config('EVENTS_FILE', $dir . '/events.ndjson'), analytics_config('GEO_CACHE_FILE', $dir . '/geo_cache.json'), $dir . '/retention-check.json'] as $f) {
+    foreach ([analytics_config('EVENTS_FILE', $dir . '/events.ndjson'), analytics_config('GEO_CACHE_FILE', $dir . '/geo_cache.json'), $dir . '/retention-check.json', analytics_notes_file()] as $f) {
         if (is_file((string)$f)) $files[] = (string)$f;
     }
     return array_values(array_unique($files));
+}
+
+// Notizen im Traffic-Verlauf, z. B. „Newsletter verschickt“ an einem Tag. Sie liegen in data/notes.json,
+// gehören zur Statistik (Backup, Löschen) und sind nur angemeldet zu sehen, nicht im Teilen-Link.
+const ANALYTICS_NOTES_MAX = 500;
+const ANALYTICS_NOTE_MAX_LEN = 120;
+
+function analytics_notes_file() {
+    return rtrim((string)analytics_config('DATA_DIR', __DIR__ . '/data'), '/\\') . '/notes.json';
+}
+
+// Alle Notizen, nach Datum sortiert: [['id' => 'ab12cd34', 'date' => '2026-12-16', 'text' => '...'], ...]
+function analytics_notes() {
+    $raw = @file_get_contents(analytics_notes_file());
+    $list = is_string($raw) ? json_decode($raw, true) : null;
+    if (!is_array($list)) return [];
+    $out = [];
+    foreach ($list as $n) {
+        if (!is_array($n) || !isset($n['id'], $n['date'], $n['text'])) continue;
+        if (!preg_match('/^[a-f0-9]{8,16}$/', (string)$n['id']) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$n['date'])) continue;
+        $out[] = ['id' => (string)$n['id'], 'date' => (string)$n['date'], 'text' => (string)$n['text']];
+    }
+    usort($out, function ($a, $b) { return strcmp($a['date'], $b['date']) ?: strcmp($a['id'], $b['id']); });
+    return $out;
+}
+
+// Notizen zwischen zwei Tagen (jeweils einschließlich, "YYYY-MM-DD").
+function analytics_notes_between($from, $to) {
+    return array_values(array_filter(analytics_notes(), function ($n) use ($from, $to) {
+        return $n['date'] >= $from && $n['date'] <= $to;
+    }));
+}
+
+function analytics_notes_write($notes, &$error) {
+    analytics_ensure_data_dir();
+    $file = analytics_notes_file();
+    $tmp = $file . '.tmp';
+    $json = json_encode(array_values($notes), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+    if ($json === false || @file_put_contents($tmp, $json . "\n", LOCK_EX) === false || !@rename($tmp, $file)) {
+        @unlink($tmp);
+        $error = 'Die Notiz konnte nicht gespeichert werden. Ist der Datenordner beschreibbar?';
+        return false;
+    }
+    return true;
+}
+
+// Legt eine Notiz an. Rückgabe: die neue Notiz oder null (Grund in $error).
+function analytics_note_add($date, $text, &$error) {
+    $error = '';
+    $date = trim((string)$date);
+    $text = preg_replace('/\s+/u', ' ', trim((string)preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string)$text)));
+    $dt = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+    if (!$dt || $dt->format('Y-m-d') !== $date) { $error = 'Bitte ein gültiges Datum wählen.'; return null; }
+    if ($text === '' || $text === null) { $error = 'Bitte einen Text für die Notiz eintragen.'; return null; }
+    $text = analytics_truncate($text, ANALYTICS_NOTE_MAX_LEN);
+    $notes = analytics_notes();
+    if (count($notes) >= ANALYTICS_NOTES_MAX) { $error = 'Es sind höchstens ' . ANALYTICS_NOTES_MAX . ' Notizen möglich. Bitte alte Notizen löschen.'; return null; }
+    $note = ['id' => bin2hex(random_bytes(6)), 'date' => $date, 'text' => $text];
+    $notes[] = $note;
+    return analytics_notes_write($notes, $error) ? $note : null;
+}
+
+function analytics_note_delete($id, &$error) {
+    $error = '';
+    $notes = analytics_notes();
+    $keep = array_values(array_filter($notes, function ($n) use ($id) { return $n['id'] !== (string)$id; }));
+    if (count($keep) === count($notes)) { $error = 'Diese Notiz gibt es nicht mehr. Bitte Seite neu laden.'; return false; }
+    return analytics_notes_write($keep, $error);
 }
 
 // Hat die Installation schon echte Besuche gespeichert? Demo-Daten gibt es nur, solange das nicht so ist;
@@ -924,12 +995,16 @@ function analytics_geo_db_info() {
 
 // Laendercode zu einem gespeicherten Laendernamen (fuer Flaggen im Dashboard).
 // Deutsche Ländernamen für die Anzeige. Gespeichert wird weiter der englische Name plus Ländercode.
+const ANALYTICS_COUNTRY_SHORT_NAMES = ['HK' => 'Hongkong', 'MO' => 'Macau'];
+
 function analytics_geo_country_names_de() {
     static $names = null;
     if ($names === null) {
         $names = [];
         $meta = json_decode((string)@file_get_contents(__DIR__ . '/geo/countries.json'), true);
         if (is_array($meta) && isset($meta['countries_de']) && is_array($meta['countries_de'])) $names = $meta['countries_de'];
+        // Kurze, geläufige Namen statt der amtlichen Langform.
+        foreach (ANALYTICS_COUNTRY_SHORT_NAMES as $code => $short) if (isset($names[$code])) $names[$code] = $short;
     }
     return $names;
 }
@@ -951,6 +1026,8 @@ function analytics_geo_code_for_name($name) {
         $reverse = [];
         foreach (analytics_geo_country_names_de() as $code => $n) $reverse[strtolower($n)] = $code;
         foreach (analytics_geo_country_names() as $code => $n) $reverse[strtolower($n)] = $code;
+        // Frühere Langformen, falls sie irgendwo gespeichert sind.
+        $reverse += ['sonderverwaltungszone hongkong' => 'HK', 'sonderverwaltungsregion macau' => 'MO'];
     }
     $key = strtolower(trim((string)$name));
     return $reverse[$key] ?? '';
@@ -1065,6 +1142,7 @@ function analytics_geo_display_city($city) {
         'boblingen' => 'Böblingen', 'esslingen am neckar' => 'Esslingen am Neckar', 'lorrach' => 'Lörrach', 'nordlingen' => 'Nördlingen',
         'fussen' => 'Füssen', 'bad homburg vor der hohe' => 'Bad Homburg vor der Höhe', 'schwabisch hall' => 'Schwäbisch Hall',
         'schwabisch gmund' => 'Schwäbisch Gmünd', 'munster' => 'Münster',
+        'hong kong' => 'Hongkong', 'macao' => 'Macau', 'singapore' => 'Singapur', 'luxembourg' => 'Luxemburg', 'luxembourg city' => 'Luxemburg',
     ];
     $key = strtolower(trim((string)$city));
     return $map[$key] ?? $city;
@@ -1176,6 +1254,64 @@ function analytics_strip_tracking_from_path($path) {
     }
     $qPos = strpos($path, "?");
     return substr($path, 0, $qPos) . analytics_strip_tracking_query(substr($path, $qPos)) . $hash;
+}
+
+// Suche auf der eigenen Website: Parameter, in denen Suchseiten den Suchbegriff übergeben
+// (WordPress ?s=, viele andere ?q=, ?search=, ?query= oder ?suche=). Gespeichert wird nur der
+// bereinigte Begriff, nie die übrigen Parameter der Adresse.
+const ANALYTICS_SEARCH_PARAMS = ['s', 'q', 'search', 'query', 'suche'];
+const ANALYTICS_SEARCH_MAX = 80;
+
+function analytics_site_search_enabled() {
+    return (bool)analytics_config('SITE_SEARCH', true);
+}
+
+// Bereinigt einen Suchbegriff: Steuerzeichen und mehrfache Leerzeichen weg, Kleinbuchstaben, gekürzt.
+// E-Mail-Adressen und lange Ziffernfolgen (Telefon-, Kunden- oder Bestellnummern) werden ersetzt,
+// damit keine persönlichen Angaben in der Statistik landen.
+function analytics_clean_search_term($term) {
+    if (is_array($term)) return '';
+    $term = (string)$term;
+    if (function_exists('mb_check_encoding') && !mb_check_encoding($term, 'UTF-8')) return '';
+    $term = preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $term);
+    $term = preg_replace('/\s+/u', ' ', trim((string)$term));
+    if ($term === '' || $term === null) return '';
+    $term = function_exists('mb_strtolower') ? mb_strtolower($term, 'UTF-8') : strtolower($term);
+    $term = preg_replace('/[^\s@]+@[^\s@]+\.[^\s@]+/u', '[E-Mail]', $term);
+    $term = preg_replace('/\+?\d(?:[\s\/().-]*\d){5,}/u', '[Nummer]', $term);
+    if (function_exists('mb_substr')) {
+        if (mb_strlen($term, 'UTF-8') > ANALYTICS_SEARCH_MAX) $term = rtrim(mb_substr($term, 0, ANALYTICS_SEARCH_MAX, 'UTF-8')) . '…';
+    } elseif (strlen($term) > ANALYTICS_SEARCH_MAX) {
+        $term = rtrim(substr($term, 0, ANALYTICS_SEARCH_MAX)) . '…';
+    }
+    return (string)$term;
+}
+
+// Suchbegriff aus den Parametern einer Adresse, sonst ''.
+function analytics_search_term_from_params($params) {
+    if (!is_array($params)) return '';
+    $lower = [];
+    foreach ($params as $k => $v) $lower[strtolower((string)$k)] = $v;
+    foreach (ANALYTICS_SEARCH_PARAMS as $name) {
+        if (!isset($lower[$name])) continue;
+        $term = analytics_clean_search_term($lower[$name]);
+        if ($term !== '') return $term;
+    }
+    return '';
+}
+
+// Suchbegriff eines gespeicherten Seitenaufrufs: Neu erfasste tragen ihn unter "search", ältere
+// mit gespeichertem Query-String (TRACK_QUERY_STRING) haben ihn noch im Pfad.
+function analytics_event_search_term($e) {
+    if (!empty($e['search']) && is_string($e['search'])) return $e['search'];
+    $path = (string)($e['path'] ?? '');
+    $qPos = strpos($path, '?');
+    if ($qPos === false) return '';
+    $query = substr($path, $qPos + 1);
+    $hashPos = strpos($query, '#');
+    if ($hashPos !== false) $query = substr($query, 0, $hashPos);
+    parse_str($query, $params);
+    return analytics_search_term_from_params($params);
 }
 
 // Quelle aus Klick-IDs ableiten, wenn kein Referrer mitkam (typisch für In-App-Browser von Instagram/Facebook).
@@ -1301,6 +1437,8 @@ function analytics_normalize_event($payload) {
     $eventData = isset($payload['event']) && is_array($payload['event']) ? $payload['event'] : [];
     $errorData = isset($payload['error']) && is_array($payload['error']) ? $payload['error'] : [];
 
+    $search = ($type === 'pageview' && analytics_site_search_enabled()) ? analytics_search_term_from_params($params) : '';
+
     return [
         'id' => bin2hex(random_bytes(8)),
         'ts' => gmdate('c'),
@@ -1349,6 +1487,7 @@ function analytics_normalize_event($payload) {
         'session_hash' => analytics_hash('session|' . ($sessionRaw !== '' ? $sessionRaw : $dailyVisitorSeed)),
         'visitor_hash' => analytics_hash('visitor|' . ($visitorRaw !== '' ? $visitorRaw : $dailyVisitorSeed)),
         'returning' => !empty($payload['returning']),
+        'search' => $search,
     ];
 }
 
@@ -1820,7 +1959,7 @@ function analytics_goal_bits($goals, $type, $value) {
 // ---------- Filter ----------
 // Filter gelten für ganze Sitzungen: "Quelle: Instagram" zeigt alles, was Besucher aus Instagram
 // getan haben; "Seite: /preise" alle Sitzungen, in denen /preise aufgerufen wurde.
-const ANALYTICS_FILTER_DIMS = ['source', 'referrer', 'country', 'city', 'region', 'browser', 'os', 'device', 'language', 'utm_source', 'utm_medium', 'utm_campaign', 'page', 'entry', 'exit', 'event', 'goal', 'link'];
+const ANALYTICS_FILTER_DIMS = ['source', 'referrer', 'country', 'city', 'region', 'browser', 'os', 'device', 'language', 'utm_source', 'utm_medium', 'utm_campaign', 'page', 'entry', 'exit', 'event', 'goal', 'link', 'search'];
 
 // Filter aus der Anfrage, z. B. f_source=Social Media&f_page=/preise. Unbekannte Felder zählen nicht.
 function analytics_filters_from_request($get) {
@@ -1876,7 +2015,8 @@ function analytics_filter_session_ids($events, $filters, $goals, $tz) {
     $needPage = isset($filters['page']);
     $needEvent = isset($filters['event']);
     $needLink = isset($filters['link']);
-    $blank = ['f' => null, 'ft' => null, 'lt' => null, 'entry' => '', 'last' => '', 'page' => false, 'event' => false, 'link' => false, 'goal' => 0];
+    $needSearch = isset($filters['search']);
+    $blank = ['f' => null, 'ft' => null, 'lt' => null, 'entry' => '', 'last' => '', 'page' => false, 'event' => false, 'link' => false, 'search' => false, 'goal' => 0];
     $s = [];
     foreach ($events as $e) {
         $type = $e['type'] ?? '';
@@ -1899,6 +2039,7 @@ function analytics_filter_session_ids($events, $filters, $goals, $tz) {
                 $s[$sid]['last'] = $path;
             }
             if ($needPage && $path === $filters['page']) $s[$sid]['page'] = true;
+            if ($needSearch && analytics_event_search_term($e) === $filters['search']) $s[$sid]['search'] = true;
             if ($goalBit) $s[$sid]['goal'] |= analytics_goal_bits($goals, 'page', $path);
         } else {
             $name = analytics_event_label($e['event']['name'] ?? $type, $type);
@@ -1917,6 +2058,7 @@ function analytics_filter_session_ids($events, $filters, $goals, $tz) {
             if ($dim === 'page') $hit = $x['page'];
             elseif ($dim === 'event') $hit = $x['event'];
             elseif ($dim === 'link') $hit = $x['link'];
+            elseif ($dim === 'search') $hit = $x['search'];
             elseif ($dim === 'goal') $hit = $goalBit && ($x['goal'] & $goalBit);
             elseif ($dim === 'entry') $hit = $x['entry'] === $want;
             elseif ($dim === 'exit') $hit = $x['last'] === $want;
@@ -2164,7 +2306,7 @@ function analytics_excluded_countries_info() {
 // Die Auswertung sammelt erst Zwischenstände (analytics_stats_collect), die sich addieren lassen
 // (analytics_stats_merge), und baut daraus am Ende die Antwort fürs Dashboard (analytics_stats_output).
 // So lassen sich abgeschlossene Monate zwischenspeichern und lange Zeiträume schnell zusammensetzen.
-const ANALYTICS_STATS_COUNTERS = ['countries', 'cities', 'regions', 'browsers', 'os', 'devices', 'screens', 'languages', 'pages', 'entry', 'exit', 'referrers', 'sources', 'utm_sources', 'utm_mediums', 'utm_campaigns', 'events', 'errors', 'outbound', 'downloads', 'contacts', 'notfound', 'notfound_src'];
+const ANALYTICS_STATS_COUNTERS = ['countries', 'cities', 'regions', 'browsers', 'os', 'devices', 'screens', 'languages', 'pages', 'entry', 'exit', 'referrers', 'sources', 'utm_sources', 'utm_mediums', 'utm_campaigns', 'events', 'errors', 'outbound', 'downloads', 'contacts', 'notfound', 'notfound_src', 'searches'];
 
 function analytics_stats_empty() {
     return [
@@ -2260,6 +2402,7 @@ function analytics_stats_collect($events, $tz = 'UTC', $seriesMode = 'day', $goa
     $sessions = [];
     $seriesVisitors = [];
     $visitSteps = [];
+    $searchSeen = [];
 
     foreach ($events as $e) {
         $e = analytics_clean_stored_event($e);
@@ -2304,6 +2447,14 @@ function analytics_stats_collect($events, $tz = 'UTC', $seriesMode = 'day', $goa
             if (isset($st['heat'][$dow][$hour])) $st['heat'][$dow][$hour]++;
 
             analytics_inc($c['pages'], $path);
+            if (analytics_site_search_enabled()) {
+                // Jeder Begriff zählt je Besuch einmal, auch wenn jemand durch die Ergebnisseiten blättert.
+                $term = analytics_event_search_term($e);
+                if ($term !== '' && !isset($searchSeen[$sid][$term])) {
+                    analytics_inc($c['searches'], $term);
+                    $searchSeen[$sid][$term] = true;
+                }
+            }
             if (analytics_is_not_found($e)) {
                 analytics_inc($c['notfound'], $path);
                 analytics_inc($c['notfound_src'], $path . "\t" . analytics_not_found_source($e));
@@ -2592,6 +2743,9 @@ function analytics_stats_output($st, $fromTs, $toTs, $demo = false, $tz = 'UTC',
             'downloads' => analytics_top($c['downloads'], 8),
             'contacts' => analytics_top($c['contacts'], 8),
             'not_found' => analytics_not_found_top($c['notfound'], $c['notfound_src'], 10),
+            'searches' => analytics_top($c['searches'] ?? [], 10),
+            'search_total' => array_sum($c['searches'] ?? []),
+            'search_enabled' => analytics_site_search_enabled(),
             'slow_pages' => $slowOut,
         ],
         'performance' => [
@@ -2624,7 +2778,7 @@ function analytics_build_stats($events, $fromTs, $toTs, $demo = false, $tz = 'UT
 // sie nicht kleiner geworden ist als beim Speichern (siehe analytics_stats_cache_get).
 // Ändert sich die Auswertung selbst (andere Zahlen aus denselben Events), ANALYTICS_STATS_CACHE_FORMAT
 // erhöhen, sonst bleiben alte Zwischenstände gültig, auch über Updates hinweg.
-const ANALYTICS_STATS_CACHE_FORMAT = 10;
+const ANALYTICS_STATS_CACHE_FORMAT = 12;
 const ANALYTICS_STATS_CACHE_MAX_FILES = 1500;
 // Ein Abschnitt gilt erst als abgeschlossen, wenn sein Ende so viele Sekunden zurückliegt (laufende Schreibvorgänge).
 const ANALYTICS_STATS_CACHE_SETTLE = 120;
@@ -2705,7 +2859,7 @@ function analytics_stats_cache_key($fromTs, $toTs, $tz, $filters, $goals, $windo
         ANALYTICS_STATS_CACHE_FORMAT, (int)$fromTs, (int)$toTs, $tz, $filters, $goals, $files,
         $window === [(int)$fromTs, (int)$toTs] ? null : [(int)$window[0], (int)$window[1]],
         (string)analytics_config('PROJECT_DOMAIN', ''), (bool)analytics_config('TREAT_SUBDOMAINS_AS_INTERNAL', false), (bool)analytics_config('ENABLE_GEO_LOOKUP', false),
-        analytics_excluded_countries(), analytics_ignore_silent_visits(),
+        analytics_excluded_countries(), analytics_ignore_silent_visits(), analytics_site_search_enabled(),
     ]));
 }
 
@@ -2834,6 +2988,9 @@ function analytics_demo_events($fromTs, $toTs, $seed = 23) {
                 if ($ts < $fromTs || $ts > $toTs) continue;
                 $path = $pages[array_rand($pages)];
                 $load = mt_rand(480, 2400);
+                // Beispiel-Suchen ohne weitere Zufallszahlen, damit die übrigen Beispieldaten gleich bleiben.
+                $demoTerms = ['preise', 'datenschutz', 'wordpress plugin', 'cookies', 'kontakt', 'export'];
+                $demoSearch = ($path === '/blog' && $i % 2 === 0) ? $demoTerms[(intdiv($i, 2) + $p) % count($demoTerms)] : '';
                 $events[] = [
                     'id' => 'demo-' . $ts . '-' . $i . '-' . $p,
                     'ts' => gmdate('c', $ts),
@@ -2858,6 +3015,7 @@ function analytics_demo_events($fromTs, $toTs, $seed = 23) {
                     'session_hash' => $sid,
                     'visitor_hash' => $vid,
                     'ip_hash' => analytics_hash('demo-ip-' . mt_rand(1, 80)),
+                    'search' => $demoSearch,
                     'ua_hash' => analytics_hash('demo-ua-' . $browser),
                     'returning' => mt_rand(0, 100) > 70,
                 ];

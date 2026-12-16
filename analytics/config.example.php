@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-const ANALYTICS_VERSION = '2.5.0'; // nur informativ, massgeblich ist version.php
+const ANALYTICS_VERSION = '2.6.0'; // nur informativ, massgeblich ist version.php
 const SETUP_COMPLETED = false;
 
 const ALLOWED_SITE_IDS = [];
@@ -31,6 +31,9 @@ const TRACK_INTERNAL_ANALYTICS = false;
 
 const TRACK_HASH = true;
 const TRACK_QUERY_STRING = false;
+// Suchbegriffe der eigenen Website erfassen (?s=, ?q=, ?search=, ?query=, ?suche=), bereinigt und ohne
+// E-Mail-Adressen oder lange Nummern. Die übrigen Parameter der Adresse werden nicht gespeichert.
+const SITE_SEARCH = true;
 
 // Laender werden immer lokal erkannt (analytics/geo). Nur fuer Staedte wird die IP-Adresse
 // an GEO_PROVIDER_URL gesendet; deshalb standardmaessig aus.

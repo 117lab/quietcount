@@ -65,6 +65,9 @@ if ((int)$stats['kpis']['pageviews'] === 0 && analytics_config('DEMO_WHEN_EMPTY'
 $stats['first_run'] = empty($stats['demo']) && (int)$stats['kpis']['pageviews'] === 0 && !analytics_has_real_events();
 $stats['filters'] = (object)$filters;
 $stats['excluded_countries'] = analytics_excluded_countries_info();
+// Notizen nur für Angemeldete, nicht im Teilen-Link.
+$stats['notes'] = analytics_is_logged_in() ? analytics_notes_between((new DateTimeImmutable('@' . $fromTs))->setTimezone($zone)->format('Y-m-d'), (new DateTimeImmutable('@' . $toTs))->setTimezone($zone)->format('Y-m-d')) : [];
+$stats['notes_editable'] = analytics_is_logged_in();
 
 // Vorzeitraum gleicher Länge direkt davor, für "+12 % gegenüber vorher" an den Kennzahlen.
 // Ohne Daten im Vorzeitraum (z. B. kurz nach der Installation) gibt es keinen Vergleich.

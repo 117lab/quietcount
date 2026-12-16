@@ -101,6 +101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$locked) {
             "const IGNORE_SILENT_VISITS = true;\n" .
             "const TRACK_INTERNAL_ANALYTICS = false;\n\n" .
             "const TRACK_HASH = " . ($trackHash ? 'true' : 'false') . ";\n" .
+            "const SITE_SEARCH = true;\n" .
             "const TRACK_QUERY_STRING = " . ($trackQuery ? 'true' : 'false') . ";\n\n" .
             "const ENABLE_GEO_LOOKUP = " . ($geo ? 'true' : 'false') . ";\n" .
             "const GEO_TIMEOUT_SECONDS = 1.6;\n" .

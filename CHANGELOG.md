@@ -1,5 +1,10 @@
 # Änderungen
 
+## 2.6.0
+
+- Dashboard: Notizen im Traffic-Verlauf. Mit „Notiz hinzufügen“ einen Tag beschriften, etwa „Newsletter verschickt“; ein Punkt im Diagramm markiert den Tag, so ist später sofort klar, woher eine Spitze kam. Notizen sieht nur, wer angemeldet ist.
+- Dashboard: Neue Karte „Suche auf der Website“ zeigt, wonach Besucher in der eigenen Suche suchen (Adressen mit `?s=`, `?q=`, `?search=`, `?query=` oder `?suche=`, etwa bei WordPress). Jeder Begriff zählt je Besuch einmal; ein Klick darauf filtert das Dashboard nach den Besuchen mit dieser Suche. Gespeichert wird nur der Suchbegriff, ohne E-Mail-Adressen und lange Nummern. Abschaltbar unter Integration → Konfiguration.
+
 ## 2.5.0
 
 - Dashboard: Neuer Umschalter „Darstellung“ in der Seitenleiste. Standard bleibt „Automatisch“, also hell oder dunkel wie das Gerät; auf Wunsch lässt sich fest „Hell“ oder „Dunkel“ wählen. Die Wahl merkt sich der Browser und gilt auf allen Seiten von QuietCount.

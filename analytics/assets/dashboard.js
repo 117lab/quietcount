@@ -17,8 +17,8 @@
   // ---------- Filter per Klick ----------
   // Ein Klick auf einen Eintrag (Seite, Quelle, Land ...) filtert das ganze Dashboard nach den
   // Sitzungen, auf die er zutrifft. Filter gelten nur in diesem Tab (sessionStorage).
-  var FILTER_LABELS = {source:'Quelle', referrer:'Referrer', country:'Land', city:'Stadt', region:'Region', browser:'Browser', os:'System', device:'Gerät', language:'Sprache', utm_source:'UTM Source', utm_medium:'UTM-Medium', utm_campaign:'Kampagne', page:'Seite', entry:'Einstieg', exit:'Ausstieg', event:'Event', goal:'Ziel', link:'Link'};
-  var FILTER_DIMS = {sourceLegend:'source', countryBars:'country', cityBars:'city', deviceLegend:'device', browserBars:'browser', osBars:'os', languageBars:'language', pageTable:'page', entryTable:'entry', exitTable:'exit', slowTable:'page', referrerTable:'referrer', utmSourceTable:'utm_source', utmMediumTable:'utm_medium', utmCampaignTable:'utm_campaign', eventTable:'event', goalTable:'goal', outboundTable:'link', downloadTable:'link', contactTable:'link', notFoundTable:'page'};
+  var FILTER_LABELS = {source:'Quelle', referrer:'Referrer', country:'Land', city:'Stadt', region:'Region', browser:'Browser', os:'System', device:'Gerät', language:'Sprache', utm_source:'UTM Source', utm_medium:'UTM-Medium', utm_campaign:'Kampagne', page:'Seite', entry:'Einstieg', exit:'Ausstieg', event:'Event', goal:'Ziel', link:'Link', search:'Suche'};
+  var FILTER_DIMS = {sourceLegend:'source', countryBars:'country', cityBars:'city', deviceLegend:'device', browserBars:'browser', osBars:'os', languageBars:'language', pageTable:'page', entryTable:'entry', exitTable:'exit', slowTable:'page', referrerTable:'referrer', utmSourceTable:'utm_source', utmMediumTable:'utm_medium', utmCampaignTable:'utm_campaign', eventTable:'event', goalTable:'goal', outboundTable:'link', downloadTable:'link', contactTable:'link', notFoundTable:'page', searchTable:'search'};
   var FILTER_STORAGE_KEY = 'quietcount_filters';
   try {
     var savedFilters = JSON.parse(window.sessionStorage.getItem(FILTER_STORAGE_KEY) || '{}');
@@ -386,7 +386,8 @@
     var genAt = data.generated_at ? new Date(data.generated_at) : null;
     setText('lastUpdated', genAt ? 'Stand: ' + genAt.toLocaleString('de-DE') : '-');
 
-    renderLine('trafficChart',   data.series || [], data.series_granularity || 'day');
+    renderLine('trafficChart',   data.series || [], data.series_granularity || 'day', data.notes || []);
+    renderNotes(data);
     setText('trafficSubtitle', data.series_granularity === 'hour' ? 'Seitenaufrufe pro Stunde' : 'Seitenaufrufe pro Tag');
     renderDonut('sourceDonut',   'sourceLegend',  data.tops.sources   || []);
     renderBars('countryBars',    data.tops.countries || []);
@@ -415,6 +416,9 @@
     renderTable('downloadTable', data.tops.downloads    || [], ['Datei','Klicks'], 'Noch keine Downloads');
     renderTable('contactTable',  data.tops.contacts     || [], ['Kontakt','Klicks'], 'Noch keine Klicks auf E-Mail- oder Telefon-Links');
     renderNotFound(data.tops.not_found || []);
+    renderTable('searchTable', data.tops.searches || [], ['Suchbegriff','Suchen'], data.tops.search_enabled === false
+      ? 'Suchbegriffe sind ausgeschaltet. Einschalten unter Integration → Konfiguration.'
+      : 'Noch keine Suchen erfasst');
     renderTable('slowTable',     data.tops.slow_pages   || [], ['Seite','Ø Load ms'], null, true);
     renderPerformance(data.performance || {});
     renderHeatmap(data.heatmap || []);
@@ -422,8 +426,11 @@
     renderGoals(data.goals || [], data.previous);
   }
 
-  function renderLine(id, series, granularity) {
+  function renderLine(id, series, granularity, notes) {
     granularity = granularity === 'hour' ? 'hour' : 'day';
+    // Notizen hängen an einem Tag; in der Stundenansicht stehen sie nur in der Liste unter dem Diagramm.
+    var notesByDay = {};
+    if (granularity === 'day') (notes || []).forEach(function (nt) { (notesByDay[nt.date] = notesByDay[nt.date] || []).push(nt.text); });
     var el = $(id); if (!el) return;
     if (!series.length) { el.innerHTML = emptyHtml(); return; }
     var isMobile = window.matchMedia && window.matchMedia('(max-width: 820px)').matches;
@@ -494,14 +501,25 @@
       return String(value || '');
     }
     var hover = '';
+    var marks = '';
+    series.forEach(function (d, i) {
+      if (!notesByDay[d.date]) return;
+      var x = (plotLeft + i * step).toFixed(1);
+      marks += '<line class="traffic-note-line" x1="'+x+'" x2="'+x+'" y1="'+plotTop+'" y2="'+plotBottom+'"/>' +
+        '<circle class="traffic-note-mark" cx="'+x+'" cy="'+plotBottom+'" r="5"/>';
+    });
+    function clip(t, max) { t = String(t || ''); return t.length > max ? t.slice(0, max - 1) + '…' : t; }
     var hitWidth = Math.max(24, Math.min(120, step || 80));
     series.forEach(function(d,i){
       var x = plotLeft + i*step;
       var y = pts[i][1];
-      var tooltipW = isMobile ? 156 : 178;
-      var tooltipH = 58;
+      var dayNotes = notesByDay[d.date] || [];
+      var noteLines = dayNotes.slice(0, 2).map(function (t) { return clip(t, isMobile ? 26 : 34); });
+      if (dayNotes.length > 2) noteLines[1] = clip(noteLines[1], isMobile ? 18 : 26) + ' (+' + (dayNotes.length - 1) + ')';
+      var tooltipW = noteLines.length ? (isMobile ? 210 : 260) : (isMobile ? 156 : 178);
+      var tooltipH = 58 + noteLines.length * 18;
       var tx = Math.max(plotLeft, Math.min(plotRight - tooltipW, x - tooltipW / 2));
-      var ty = Math.max(8, y - 72);
+      var ty = Math.max(8, y - 14 - tooltipH);
       var pageviews = Number(d.pageviews || 0);
       var visitors = Number(d.visitors || 0);
       hover += '<g class="traffic-hover-point" tabindex="0">' +
@@ -512,6 +530,7 @@
           '<rect class="traffic-tooltip-box" x="'+tx.toFixed(1)+'" y="'+ty.toFixed(1)+'" width="'+tooltipW+'" height="'+tooltipH+'" rx="14"/>' +
           '<text class="traffic-tooltip-date" x="'+(tx+14).toFixed(1)+'" y="'+(ty+22).toFixed(1)+'">'+escapeHtml(longDateLabel(d.date, d))+'</text>' +
           '<text class="traffic-tooltip-value" x="'+(tx+14).toFixed(1)+'" y="'+(ty+43).toFixed(1)+'">'+escapeHtml(n(visitors))+' Besucher · '+escapeHtml(n(pageviews))+' Aufrufe</text>' +
+          noteLines.map(function (t, k) { return '<text class="traffic-tooltip-note" x="'+(tx+14).toFixed(1)+'" y="'+(ty+63+k*18).toFixed(1)+'">'+escapeHtml(t)+'</text>'; }).join('') +
         '</g>' +
       '</g>';
     });
@@ -526,7 +545,87 @@
       grid +
       '<polygon class="area-path" points="'+area+'"/>' +
       '<polyline class="line-path" points="'+line+'"/>' +
-      hover + labs + '</svg>';
+      marks + hover + labs + '</svg>';
+  }
+
+  // Notizen unter dem Diagramm: Liste für den gewählten Zeitraum, anlegen und löschen (nur angemeldet).
+  function renderNotes(data) {
+    var editable = !!data.notes_editable && !(window.ANALYTICS_CONFIG || {}).readOnly;
+    var add = $('noteAdd'); if (add) add.hidden = !editable;
+    var list = $('noteList'); if (!list) return;
+    var notes = data.notes || [];
+    list.hidden = !notes.length;
+    list.innerHTML = notes.map(function (nt) {
+      var p = String(nt.date).split('-');
+      var day = p.length === 3 ? Number(p[2]) + '.' + Number(p[1]) + '.' + p[0] : nt.date;
+      return '<li class="note-item"><span class="note-day">' + escapeHtml(day) + '</span><span class="note-body">' + escapeHtml(nt.text) + '</span>' +
+        (editable ? '<button type="button" class="note-del" data-note-id="' + escapeHtml(nt.id) + '" aria-label="Notiz vom ' + escapeHtml(day) + ' löschen">Löschen</button>' : '') + '</li>';
+    }).join('');
+  }
+
+  async function notePost(fields) {
+    var cfg = window.ANALYTICS_CONFIG || {};
+    var body = new FormData();
+    Object.keys(fields).forEach(function (k) { body.append(k, fields[k]); });
+    body.append('csrf', cfg.csrf || ''); body.append('ajax', '1');
+    var res = await fetch(cfg.excludeUrl, {method: 'POST', body: body, credentials: 'same-origin'});
+    var out = await res.json().catch(function () { return {}; });
+    if (!res.ok || !out.ok) throw new Error(out.error || ('HTTP ' + res.status));
+    return out;
+  }
+
+  function setNoteForm(open) {
+    var form = $('noteForm'), add = $('noteAdd'); if (!form) return;
+    form.hidden = !open;
+    if (add) add.setAttribute('aria-expanded', open ? 'true' : 'false');
+    $('noteError').hidden = true;
+    if (!open) return;
+    // Vorschlag: heute, wenn heute im Zeitraum liegt, sonst der letzte Tag des Zeitraums.
+    var today = localIso(new Date()), from = $('dateFrom').value, to = $('dateTo').value;
+    $('noteDate').value = (today >= from && today <= to) || !to ? today : to;
+    $('noteText').value = '';
+    $('noteText').focus();
+  }
+
+  function initNotes() {
+    var add = $('noteAdd'), form = $('noteForm'), list = $('noteList');
+    if (!add || !form || !list) return;
+    add.addEventListener('click', function () { setNoteForm(form.hidden); });
+    $('noteCancel').addEventListener('click', function () { setNoteForm(false); add.focus(); });
+    form.addEventListener('keydown', function (e) { if (e.key === 'Escape') { setNoteForm(false); add.focus(); } });
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var btns = form.querySelectorAll('button');
+      [].forEach.call(btns, function (b) { b.disabled = true; });
+      try {
+        await notePost({action: 'note_add', date: $('noteDate').value, text: $('noteText').value});
+        setNoteForm(false);
+        load();
+      } catch (err) {
+        var box = $('noteError'); box.textContent = 'Nicht gespeichert: ' + err.message; box.hidden = false;
+      } finally {
+        [].forEach.call(btns, function (b) { b.disabled = false; });
+      }
+    });
+    // Löschen in zwei Schritten: Der erste Klick fragt nach, der zweite löscht.
+    list.addEventListener('click', async function (e) {
+      var btn = e.target.closest('.note-del'); if (!btn) return;
+      if (!btn.classList.contains('is-confirm')) {
+        btn.classList.add('is-confirm'); btn.textContent = 'Wirklich löschen?';
+        return;
+      }
+      btn.disabled = true;
+      try {
+        await notePost({action: 'note_delete', id: btn.getAttribute('data-note-id')});
+        load();
+      } catch (err) {
+        btn.disabled = false; btn.textContent = 'Fehler: ' + err.message;
+      }
+    });
+    list.addEventListener('focusout', function (e) {
+      var btn = e.target.closest && e.target.closest('.note-del');
+      if (btn && btn.classList.contains('is-confirm') && !btn.disabled) { btn.classList.remove('is-confirm'); btn.textContent = 'Löschen'; }
+    });
   }
 
   function renderBars(id, items) {
@@ -891,7 +990,9 @@
         : escapeHtml(v.entry);
       var pages = v.pageviews === 1 ? '1 Seite' : n(v.pageviews)+' Seiten';
       var dur = Number(v.duration || 0) > 0 ? ' · '+seconds(v.duration) : '';
-      var place = (v.city && !/^unbekannt$/i.test(v.city) ? escapeHtml(v.city)+', ' : '')+escapeHtml(v.country||'Unbekannt');
+      // Heißen Stadt und Land gleich (Singapur, Hongkong), steht der Name nur einmal da.
+      var sameName = v.city && v.country && String(v.city).toLowerCase() === String(v.country).toLowerCase();
+      var place = (v.city && !/^unbekannt$/i.test(v.city) && !sameName ? escapeHtml(v.city)+', ' : '')+escapeHtml(v.country||'Unbekannt');
       var goals = (v.goals || []);
       var badges = '<span class="badge'+(v.live ? ' visit-live' : '')+'">'+(v.live ? '<span class="live-dot" aria-hidden="true"></span>live · ' : '')+escapeHtml(visitTime(v.time))+'</span>'+
         (goals.length ? '<span class="badge badge-success" title="'+escapeHtml(goals.join(', '))+'"><i class="bi bi-flag-fill" aria-hidden="true"></i>'+(goals.length === 1 ? escapeHtml(goals[0]) : goals.length+' Ziele')+'</span>' : '');
@@ -1110,6 +1211,7 @@
     renderFilterBar();
     bind();
     initRecent();
+    initNotes();
     load();
     setInterval(load, 60000);
   });

@@ -231,8 +231,15 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
       </section>
 
       <section id="traffic" class="card">
-        <div class="card-header"><h2 class="card-title">Traffic-Verlauf</h2><span id="trafficSubtitle" class="card-subtitle">Seitenaufrufe pro Tag</span></div>
+        <div class="card-header"><h2 class="card-title">Traffic-Verlauf</h2><span class="card-header-end"><span id="trafficSubtitle" class="card-subtitle">Seitenaufrufe pro Tag</span><button type="button" id="noteAdd" class="card-action" aria-controls="noteForm" aria-expanded="false" hidden>Notiz hinzufügen</button></span></div>
         <div id="trafficChart" class="chart"></div>
+        <form id="noteForm" class="note-form" autocomplete="off" hidden>
+          <label class="note-field note-date"><span>Tag</span><input id="noteDate" class="date-control" type="date" required></label>
+          <label class="note-field note-text"><span>Notiz</span><input id="noteText" class="form-control" type="text" maxlength="120" placeholder="z. B. Newsletter verschickt" required></label>
+          <span class="note-actions"><button type="submit" class="btn btn-sm btn-primary">Speichern</button><button type="button" id="noteCancel" class="btn btn-sm">Abbrechen</button></span>
+          <p id="noteError" class="note-error" role="alert" hidden></p>
+        </form>
+        <ul id="noteList" class="note-list" hidden></ul>
       </section>
 
       <div class="grid grid-2">
@@ -275,7 +282,10 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
           <article class="card"><div class="card-header"><h3 class="card-title">Einstiegsseiten</h3></div><div id="entryTable"></div></article>
           <article class="card"><div class="card-header"><h3 class="card-title">Ausstiegsseiten</h3></div><div id="exitTable"></div></article>
         </div>
-        <article class="card nf-card"><div class="card-header"><h3 class="card-title">Nicht gefundene Seiten (404)</h3><span class="card-subtitle">Kaputte Links und vertippte Adressen</span></div><div id="notFoundTable"></div></article>
+        <div class="grid grid-2">
+          <article class="card nf-card"><div class="card-header"><h3 class="card-title">Nicht gefundene Seiten (404)</h3><span class="card-subtitle">Kaputte Links und vertippte Adressen</span></div><div id="notFoundTable"></div></article>
+          <article class="card"><div class="card-header"><h3 class="card-title">Suche auf der Website</h3><span class="card-subtitle">Wonach Besucher suchen</span></div><div id="searchTable"></div></article>
+        </div>
       </section>
 
       <section id="marketing" class="section">

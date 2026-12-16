@@ -662,6 +662,36 @@ $_SERVER = $srv;
 
 $T->eq([analytics_access_probe(), trim((string)@file_get_contents($app . '/data/zugriffstest.txt'))], ['data/zugriffstest.txt', ANALYTICS_ACCESS_PROBE], 'Zugriffstest: Testdatei im Datenordner angelegt');
 
+// Suche auf der Website: Begriff aus der Adresse, bereinigt und ohne persönliche Angaben.
+$T->eq([
+    analytics_search_term_from_params(['s' => "  Bücher \t  Köln "]),
+    analytics_search_term_from_params(['Q' => 'Preise']),
+    analytics_search_term_from_params(['suche' => 'Max.Muster@example.com Anfrage']),
+    analytics_search_term_from_params(['q' => 'ruf 0221 / 123 45-67 an']),
+    analytics_search_term_from_params(['q' => 'plz 50667']),
+    analytics_search_term_from_params(['s' => '', 'query' => 'zweiter']),
+    analytics_search_term_from_params(['page' => '2', 'id' => 'x']),
+    analytics_search_term_from_params(['s' => ['a', 'b']]),
+    analytics_search_term_from_params(['search' => str_repeat('a', 100)]),
+], ['bücher köln', 'preise', '[E-Mail] anfrage', 'ruf [Nummer] an', 'plz 50667', 'zweiter', '', '', str_repeat('a', 80) . '…'],
+    'Suche: Begriff aus ?s=, ?q=, ?suche= …, klein, ohne E-Mail-Adressen und lange Nummern, gekürzt');
+$searchEvents = [
+    QcSeed::event('pageview', '2024-04-02 10:00:00', 'su-1', 'suv-1', '/', ['search' => 'preise']),
+    QcSeed::event('pageview', '2024-04-02 10:01:00', 'su-1', 'suv-1', '/page/2/', ['search' => 'preise']),
+    QcSeed::event('pageview', '2024-04-02 10:02:00', 'su-1', 'suv-1', '/', ['search' => 'kontakt']),
+    QcSeed::event('pageview', '2024-04-02 10:03:00', 'su-1', 'suv-1', '/kontakt'),
+    QcSeed::event('pageview', '2024-04-02 11:00:00', 'su-2', 'suv-2', '/?s=Preise&utm_source=x'),
+    QcSeed::event('pageview', '2024-04-02 11:01:00', 'su-2', 'suv-2', '/preise'),
+    QcSeed::event('pageview', '2024-04-02 12:00:00', 'su-3', 'suv-3', '/blog'),
+];
+$searchFrom = strtotime('2024-04-02 00:00:00 Europe/Berlin');
+$searchStats = analytics_build_stats($searchEvents, $searchFrom, $searchFrom + 86399, false, 'Europe/Berlin', 'hour');
+$T->eq([qc_top($searchStats, 'searches'), $searchStats['tops']['search_total'] ?? null], [['preise' => 2, 'kontakt' => 1], 3], 'Suche: Je Besuch einmal gezählt, auch ältere Einträge mit gespeichertem Query-String');
+$searchIds = analytics_filter_session_ids($searchEvents, ['search' => 'preise'], [], 'Europe/Berlin');
+$T->eq(array_keys($searchIds), [hash('sha256', 'session|su-1'), hash('sha256', 'session|su-2')], 'Suche: Filter per Klick findet die Besuche mit dieser Suche, nicht die ohne');
+$T->eq([analytics_geo_display_country('Hong Kong', 'HK')['name'], analytics_geo_display_country('Sonderverwaltungszone Hongkong')['code'], analytics_geo_display_city('Hong Kong'), analytics_geo_display_country('Macao', 'MO')['name']],
+    ['Hongkong', 'HK', 'Hongkong', 'Macau'], 'Orte: Hongkong und Macau mit kurzem Namen');
+
 // ---------------------------------------------------------------------------
 $T->section('Über HTTP (Server mit ' . basename(PHP_BINARY) . ')');
 // ---------------------------------------------------------------------------
@@ -829,10 +859,12 @@ $page = $user->get("$base/integration");
 preg_match('/name="csrf" value="([a-f0-9]+)"/', $page->body, $m);
 $T->ok(strpos($page->body, 'data-respect-dnt=&quot;0&quot;') !== false, 'Tracking-Code: data-respect-dnt="0", wenn Do-Not-Track abgeschaltet ist');
 $T->ok(strpos($page->body, 'name="ignore_silent" checked') !== false, 'Integration: „Besuche ohne Lebenszeichen nicht zählen“ ist ab Werk an');
+$T->ok(strpos($page->body, 'name="site_search" checked') !== false, 'Integration: „Suchbegriffe erfassen“ ist ab Werk an');
 $r = $user->post("$base/integration", ['action' => 'save_config', 'csrf' => $m[1] ?? '', 'project_domain' => 'example.com', 'timezone' => 'Europe/Berlin', 'default_days' => '30', 'retention' => '0']);
 clearstatcache();
 $saved = (string)file_get_contents($app . '/config.php');
 $T->ok(strpos($saved, 'const IGNORE_SILENT_VISITS = false;') !== false, 'Einstellungen speichern: Häkchen „Besuche ohne Lebenszeichen nicht zählen“ abwählbar');
+$T->ok(strpos($saved, 'const SITE_SEARCH = false;') !== false, 'Einstellungen speichern: Häkchen „Suchbegriffe erfassen“ abwählbar');
 $T->eq([$dirSet, strpos($saved, 'const DATA_DIR = ' . var_export($customData, true) . ';') !== false, strpos($saved, "const BACKUP_DIR = __DIR__ . '/backup';") !== false, strpos($saved, 'const RESPECT_DO_NOT_TRACK = false;') !== false, strpos($saved, 'const DASHBOARD_DEFAULT_DAYS = 30;') !== false],
     [1, true, true, true, true], 'Einstellungen speichern: Eigener Datenordner und von Hand gesetzte Werte bleiben erhalten');
 $T->eq(count(glob($app . '/backup/config-backup-*.php') ?: []), 10, 'nur die zehn neuesten Config-Backups bleiben');
@@ -840,6 +872,38 @@ foreach (glob($app . '/backup/config-backup-*.php') ?: [] as $bf) unlink($bf);
 file_put_contents($app . '/config.php', $configBefore);
 qc_rmdir($customData);
 clearstatcache();
+
+// Suche: Der Tracker schickt die volle Adresse; gespeichert wird nur der Begriff, nicht die Parameter.
+$anon->postJson("$base/collect.php", ['url' => 'https://example.com/?s=B%C3%BCcherschrank+K%C3%B6ln&fbclid=abc', 'path' => '/'] + QcSeed::payload('/', 'Suche'));
+$searchLine = '';
+foreach (explode("\n", (string)@file_get_contents(analytics_events_file_for_ts(time()))) as $l) if (strpos($l, '"title":"Suche"') !== false) $searchLine = $l;
+$searchStored = json_decode($searchLine, true) ?: [];
+$T->eq([$searchStored['search'] ?? null, $searchStored['url'] ?? null, strpos($searchLine, 'fbclid') === false], ['bücherschrank köln', 'https://example.com/', true], 'Suche: Nur der Begriff wird gespeichert, die Adresse ohne Parameter');
+$todayQ = 'from=' . date('Y-m-d') . '&to=' . date('Y-m-d') . '&tz=Europe/Berlin';
+$T->eq(qc_top(json_decode($user->get("$base/api.php?$todayQ")->body, true), 'searches')['bücherschrank köln'] ?? null, 1, 'Suche: Dashboard zeigt den Begriff');
+
+// Notizen im Traffic-Verlauf: Nur angemeldet und mit Sicherheitsprüfung, nicht im Teilen-Link.
+$notesFile = $app . '/data/notes.json';
+$r = $user->post("$base/integration", ['action' => 'note_add', 'date' => '2025-05-10', 'text' => 'Böse', 'csrf' => 'falsch', 'ajax' => '1']);
+$r2 = $anon->post("$base/integration", ['action' => 'note_add', 'date' => '2025-05-10', 'text' => 'Böse', 'csrf' => $dashCsrf, 'ajax' => '1']);
+clearstatcache();
+$T->eq([$r->code, file_exists($notesFile)], [400, false], 'Notiz ohne gültige Sicherheitsprüfung oder Anmeldung: Nichts gespeichert');
+$r = $user->post("$base/integration", ['action' => 'note_add', 'date' => '2025-05-10', 'text' => "  Newsletter <b>verschickt</b>\n ", 'csrf' => $dashCsrf, 'ajax' => '1']);
+$added = json_decode($r->body, true);
+$bad = [
+    json_decode($user->post("$base/integration", ['action' => 'note_add', 'date' => '2025-02-30', 'text' => 'x', 'csrf' => $dashCsrf, 'ajax' => '1'])->body, true)['ok'] ?? null,
+    json_decode($user->post("$base/integration", ['action' => 'note_add', 'date' => '2025-05-11', 'text' => '   ', 'csrf' => $dashCsrf, 'ajax' => '1'])->body, true)['ok'] ?? null,
+];
+$T->eq([$r->code, $added['note']['date'] ?? null, $added['note']['text'] ?? null, $bad], [200, '2025-05-10', 'Newsletter <b>verschickt</b>', [false, false]], 'Notiz anlegen: Gespeichert; ungültiges Datum und leerer Text abgelehnt');
+$api = json_decode($user->get("$base/api.php?$q")->body, true);
+$shareApi = json_decode($anon->get("$base/api.php?$q&share=$shareToken")->body, true);
+$outside = json_decode($user->get("$base/api.php?from=2025-06-01&to=2025-06-30&tz=Europe/Berlin")->body, true);
+$T->eq([count($api['notes'] ?? []), $api['notes_editable'] ?? null, $shareApi['notes'] ?? null, $shareApi['notes_editable'] ?? null, $outside['notes'] ?? null], [1, true, [], false, []], 'Notizen: Im Zeitraum für Angemeldete, nicht im Teilen-Link, nicht außerhalb des Zeitraums');
+$T->eq($anon->get("$base/data/notes.json")->code, 403, 'Notizen von außen gesperrt');
+$r = $user->post("$base/integration", ['action' => 'note_delete', 'id' => $added['note']['id'] ?? '', 'csrf' => $dashCsrf, 'ajax' => '1']);
+$again = $user->post("$base/integration", ['action' => 'note_delete', 'id' => $added['note']['id'] ?? '', 'csrf' => $dashCsrf, 'ajax' => '1']);
+$T->eq([$r->code, $again->code, json_decode($user->get("$base/api.php?$q")->body, true)['notes'] ?? null], [200, 400, []], 'Notiz löschen');
+@unlink($notesFile);
 
 // Datenschutztext folgt den Einstellungen.
 $privacyOf = function ($body) { preg_match_all('~data-plain="([^"]*)"~', $body, $m); return array_map(function ($t) { return html_entity_decode($t, ENT_QUOTES, 'UTF-8'); }, $m[1]); };

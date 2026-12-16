@@ -149,7 +149,8 @@ function integration_config_content($settings) {
         "const IGNORE_SILENT_VISITS = " . (($settings['ignore_silent'] ?? true) ? 'true' : 'false') . ";\n" .
         "const TRACK_INTERNAL_ANALYTICS = " . (integration_bool_const('TRACK_INTERNAL_ANALYTICS', false) ? 'true' : 'false') . ";\n\n" .
         "const TRACK_HASH = " . ($settings['track_hash'] ? 'true' : 'false') . ";\n" .
-        "const TRACK_QUERY_STRING = " . ($settings['track_query'] ? 'true' : 'false') . ";\n\n" .
+        "const TRACK_QUERY_STRING = " . ($settings['track_query'] ? 'true' : 'false') . ";\n" .
+        "const SITE_SEARCH = " . (($settings['site_search'] ?? analytics_site_search_enabled()) ? 'true' : 'false') . ";\n\n" .
         "const ENABLE_GEO_LOOKUP = " . ($settings['geo'] ? 'true' : 'false') . ";\n" .
         "const GEO_TIMEOUT_SECONDS = " . $geoTimeout . ";\n" .
         "const GEO_PROVIDER_URL = " . integration_quote($geoProvider) . ";\n\n" .
@@ -177,6 +178,7 @@ function integration_current_settings() {
         'default_filter' => $days,
         'track_hash' => integration_bool_const('TRACK_HASH', true),
         'track_query' => integration_bool_const('TRACK_QUERY_STRING', false),
+        'site_search' => integration_bool_const('SITE_SEARCH', true),
         'geo' => integration_bool_const('ENABLE_GEO_LOOKUP', false),
         'subdomains_internal' => integration_bool_const('TREAT_SUBDOMAINS_AS_INTERNAL', false),
         'ignore_silent' => integration_bool_const('IGNORE_SILENT_VISITS', true),
@@ -233,6 +235,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
         'default_filter' => $defaultFilter,
         'track_hash' => !empty($_POST['track_hash']),
         'track_query' => !empty($_POST['track_query']),
+        'site_search' => !empty($_POST['site_search']),
         'geo' => !empty($_POST['geo']),
         'subdomains_internal' => !empty($_POST['subdomains_internal']),
         'ignore_silent' => !empty($_POST['ignore_silent']),
@@ -327,6 +330,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['
             exit;
         }
     }
+}
+
+// Notizen im Traffic-Verlauf anlegen und löschen, nur aus dem Dashboard (ajax): Antwort als JSON.
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['note_add', 'note_delete'], true)) {
+    if (!hash_equals($_SESSION['integration_csrf'] ?? '', (string)($_POST['csrf'] ?? ''))) {
+        analytics_json_response(['ok' => false, 'error' => 'Sicherheitsprüfung fehlgeschlagen. Bitte Seite neu laden.'], 400);
+    }
+    $noteError = '';
+    if ($_POST['action'] === 'note_add') {
+        $note = analytics_note_add($_POST['date'] ?? '', $_POST['text'] ?? '', $noteError);
+        analytics_json_response($note ? ['ok' => true, 'note' => $note] : ['ok' => false, 'error' => $noteError], $note ? 200 : 400);
+    }
+    $deleted = analytics_note_delete((string)($_POST['id'] ?? ''), $noteError);
+    analytics_json_response($deleted ? ['ok' => true] : ['ok' => false, 'error' => $noteError], $deleted ? 200 : 400);
 }
 
 // Länder ausblenden und wieder zeigen. Auch aus dem Dashboard (Länder-Karte) mit ajax=1: Antwort als JSON.
@@ -761,6 +778,7 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
             <div class="settings-checks">
               <label class="settings-check"><input type="checkbox" name="track_hash" <?php echo TRACK_HASH ? 'checked' : ''; ?>><span class="settings-text"><span>Hash/Anker erfassen</span><small>Sprungziele wie #kontakt als eigene Seite zählen.</small></span></label>
               <label class="settings-check"><input type="checkbox" name="track_query" <?php echo TRACK_QUERY_STRING ? 'checked' : ''; ?>><span class="settings-text"><span>Query-Strings erfassen</span><small>Eigene Parameter wie ?q= zeigen.</small></span></label>
+              <label class="settings-check"><input type="checkbox" name="site_search" <?php echo analytics_site_search_enabled() ? 'checked' : ''; ?>><span class="settings-text"><span>Suchbegriffe erfassen</span><small>Zeigt, wonach Besucher auf der Website suchen. E-Mail-Adressen und lange Nummern werden entfernt.</small></span></label>
               <label class="settings-check"><input type="checkbox" name="geo" <?php echo ENABLE_GEO_LOOKUP ? 'checked' : ''; ?>><span class="settings-text"><span>Städte über externen Dienst</span><small>Sendet IP-Adressen an <?php echo integration_h(parse_url((string)GEO_PROVIDER_URL, PHP_URL_HOST) ?: 'einen externen Dienst'); ?>. Länder kommen immer lokal.</small></span></label>
               <label class="settings-check"><input type="checkbox" name="subdomains_internal" <?php echo TREAT_SUBDOMAINS_AS_INTERNAL ? 'checked' : ''; ?>><span class="settings-text"><span>Subdomains als intern behandeln</span><small>Besuche von z. B. shop.<?php echo integration_h($projectDomain); ?> nicht als Referrer zählen.</small></span></label>
               <label class="settings-check"><input type="checkbox" name="ignore_silent" <?php echo analytics_ignore_silent_visits() ? 'checked' : ''; ?>><span class="settings-text"><span>Besuche ohne Lebenszeichen nicht zählen</span><small>Eine Seite geladen, danach nichts mehr: Typisch für getarnte Bots. Wirkt auch rückwirkend.</small></span></label>

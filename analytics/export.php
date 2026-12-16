@@ -40,7 +40,7 @@ header('Content-Disposition: attachment; filename="analytics-export-' . $from . 
 $out = fopen('php://output', 'w');
 // Kennung für UTF-8 am Dateianfang, damit Excel Umlaute richtig anzeigt.
 fwrite($out, "\xEF\xBB\xBF");
-fputcsv($out, ['Zeit', 'Typ', 'Seite', 'Titel', 'Quelle', 'Referrer Domain', 'Land', 'Region', 'Stadt', 'Device', 'Browser', 'OS', 'Sprache', 'Screen', 'UTM Source', 'UTM Medium', 'UTM Campaign', 'Dauer Sekunden', 'Scroll Prozent', 'Load ms', 'Event Name', 'Error'], ';', '"', '\\');
+fputcsv($out, ['Zeit', 'Typ', 'Seite', 'Titel', 'Quelle', 'Referrer Domain', 'Land', 'Region', 'Stadt', 'Device', 'Browser', 'OS', 'Sprache', 'Screen', 'UTM Source', 'UTM Medium', 'UTM Campaign', 'Dauer Sekunden', 'Scroll Prozent', 'Load ms', 'Event Name', 'Error', 'Suche'], ';', '"', '\\');
 $safe = function ($v) {
     $v = is_scalar($v) ? (string)$v : '';
     if ($v !== '' && preg_match('/^[=+\-@]/', $v)) $v = "'" . $v;
@@ -103,6 +103,7 @@ foreach ($events as $e) {
         $safe($e['metrics']['load_time'] ?? ''),
         $safe($e['event']['name'] ?? ''),
         $safe($e['error']['message'] ?? ''),
+        $safe($type === 'pageview' && analytics_site_search_enabled() ? analytics_event_search_term(array_merge($e, ['path' => $rawPath])) : ''),
     ];
     $queue[++$seq] = ['t' => $t, 'row' => $row, 'sid' => $sid, 'path' => $rawPath];
     if ($type === 'pageview' && $sid !== '' && $row[EXPORT_LOAD_COL] === '') $waiting[$sid] = $seq;
