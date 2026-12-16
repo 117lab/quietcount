@@ -687,6 +687,9 @@ $searchEvents = [
 $searchFrom = strtotime('2024-04-02 00:00:00 Europe/Berlin');
 $searchStats = analytics_build_stats($searchEvents, $searchFrom, $searchFrom + 86399, false, 'Europe/Berlin', 'hour');
 $T->eq([qc_top($searchStats, 'searches'), $searchStats['tops']['search_total'] ?? null], [['preise' => 2, 'kontakt' => 1], 3], 'Suche: Je Besuch einmal gezählt, auch ältere Einträge mit gespeichertem Query-String');
+$T->eq([analytics_strip_search_from_path('/?s=preise'), analytics_strip_search_from_path('/suche?Q=x&seite=2#treffer'), analytics_strip_search_from_path('/blog?kategorie=news'), analytics_strip_search_from_path('/')],
+    ['/', '/suche?seite=2#treffer', '/blog?kategorie=news', '/'], 'Suche: Suchparameter fallen aus der Seitenadresse, andere bleiben');
+$T->eq([qc_top($searchStats, 'pages')['/'] ?? null, isset(qc_top($searchStats, 'pages')['/?s=Preise'])], [3, false], 'Suche: Suchadressen stehen nicht als eigene Seiten in den Listen');
 $searchIds = analytics_filter_session_ids($searchEvents, ['search' => 'preise'], [], 'Europe/Berlin');
 $T->eq(array_keys($searchIds), [hash('sha256', 'session|su-1'), hash('sha256', 'session|su-2')], 'Suche: Filter per Klick findet die Besuche mit dieser Suche, nicht die ohne');
 $T->eq([analytics_geo_display_country('Hong Kong', 'HK')['name'], analytics_geo_display_country('Sonderverwaltungszone Hongkong')['code'], analytics_geo_display_city('Hong Kong'), analytics_geo_display_country('Macao', 'MO')['name']],
@@ -860,6 +863,7 @@ preg_match('/name="csrf" value="([a-f0-9]+)"/', $page->body, $m);
 $T->ok(strpos($page->body, 'data-respect-dnt=&quot;0&quot;') !== false, 'Tracking-Code: data-respect-dnt="0", wenn Do-Not-Track abgeschaltet ist');
 $T->ok(strpos($page->body, 'name="ignore_silent" checked') !== false, 'Integration: „Besuche ohne Lebenszeichen nicht zählen“ ist ab Werk an');
 $T->ok(strpos($page->body, 'name="site_search" checked') !== false, 'Integration: „Suchbegriffe erfassen“ ist ab Werk an');
+$T->ok(strpos($page->body, '<details class="settings-advanced">') !== false && strpos($page->body, 'name="track_query"') > strpos($page->body, 'class="settings-advanced"'), 'Integration: Anker, Query-Strings und Subdomains liegen zugeklappt unter „Erweitert“');
 $r = $user->post("$base/integration", ['action' => 'save_config', 'csrf' => $m[1] ?? '', 'project_domain' => 'example.com', 'timezone' => 'Europe/Berlin', 'default_days' => '30', 'retention' => '0']);
 clearstatcache();
 $saved = (string)file_get_contents($app . '/config.php');
@@ -912,6 +916,11 @@ $T->eq([strpos($plain, 'nicht an Dritte übermittelt') !== false, strpos($plain,
     [true, true, true, true, true], 'Datenschutztext: Ohne Städte keine Weitergabe, Kennung im localStorage nur bei wiederkehrenden Besuchern');
 $configBefore = file_get_contents($app . '/config.php');
 qc_set_consts($app . '/config.php', ['ENABLE_GEO_LOOKUP' => true, 'DATA_RETENTION_MONTHS' => 25]);
+$advPage = $user->get("$base/integration")->body;
+$T->ok(strpos($advPage, '<details class="settings-advanced">') !== false, 'Integration: „Erweitert“ bleibt zu, solange dort alles auf Standard steht');
+qc_set_consts($app . '/config.php', ['TRACK_QUERY_STRING' => true]);
+$T->ok(strpos($user->get("$base/integration")->body, '<details class="settings-advanced" open>') !== false, 'Integration: „Erweitert“ ist aufgeklappt, wenn dort etwas vom Standard abweicht');
+qc_set_consts($app . '/config.php', ['TRACK_QUERY_STRING' => false]);
 [$plain] = $privacyOf($user->get("$base/integration")->body);
 $T->eq([strpos($plain, 'an den Dienst ipwho.is übermittelt') !== false, strpos($plain, 'nach 25 Monaten automatisch gelöscht') !== false, strpos($plain, 'nicht an Dritte übermittelt') === false], [true, true, true], 'Datenschutztext: Städte-Dienst und Aufbewahrungsfrist aus den Einstellungen');
 file_put_contents($app . '/config.php', $configBefore);

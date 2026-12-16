@@ -1,5 +1,10 @@
 # Änderungen
 
+## 2.6.1
+
+- Suche auf der Website: Ist „Query-Strings erfassen“ an, stehen Suchen wie `/?s=preise` nicht mehr zusätzlich als eigene Seiten in Top-Seiten, Einstiegs- und Ausstiegsseiten. Die Suchparameter fallen aus der Adresse, andere Parameter bleiben. Gilt auch rückwirkend.
+- Integration: Hash/Anker, Query-Strings und Subdomains liegen jetzt unter „Erweitert“ zum Aufklappen. Weicht dort etwas vom Standard ab, ist der Bereich von selbst offen.
+
 ## 2.6.0
 
 - Dashboard: Notizen im Traffic-Verlauf. Mit „Notiz hinzufügen“ einen Tag beschriften, etwa „Newsletter verschickt“; ein Punkt im Diagramm markiert den Tag, so ist später sofort klar, woher eine Spitze kam. Notizen sieht nur, wer angemeldet ist.

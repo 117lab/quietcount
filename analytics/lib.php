@@ -1314,6 +1314,27 @@ function analytics_event_search_term($e) {
     return analytics_search_term_from_params($params);
 }
 
+// Nimmt die Suchparameter aus einem Pfad ("/?s=preise&seite=2" -> "/?seite=2"). Bei gespeicherten
+// Query-Strings stünde sonst jede Suche zusätzlich als eigene Seite in den Listen.
+function analytics_strip_search_from_path($path) {
+    $path = (string)$path;
+    $qPos = strpos($path, '?');
+    if ($qPos === false) return $path;
+    $hash = '';
+    $hashPos = strpos($path, '#', $qPos);
+    if ($hashPos !== false) {
+        $hash = substr($path, $hashPos);
+        $path = substr($path, 0, $hashPos);
+    }
+    $keep = [];
+    foreach (explode('&', substr($path, $qPos + 1)) as $pair) {
+        if ($pair === '') continue;
+        $name = strtolower(urldecode(explode('=', $pair, 2)[0]));
+        if (!in_array($name, ANALYTICS_SEARCH_PARAMS, true)) $keep[] = $pair;
+    }
+    return substr($path, 0, $qPos) . ($keep ? '?' . implode('&', $keep) : '') . $hash;
+}
+
 // Quelle aus Klick-IDs ableiten, wenn kein Referrer mitkam (typisch für In-App-Browser von Instagram/Facebook).
 function analytics_click_id_source($params) {
     $has = function ($k) use ($params) { return is_array($params) && isset($params[$k]) && $params[$k] !== ""; };
@@ -1340,6 +1361,14 @@ function analytics_clean_stored_event($e) {
     $original = isset($e["path"]) ? (string)$e["path"] : "";
     if ($original !== "" && strpos($original, "?") !== false) {
         $e["path"] = analytics_strip_tracking_from_path($original);
+        // Suchbegriff merken, dann die Suchparameter aus dem Pfad nehmen (siehe analytics_strip_search_from_path).
+        if (analytics_site_search_enabled()) {
+            if (empty($e["search"]) && ($e["type"] ?? "") === "pageview") {
+                $term = analytics_event_search_term($e);
+                if ($term !== "") $e["search"] = $term;
+            }
+            $e["path"] = analytics_strip_search_from_path($e["path"]);
+        }
         $type = isset($e["source_type"]) ? (string)$e["source_type"] : "";
         if (($type === "" || $type === "Direkt") && empty($e["referrer_domain"]) && empty($e["utm"]["source"]) && empty($e["utm"]["campaign"])) {
             $qPos = strpos($original, "?");
@@ -2778,7 +2807,7 @@ function analytics_build_stats($events, $fromTs, $toTs, $demo = false, $tz = 'UT
 // sie nicht kleiner geworden ist als beim Speichern (siehe analytics_stats_cache_get).
 // Ändert sich die Auswertung selbst (andere Zahlen aus denselben Events), ANALYTICS_STATS_CACHE_FORMAT
 // erhöhen, sonst bleiben alte Zwischenstände gültig, auch über Updates hinweg.
-const ANALYTICS_STATS_CACHE_FORMAT = 12;
+const ANALYTICS_STATS_CACHE_FORMAT = 13;
 const ANALYTICS_STATS_CACHE_MAX_FILES = 1500;
 // Ein Abschnitt gilt erst als abgeschlossen, wenn sein Ende so viele Sekunden zurückliegt (laufende Schreibvorgänge).
 const ANALYTICS_STATS_CACHE_SETTLE = 120;

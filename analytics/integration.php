@@ -613,6 +613,14 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
 .settings-fields .form-label{margin:0 0 6px}
 .settings-hint{display:block;margin-top:6px;font-size:12px;color:var(--faint)}
 .settings-group-sub{margin-top:8px}
+.settings-advanced{margin-top:8px}
+.settings-advanced summary{display:flex;align-items:center;gap:6px;width:max-content;cursor:pointer;list-style:none}
+.settings-advanced summary::-webkit-details-marker{display:none}
+.settings-advanced summary:hover{color:var(--muted)}
+.settings-advanced summary:focus-visible{outline:2px solid var(--amber);outline-offset:3px;border-radius:4px}
+.settings-advanced summary i{font-size:10px;transition:transform .15s}
+.settings-advanced[open] summary i{transform:rotate(180deg)}
+.settings-advanced[open] summary{margin-bottom:4px}
 .status-notes{margin-top:14px;padding-top:12px;border-top:1px solid var(--line-soft)}
 .status-notes .bi{color:var(--faint);margin-right:4px}
 .info-item a.table-link{text-align:right;overflow-wrap:anywhere;min-width:0}
@@ -776,18 +784,24 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
           <section class="settings-group settings-group-soft">
             <h3 class="settings-group-title">Erfassung &amp; Datenschutz</h3>
             <div class="settings-checks">
-              <label class="settings-check"><input type="checkbox" name="track_hash" <?php echo TRACK_HASH ? 'checked' : ''; ?>><span class="settings-text"><span>Hash/Anker erfassen</span><small>Sprungziele wie #kontakt als eigene Seite zählen.</small></span></label>
-              <label class="settings-check"><input type="checkbox" name="track_query" <?php echo TRACK_QUERY_STRING ? 'checked' : ''; ?>><span class="settings-text"><span>Query-Strings erfassen</span><small>Eigene Parameter wie ?q= zeigen.</small></span></label>
-              <label class="settings-check"><input type="checkbox" name="site_search" <?php echo analytics_site_search_enabled() ? 'checked' : ''; ?>><span class="settings-text"><span>Suchbegriffe erfassen</span><small>Zeigt, wonach Besucher auf der Website suchen. E-Mail-Adressen und lange Nummern werden entfernt.</small></span></label>
+              <label class="settings-check"><input type="checkbox" name="site_search" <?php echo analytics_site_search_enabled() ? 'checked' : ''; ?>><span class="settings-text"><span>Suchbegriffe erfassen</span><small>Wonach Besucher suchen, ohne E-Mail-Adressen und Nummern.</small></span></label>
               <label class="settings-check"><input type="checkbox" name="geo" <?php echo ENABLE_GEO_LOOKUP ? 'checked' : ''; ?>><span class="settings-text"><span>Städte über externen Dienst</span><small>Sendet IP-Adressen an <?php echo integration_h(parse_url((string)GEO_PROVIDER_URL, PHP_URL_HOST) ?: 'einen externen Dienst'); ?>. Länder kommen immer lokal.</small></span></label>
-              <label class="settings-check"><input type="checkbox" name="subdomains_internal" <?php echo TREAT_SUBDOMAINS_AS_INTERNAL ? 'checked' : ''; ?>><span class="settings-text"><span>Subdomains als intern behandeln</span><small>Besuche von z. B. shop.<?php echo integration_h($projectDomain); ?> nicht als Referrer zählen.</small></span></label>
-              <label class="settings-check"><input type="checkbox" name="ignore_silent" <?php echo analytics_ignore_silent_visits() ? 'checked' : ''; ?>><span class="settings-text"><span>Besuche ohne Lebenszeichen nicht zählen</span><small>Eine Seite geladen, danach nichts mehr: Typisch für getarnte Bots. Wirkt auch rückwirkend.</small></span></label>
+              <label class="settings-check"><input type="checkbox" name="ignore_silent" <?php echo analytics_ignore_silent_visits() ? 'checked' : ''; ?>><span class="settings-text"><span>Besuche ohne Lebenszeichen nicht zählen</span><small>Eine Seite geladen, danach nichts mehr: Typisch für getarnte Bots.</small></span></label>
             </div>
             <h3 class="settings-group-title settings-group-sub">Anzeige &amp; Updates</h3>
             <div class="settings-checks">
               <label class="settings-check"><input type="checkbox" name="demo" <?php echo DEMO_WHEN_EMPTY ? 'checked' : ''; ?>><span class="settings-text"><span>Demo-Daten anzeigen, wenn leer</span><small>Beispielzahlen zeigen, solange noch keine Besuche da sind.</small></span></label>
               <label class="settings-check"><input type="checkbox" name="update_check" <?php echo analytics_update_check_enabled() ? 'checked' : ''; ?>><span class="settings-text"><span>Nach Updates suchen</span><small>Fragt einmal am Tag bei GitHub nach einer neuen Version.</small></span></label>
             </div>
+            <?php // Selten geänderte Einstellungen; aufgeklappt, sobald eine davon vom Standard abweicht. ?>
+            <details class="settings-advanced"<?php echo (!TRACK_HASH || TRACK_QUERY_STRING || TREAT_SUBDOMAINS_AS_INTERNAL) ? ' open' : ''; ?>>
+              <summary class="settings-group-title">Erweitert <i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+              <div class="settings-checks">
+                <label class="settings-check"><input type="checkbox" name="track_hash" <?php echo TRACK_HASH ? 'checked' : ''; ?>><span class="settings-text"><span>Hash/Anker erfassen</span><small>Sprungziele wie #kontakt als eigene Seite zählen.</small></span></label>
+                <label class="settings-check"><input type="checkbox" name="track_query" <?php echo TRACK_QUERY_STRING ? 'checked' : ''; ?>><span class="settings-text"><span>Query-Strings erfassen</span><small>Eigene Parameter wie ?q= zeigen.</small></span></label>
+                <label class="settings-check"><input type="checkbox" name="subdomains_internal" <?php echo TREAT_SUBDOMAINS_AS_INTERNAL ? 'checked' : ''; ?>><span class="settings-text"><span>Subdomains als intern behandeln</span><small>Besuche von z. B. shop.<?php echo integration_h($projectDomain); ?> nicht als Referrer zählen.</small></span></label>
+              </div>
+            </details>
           </section>
         </div>
         <div class="settings-footer"><button class="btn btn-primary" type="submit"><i class="bi bi-save"></i> Konfiguration speichern</button></div>
