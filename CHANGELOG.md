@@ -1,5 +1,9 @@
 # Änderungen
 
+## 2.7.3
+
+- Dashboard wieder erreichbar: Bei manchen Hostern endeten Adressen wie `/analytics/dashboard` plötzlich mit „Not Found“, weil der Server eine automatische Dateisuche (MultiViews) eingeschaltet hat. Die `.htaccess` schaltet sie jetzt ab. Wer das Dashboard nicht öffnen kann, lädt die neue Datei `analytics/.htaccess` per FTP hoch und kann danach wie gewohnt per Klick aktualisieren.
+
 ## 2.7.2
 
 - Ziele: Haben mehrere Quellen gleich viele Abschlüsse, zeigt „Beste Quelle“ das als „+N weitere“, beim Darüberfahren mit allen gleichauf liegenden Quellen und ihrer Rate.

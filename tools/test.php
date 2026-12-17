@@ -973,6 +973,7 @@ file_put_contents($app . '/config.php', $configBefore);
 foreach (['dashboard', 'integration', 'hilfe', 'setup'] as $p) {
     $T->eq($user->get("$base/$p")->code, 200, "Seite $p");
 }
+$T->ok(preg_match('/^Options -MultiViews$/m', (string)file_get_contents($projectDir . '/analytics/.htaccess')) === 1, '.htaccess schaltet MultiViews ab (sonst 404 für Adressen ohne .php bei manchen Hostern)');
 
 // Jede Karte und Kennzahl im Dashboard muss auf der Hilfe-Seite erklärt sein.
 $dashHtml = $user->get("$base/dashboard")->body;

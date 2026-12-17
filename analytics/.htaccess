@@ -1,5 +1,9 @@
 # Saubere Adressen: /analytics/dashboard statt /analytics/dashboard.php
 # (auch integration, setup und hilfe). Ohne mod_rewrite bleiben die .php-Adressen aktiv.
+# MultiViews aus: Sonst sucht Apache zu /analytics/dashboard selbst die Datei dashboard.php,
+# bevor die Regeln unten greifen, und antwortet bei manchen Hostern mit 404.
+Options -MultiViews
+
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteRule ^ - [E=QUIETCOUNT_CLEAN_URLS:1]
