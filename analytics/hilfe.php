@@ -42,9 +42,9 @@ $sections = [
         ['Ziel', 'Etwas, das Besucher erreichen sollen, z. B. die Danke-Seite nach einer Anfrage. Angelegt unter Integration &gt; „Ziele“ (bis zu 20).'],
         ['Seite aufgerufen', 'Ziel ist erreicht, wenn eine Seite aufgerufen wurde, z. B. <code>/danke</code> (mit oder ohne <code>/</code> am Ende). Mit <code>*</code> am Ende zählen alle Unterseiten, z. B. <code>/shop/*</code>.'],
         ['Event ausgelöst', 'Ziel ist erreicht, wenn ein Event ausgelöst wurde, z. B. ein Formular, oder ein Eintrag aus „Ausgehende Links“, „Downloads“ oder „E-Mail &amp; Telefon“ (z. B. <code>Telefon: +49221123456</code>). Groß- und Kleinschreibung ist egal.'],
-        ['Abschlüsse', 'Anzahl der Besuche, in denen das Ziel erreicht wurde. Mehrfaches Erreichen in einem Besuch zählt einmal.'],
+        ['Abschlüsse', 'Anzahl der Besuche, in denen das Ziel erreicht wurde. Mehrfaches Erreichen in einem Besuch zählt einmal. Daneben die Veränderung zum Vorzeitraum, bei wenigen Abschlüssen (beide unter 5) als Differenz, z. B. „▼ 1“.'],
         ['Conversion-Rate', 'Abschlüsse geteilt durch alle Besuche im Zeitraum.'],
-        ['Beste Quelle', 'Die Quelle (z. B. Social Media) mit den meisten Abschlüssen für dieses Ziel, daneben ihre Conversion-Rate.'],
+        ['Beste Quelle', 'Die Quelle (z. B. Social Media) mit den meisten Abschlüssen für dieses Ziel, daneben ihre Conversion-Rate. Haben mehrere Quellen gleich viele Abschlüsse, entscheidet die Rate, und „+N weitere“ nennt die übrigen (beim Darüberfahren alle mit ihrer Rate).'],
     ]],
     ['id' => 'publikum', 'icon' => 'bi-people', 'title' => 'Publikum', 'terms' => [
         ['Länder', 'Ermittelt lokal aus der IP-Adresse mit einer mitgelieferten Datenbank, ohne Anfrage bei Dritten. Die IP selbst wird nicht gespeichert. Die Karte zeigt die acht häufigsten, mit „Mehr anzeigen“ oben rechts bis zu 25.'],

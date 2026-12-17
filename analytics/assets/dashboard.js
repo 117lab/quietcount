@@ -1100,12 +1100,16 @@
     if (prev == null) return '';
     var c = Number(cur || 0), p = Number(prev || 0);
     if (p === 0 && c === 0) return '';
+    // Bei kleinen Zahlen (beide unter 5) wirkt eine Prozentangabe dramatischer, als sie ist
+    // (1 statt 2 wäre „▼ 50 %“): Dann steht die Differenz da, also „▼ 1“.
+    var small = p > 0 && c < 5 && p < 5;
     var diff, text;
     if (p === 0) { diff = 1; text = 'neu'; }
+    else if (small) { diff = c - p; text = fmt.format(Math.abs(diff)); }
     else { diff = Math.round((c - p) / p * 100); text = fmt.format(Math.abs(diff)) + ' %'; }
     var dir = diff > 0 ? 'up' : (diff < 0 ? 'down' : 'flat');
     var tone = dir === 'flat' ? 'neutral' : (dir === 'up' ? 'good' : 'bad');
-    return '<span class="metric-delta is-' + tone + '" title="Vorher: ' + n(p) + '">' + (dir === 'flat' ? '± 0 %' : (dir === 'up' ? '▲ ' : '▼ ') + text) + '</span>';
+    return '<span class="metric-delta is-' + tone + '" title="Vorher: ' + n(p) + '">' + (dir === 'flat' ? (small ? '± 0' : '± 0 %') : (dir === 'up' ? '▲ ' : '▼ ') + text) + '</span>';
   }
   function pctText(v) { return String(Math.round(Number(v || 0) * 10) / 10).replace('.', ',') + ' %'; }
 
@@ -1123,12 +1127,15 @@
     el.innerHTML = '<table class="table goal-table"><thead><tr><th>Ziel</th><th class="num">Abschlüsse</th><th class="num">Conversion-Rate</th><th class="goal-best" title="Quelle mit den meisten Abschlüssen">Beste Quelle</th></tr></thead><tbody>' +
       goals.map(function (g, i) {
         var best = g.sources && g.sources.length ? g.sources[0] : null;
+        // Gleichstand bei den Abschlüssen: Die Rate entscheidet, die anderen stehen als „+N weitere“ mit Tooltip daneben.
+        var tied = best ? Math.max(1, Number(g.tied || 1)) : 0;
+        var tieTitle = tied > 1 ? 'Gleich viele Abschlüsse (' + n(best.conversions) + '): ' + g.sources.filter(function (s) { return s.conversions === best.conversions; }).map(function (s) { return s.label + ' ' + pctText(s.rate); }).join(', ') + (tied > g.sources.length ? ' …' : '') : '';
         var rowClass = filterClass('goalTable', g.name).trim();
         return '<tr' + (rowClass ? ' class="' + rowClass + '"' : '') + filterAttrs('goalTable', g.name) + '>' +
           '<td class="truncate"><strong class="goal-name">' + escapeHtml(g.name) + '</strong><small class="goal-def">' + (g.type === 'event' ? 'Event ' : 'Seite ') + escapeHtml(g.value) + '</small></td>' +
           '<td class="num"><span class="goal-cell">' + deltaBadge(g.conversions, prevGoals ? prevGoals[i] : null) + '<span class="goal-num">' + n(g.conversions) + '</span></span></td>' +
           '<td class="num">' + pctText(g.rate) + '</td>' +
-          '<td class="goal-best">' + (best ? escapeHtml(best.label) + ' <span class="goal-best-rate">' + pctText(best.rate) + '</span>' : '–') + '</td></tr>';
+          '<td class="goal-best"' + (tieTitle ? ' title="' + escapeHtml(tieTitle) + '"' : '') + '>' + (best ? escapeHtml(best.label) + ' <span class="goal-best-rate">' + pctText(best.rate) + '</span>' + (tied > 1 ? ' <span class="goal-best-more">+' + (tied - 1) + ' weitere</span>' : '') : '–') + '</td></tr>';
       }).join('') + '</tbody></table>';
   }
 

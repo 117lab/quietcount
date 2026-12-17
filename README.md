@@ -62,7 +62,7 @@ Beide Dateien liegen unter [Releases](https://github.com/chrishoppe/quietcount-a
 Tracking-Code:
 
 ```html
-<script defer src="/analytics/tracker.js?v=2.7.1" data-site="website"></script>
+<script defer src="/analytics/tracker.js?v=2.7.2" data-site="website"></script>
 ```
 
 Alternativ kann `analytics/config.php` manuell angepasst werden.
@@ -213,7 +213,7 @@ Unter Integration > "Ziele" lassen sich bis zu 20 Ziele anlegen (`GOALS` in `con
 - **Seite aufgerufen**: Ein Pfad wie `/danke` (mit oder ohne `/` am Ende); mit `*` am Ende zählen alle Unterseiten, z. B. `/shop/*`.
 - **Event ausgelöst**: Der Name eines Events, wie er unter "Events & Klicks" erscheint, oder ein Eintrag aus den Karten "Ausgehende Links", "Downloads" und "E-Mail & Telefon" (z. B. `Telefon: +49221123456` oder `preisliste.pdf`). Groß- und Kleinschreibung spielt keine Rolle.
 
-Das Dashboard zeigt für jedes Ziel die Abschlüsse (Besuche, die das Ziel erreicht haben), die Conversion-Rate, die Veränderung zum Vorzeitraum und die beste Quelle.
+Das Dashboard zeigt für jedes Ziel die Abschlüsse (Besuche, die das Ziel erreicht haben), die Conversion-Rate, die Veränderung zum Vorzeitraum und die beste Quelle. Liegen beide Zeiträume unter 5 Abschlüssen, steht die Veränderung als Differenz da („▼ 1“) statt in Prozent. Beste Quelle ist die mit den meisten Abschlüssen; bei Gleichstand entscheidet die Conversion-Rate, und „+N weitere“ nennt die übrigen gleichauf liegenden Quellen (beim Darüberfahren mit ihrer Rate).
 
 ## Teilen-Link
 

@@ -2725,6 +2725,9 @@ function analytics_stats_output($st, $fromTs, $toTs, $demo = false, $tz = 'UTC',
             $bySource[] = ['label' => $label, 'sessions' => $sess, 'conversions' => (int)$conv, 'rate' => $sess ? round($conv / $sess * 100, 1) : 0];
         }
         usort($bySource, function ($a, $b) { return [$b['conversions'], $b['rate']] <=> [$a['conversions'], $a['rate']]; });
+        // Quellen mit gleich vielen Abschlüssen wie die beste: Das Dashboard zeigt sie als „+N weitere“.
+        $tied = 0;
+        foreach ($bySource as $s) if ($s['conversions'] === $bySource[0]['conversions']) $tied++;
         $goalsOut[] = [
             'name' => $g['name'],
             'type' => $g['type'],
@@ -2732,6 +2735,7 @@ function analytics_stats_output($st, $fromTs, $toTs, $demo = false, $tz = 'UTC',
             'conversions' => (int)$gs['conv'],
             'rate' => $sessionCount ? round($gs['conv'] / $sessionCount * 100, 1) : 0,
             'sources' => array_slice($bySource, 0, 5),
+            'tied' => $tied,
         ];
     }
 

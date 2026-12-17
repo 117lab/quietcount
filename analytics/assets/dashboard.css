@@ -625,6 +625,7 @@ tr:hover .row-ext, .row-ext:focus-visible { opacity: 1; }
 .goal-table .metric-delta { font-size: 11px; padding: 2px 7px; }
 .goal-best { padding-left: 16px !important; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .goal-best-rate { color: var(--faint); font-size: 12px; }
+.goal-best-more { color: var(--muted); font-size: 12px; margin-left: 4px; cursor: help; border-bottom: 1px dotted currentColor; }
 .goal-empty a { white-space: nowrap; }
 @media (max-width: 640px) { .goal-table .goal-best { display: none; } .goal-table th:nth-child(1) { width: 44%; } .goal-table th:nth-child(2), .goal-table th:nth-child(3) { width: 28%; } }
 

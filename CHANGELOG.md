@@ -1,5 +1,10 @@
 # Änderungen
 
+## 2.7.2
+
+- Ziele: Haben mehrere Quellen gleich viele Abschlüsse, zeigt „Beste Quelle“ das als „+N weitere“, beim Darüberfahren mit allen gleichauf liegenden Quellen und ihrer Rate.
+- Ziele: Bei wenigen Abschlüssen (in beiden Zeiträumen unter 5) zeigt die Veränderung die Differenz statt einer Prozentangabe, also „▼ 1“ statt „▼ 50 %“.
+
 ## 2.7.1
 
 - Dashboard: „Mehr anzeigen“ jetzt auch bei Referrer, UTM-Quellen, UTM-Medium, Kampagnen, Events & Klicks, Fehler, ausgehenden Links, Downloads und E-Mail & Telefon. Auch diese Karten zeigen zuerst die acht häufigsten Einträge, aufgeklappt bis zu 25.

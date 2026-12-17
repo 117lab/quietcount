@@ -149,6 +149,11 @@ $T->eq(qc_goal($mj, 'Anfrage')['conversions'] ?? null, 2, 'Ziel Seite /danke tri
 $T->eq(qc_goal($mj, 'Kontaktformular')['conversions'] ?? null, 1, 'Ziel Event ohne Groß-/Kleinschreibung');
 $T->eq(qc_goal($mj, 'Anruf')['conversions'] ?? null, 1, 'Ziel auf Link-Klick (Telefon)');
 $T->eq(qc_goal($mj, 'Anfrage')['rate'] ?? null, 40.0, 'Conversion-Rate');
+$T->eq(qc_goal($mj, 'Anfrage')['tied'] ?? null, 2, 'Beste Quelle: Gleichstand zweier Quellen (je 1 Abschluss) wird gezählt');
+$T->eq(qc_goal($mj, 'Kontaktformular')['tied'] ?? null, 1, 'Beste Quelle: kein Gleichstand bei nur einer Quelle');
+$ties = array_column(qc_goal($mj, 'Anfrage')['sources'] ?? [], 'conversions', 'label');
+ksort($ties);
+$T->eq($ties, ['Direkt' => 1, 'Social Media' => 1], 'Beste Quelle: beide gleichauf liegenden Quellen in der Liste');
 $T->eq(array_slice(array_keys(qc_top($mj, 'pages')), 0, 3), ['/blog', '/preise', '/'], 'Top-Seiten, bei Gleichstand alphabetisch');
 
 $T->section('Besuch über die Monatsgrenze');
