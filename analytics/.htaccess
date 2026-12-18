@@ -16,11 +16,8 @@ Options -MultiViews
   RewriteCond %{REQUEST_URI} ^(.*/)(dashboard|integration|setup|hilfe)(\.php)?/.*$
   RewriteRule ^ %1%2 [R=302,L]
 
-  # Adressen mit .php per Browser-Aufruf auf die saubere Adresse umleiten
-  RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
-  RewriteCond %{THE_REQUEST} \s[^\s?]*/(dashboard|integration|setup|hilfe)\.php[\s?]
-  RewriteCond %{REQUEST_URI} ^(.*/)(dashboard|integration|setup|hilfe)\.php$
-  RewriteRule ^ %1%2 [R=302,L]
+  # Adressen mit .php laden direkt (keine Umleitung): So bleibt das Dashboard erreichbar,
+  # falls ein Server die Adressen ohne Endung einmal nicht auflöst.
 
   # Saubere Adresse intern auf die PHP-Datei abbilden
   RewriteCond %{REQUEST_FILENAME} !-f

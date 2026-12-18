@@ -973,6 +973,24 @@ file_put_contents($app . '/config.php', $configBefore);
 foreach (['dashboard', 'integration', 'hilfe', 'setup'] as $p) {
     $T->eq($user->get("$base/$p")->code, 200, "Seite $p");
 }
+$r = $user->get("$base/dashboard.php");
+$T->ok($r->code === 200 && strpos($r->body, 'id="exportCsv"') !== false, 'dashboard.php lädt direkt (keine Umleitung), als Notausgang');
+
+// Selbsttest vor dem Update: Erlaubt der Server „Options“ in der .htaccess?
+$serverBefore = $_SERVER;
+$_SERVER['HTTP_HOST'] = parse_url($server->base, PHP_URL_HOST) . ':' . parse_url($server->base, PHP_URL_PORT);
+$_SERVER['SCRIPT_NAME'] = '/analytics/integration.php';
+unset($_SERVER['HTTPS'], $_SERVER['SERVER_PORT'], $_SERVER['HTTP_X_FORWARDED_PROTO']);
+$allowed = analytics_htaccess_options_allowed();
+touch($root . '/.qc-keine-options');
+$forbidden = analytics_htaccess_options_allowed();
+unlink($root . '/.qc-keine-options');
+$_SERVER = $serverBefore;
+$T->eq([$allowed, $forbidden, glob($app . '/qc-optionstest-*')], [true, false, []], 'Selbsttest erkennt, ob „Options“ erlaubt ist, und räumt den Prüfordner wieder weg');
+$shipped = (string)file_get_contents($app . '/.htaccess');
+$stripped = analytics_htaccess_without_options($shipped);
+$T->ok(preg_match('/^Options -MultiViews$/m', $shipped) === 1 && preg_match('/^\s*Options\b/m', $stripped) === 0
+    && strpos($stripped, 'RewriteRule ^(dashboard|integration|setup|hilfe)$ $1.php [L]') !== false, 'Ohne „Options“: Nur diese Zeile fällt weg, die übrigen Regeln bleiben');
 $T->ok(preg_match('/^Options -MultiViews$/m', (string)file_get_contents($projectDir . '/analytics/.htaccess')) === 1, '.htaccess schaltet MultiViews ab (sonst 404 für Adressen ohne .php bei manchen Hostern)');
 
 // Jede Karte und Kennzahl im Dashboard muss auf der Hilfe-Seite erklärt sein.

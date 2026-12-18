@@ -62,7 +62,7 @@ Beide Dateien liegen unter [Releases](https://github.com/chrishoppe/quietcount-a
 Tracking-Code:
 
 ```html
-<script defer src="/analytics/tracker.js?v=2.7.3" data-site="website"></script>
+<script defer src="/analytics/tracker.js?v=2.7.4" data-site="website"></script>
 ```
 
 Alternativ kann `analytics/config.php` manuell angepasst werden.
@@ -94,9 +94,9 @@ Wird das Plugin deaktiviert oder gelöscht, bleibt QuietCount selbst auf dem Ser
 
 ## Saubere Adressen
 
-Auf Apache-Webspace mit `mod_rewrite` sind die Seiten ohne Endung erreichbar: `/analytics/dashboard`, `/analytics/integration`, `/analytics/hilfe` und `/analytics/setup`. Die Regeln stehen in `analytics/.htaccess`; Adressen mit `.php` werden automatisch dorthin umgeleitet. `/analytics/` führt immer zum Dashboard, auch ohne die Regeln. Ohne `mod_rewrite` (oder auf nginx) erkennt QuietCount das und verlinkt weiter die `.php`-Adressen, es funktioniert also beides.
+Auf Apache-Webspace mit `mod_rewrite` sind die Seiten ohne Endung erreichbar: `/analytics/dashboard`, `/analytics/integration`, `/analytics/hilfe` und `/analytics/setup`. Die Regeln stehen in `analytics/.htaccess`; Die Adressen mit `.php` laden weiterhin direkt, etwa `/analytics/dashboard.php`. So bleibt das Dashboard erreichbar, falls ein Server die Adressen ohne Endung einmal nicht auflöst. `/analytics/` führt immer zum Dashboard, auch ohne die Regeln. Ohne `mod_rewrite` (oder auf nginx) erkennt QuietCount das und verlinkt weiter die `.php`-Adressen, es funktioniert also beides.
 
-Die `.htaccess` schaltet außerdem `MultiViews` ab. Ist das beim Hoster an, endet `/analytics/dashboard` sonst mit „Not Found“. Erlaubt ein Hoster in der `.htaccess` keine `Options` (Fehler 500 im Ordner `analytics`), die Zeile `Options -MultiViews` löschen.
+Die `.htaccess` schaltet außerdem `MultiViews` ab. Ist das beim Hoster an, endet `/analytics/dashboard` sonst mit „Not Found“. Erlaubt ein Hoster in der `.htaccess` keine `Options`, antwortet der Ordner `analytics` mit Fehler 500. Das Update per Klick prüft das vorher und lässt die Zeile dann weg. Wer von Hand installiert, löscht in diesem Fall die Zeile `Options -MultiViews`.
 
 ## Server ohne .htaccess
 

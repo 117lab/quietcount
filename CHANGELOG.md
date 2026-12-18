@@ -1,5 +1,10 @@
 # Änderungen
 
+## 2.7.4
+
+- Notausgang: `/analytics/dashboard.php` lädt jetzt direkt, statt auf `/analytics/dashboard` umzuleiten. Löst ein Server die Adressen ohne Endung einmal nicht auf, bleibt das Dashboard so erreichbar.
+- Update per Klick: Vor dem Einspielen prüft QuietCount, ob der Server die Zeile `Options -MultiViews` in der `.htaccess` erlaubt. Verbietet er sie, kommt die neue `.htaccess` ohne diese Zeile, statt den Ordner mit Fehler 500 lahmzulegen.
+
 ## 2.7.3
 
 - Dashboard wieder erreichbar: Bei manchen Hostern endeten Adressen wie `/analytics/dashboard` plötzlich mit „Not Found“, weil der Server eine automatische Dateisuche (MultiViews) eingeschaltet hat. Die `.htaccess` schaltet sie jetzt ab. Wer das Dashboard nicht öffnen kann, lädt die neue Datei `analytics/.htaccess` per FTP hoch und kann danach wie gewohnt per Klick aktualisieren.

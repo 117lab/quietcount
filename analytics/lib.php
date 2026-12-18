@@ -3330,6 +3330,63 @@ function analytics_update_put($target, $content) {
 }
 
 // Führt das Update aus. Gibt bei Erfolg ['version' => ..., 'rollback' => Ordnername] zurück, sonst null.
+// Statuscode und Inhalt einer Adresse auf dem eigenen Server (für den Selbsttest vor einem Update).
+// Rückgabe 0, wenn keine Antwort kam.
+function analytics_http_status($url, &$body) {
+    $body = '';
+    $headers = ['User-Agent: QuietCount-Selbsttest'];
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 5);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+        $res = curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        if (PHP_VERSION_ID < 80000) curl_close($ch);
+        if ($res === false) return 0;
+        $body = (string)$res;
+        return $code;
+    }
+    if (ini_get('allow_url_fopen')) {
+        $context = stream_context_create(['http' => ['timeout' => 5, 'ignore_errors' => true, 'follow_location' => 0, 'header' => implode("\r\n", $headers) . "\r\n"]]);
+        $res = @file_get_contents($url, false, $context);
+        $head = function_exists('http_get_last_response_headers') ? (http_get_last_response_headers() ?? []) : ($http_response_header ?? []);
+        if ($res === false || !$head || !preg_match('#^HTTP/\S+\s+(\d{3})#', (string)$head[0], $m)) return 0;
+        $body = (string)$res;
+        return (int)$m[1];
+    }
+    return 0;
+}
+
+// Erlaubt der Server „Options“ in einer .htaccess? Die .htaccess von QuietCount schaltet damit MultiViews ab.
+// Verbietet ein Hoster das, antwortet der ganze Ordner mit Fehler 500. Deshalb prüft das Update vorher in einem
+// kurzlebigen Prüfordner. true: erlaubt, false: Fehler 500, null: kein klares Ergebnis (dann bleibt alles wie geliefert).
+function analytics_htaccess_options_allowed() {
+    $host = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
+    if (!preg_match('/^[a-z0-9.-]+(:\d+)?$/', $host)) return null;
+    $dir = rtrim(str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? ''))), '/');
+    $name = 'qc-optionstest-' . bin2hex(random_bytes(6));
+    $path = analytics_program_root() . '/' . $name;
+    if (!@mkdir($path, 0755)) return null;
+    $result = null;
+    if (@file_put_contents($path . '/.htaccess', "Options -MultiViews\n") !== false && @file_put_contents($path . '/test.txt', 'ok') !== false) {
+        $code = analytics_http_status((analytics_request_is_https() ? 'https' : 'http') . '://' . $host . $dir . '/' . $name . '/test.txt', $body);
+        if ($code === 200 && trim($body) === 'ok') $result = true;
+        elseif ($code === 500) $result = false;
+    }
+    @unlink($path . '/.htaccess');
+    @unlink($path . '/test.txt');
+    @rmdir($path);
+    return $result;
+}
+
+// .htaccess ohne „Options“-Zeilen, für Server, die sie verbieten.
+function analytics_htaccess_without_options($content) {
+    return (string)preg_replace('/^[ \t]*Options\b[^\n]*$/m', '# (Options entfernt: Dieser Server erlaubt sie in der .htaccess nicht.)', (string)$content);
+}
+
 function analytics_self_update(array $release, &$error) {
     $error = '';
     $version = (string)($release['version'] ?? '');
@@ -3385,6 +3442,13 @@ function analytics_self_update(array $release, &$error) {
             }
         }
         $zip->close();
+
+        // Verbietet der Server „Options“ in der .htaccess, die neue .htaccess ohne diese Zeile einspielen.
+        if (isset($entries['.htaccess']) && analytics_htaccess_options_allowed() === false) {
+            if (!analytics_update_put($staging . '/.htaccess', analytics_htaccess_without_options((string)file_get_contents($staging . '/.htaccess')))) {
+                analytics_update_rmdir($staging); $error = 'Entpacken fehlgeschlagen. Es wurde nichts geändert.'; return null;
+            }
+        }
 
         // 2. Bisherige Programmdateien als ZIP sichern (kein ausführbarer Code im Backup-Ordner).
         $root = analytics_program_root();

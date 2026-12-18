@@ -1,7 +1,7 @@
 <?php
 // Router fuer den lokalen Entwicklungsserver (php -S), nicht hochladen.
-// Bildet die Regeln aus analytics/.htaccess nach: Saubere Adressen ohne .php,
-// Umleitung der .php-Adressen und gesperrte Ordner data/, backup/ und geo/.
+// Bildet die Regeln aus analytics/.htaccess nach: Saubere Adressen ohne .php
+// (die .php-Adressen laden direkt) und gesperrte Ordner data/, backup/ und geo/.
 //
 // Start aus dem Projektordner:
 //   php -S localhost:8010 -t . tools/dev-router.php
@@ -30,11 +30,15 @@ if (preg_match('#^(/analytics/)(' . $pages . ')(\.php)?/#', $path, $m)) {
     return true;
 }
 
-// .php-Adresse im Browser -> saubere Adresse.
-if (preg_match('#^/analytics/(' . $pages . ')\.php$#', $path, $m)
-    && in_array($_SERVER['REQUEST_METHOD'], ['GET', 'HEAD'], true)) {
-    header('Location: /analytics/' . $m[1] . ($query !== '' ? '?' . $query : ''), true, 302);
-    return true;
+// Hoster, der „Options“ in der .htaccess verbietet (nur im Testlauf, wenn die Datei .qc-keine-options existiert):
+// Jeder Ordner, dessen .htaccess „Options“ enthält, antwortet mit 500.
+if (is_file($root . '/.qc-keine-options')) {
+    $dir = $root . dirname($path . 'x');
+    if ($dir !== $root . '/analytics' && is_file($dir . '/.htaccess') && preg_match('/^\s*Options\b/m', (string)file_get_contents($dir . '/.htaccess'))) {
+        http_response_code(500);
+        echo 'Internal Server Error';
+        return true;
+    }
 }
 
 // Saubere Adresse -> PHP-Datei ausfuehren.
