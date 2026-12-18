@@ -4,7 +4,7 @@ Tags: analytics, statistics, privacy, cookieless, self-hosted
 Requires at least: 5.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.8.1
+Stable tag: 2.9.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -35,6 +35,9 @@ Ist QuietCount schon installiert, erkennt das Plugin den Ordner von selbst. Lieg
 Wird das Plugin deaktiviert oder gelöscht, bleibt QuietCount selbst auf dem Server: Der Ordner `analytics` mit allen Daten und das Dashboard sind weiter da, es kommen nur keine neuen Besuche mehr dazu. Nach einer erneuten Installation erkennt das Plugin den Ordner und zählt weiter. Wer QuietCount ganz entfernen will, löscht zusätzlich den Ordner `analytics` per FTP.
 
 == Changelog ==
+
+= 2.9.0 =
+* Keine Änderungen an der Funktion des Plugins, Versionsnummer an QuietCount 2.9.0 angeglichen.
 
 = 2.8.0 =
 * Keine Änderungen an der Funktion des Plugins, Versionsnummer an QuietCount 2.8.0 angeglichen.

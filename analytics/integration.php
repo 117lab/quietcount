@@ -87,6 +87,12 @@ function integration_clean_domain($domain) {
     return strtolower($domain);
 }
 
+// Volle Adresse einer Seite dieser Installation, so wie sie gerade aufgerufen wird (für Teilen-Link und Mail).
+function integration_absolute_url($page, $suffix = '') {
+    return (analytics_request_is_https() ? 'https' : 'http') . '://' . (string)($_SERVER['HTTP_HOST'] ?? 'localhost')
+        . rtrim(str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/analytics/integration.php'))), '/') . '/' . quietcount_page_url($page, $suffix);
+}
+
 function integration_backup_config($configFile, $backupDir, &$errors) {
     if (!is_dir($backupDir) && !@mkdir($backupDir, 0755, true)) {
         $errors[] = 'Backup-Ordner konnte nicht erstellt werden.';
@@ -129,6 +135,12 @@ function integration_config_content($settings) {
     $goals = array_values(array_map(function ($g) { return ['name' => (string)$g['name'], 'type' => $g['type'] === 'event' ? 'event' : 'page', 'value' => (string)$g['value']]; }, $goals));
     $shareToken = array_key_exists('share_token', $settings) ? (string)$settings['share_token'] : analytics_share_token();
     $excludedCountries = analytics_clean_country_codes(array_key_exists('excluded_countries', $settings) ? $settings['excluded_countries'] : analytics_excluded_countries());
+    $report = array_key_exists('report', $settings) ? $settings['report'] : [
+        'enabled' => (bool)analytics_config('REPORT_ENABLED', false),
+        'recipients' => analytics_report_recipients(),
+        'from' => analytics_report_clean_address(analytics_config('REPORT_FROM', '')),
+        'dashboard_url' => analytics_report_dashboard_url(),
+    ];
 
     return "<?php\n\ndeclare(strict_types=1);\n\n" .
         "const ANALYTICS_VERSION = " . integration_quote(QUIETCOUNT_VERSION) . ";\n" .
@@ -166,6 +178,10 @@ function integration_config_content($settings) {
         "const GOALS = " . var_export($goals, true) . ";\n" .
         "const SHARE_TOKEN = " . integration_quote($shareToken) . ";\n" .
         "const EXCLUDED_COUNTRIES = " . var_export($excludedCountries, true) . ";\n" .
+        "const REPORT_ENABLED = " . (!empty($report['enabled']) ? 'true' : 'false') . ";\n" .
+        "const REPORT_RECIPIENTS = " . var_export(array_values(array_map('strval', $report['recipients'])), true) . ";\n" .
+        "const REPORT_FROM = " . integration_quote($report['from']) . ";\n" .
+        "const REPORT_DASHBOARD_URL = " . integration_quote($report['dashboard_url']) . ";\n" .
         "?>\n";
 }
 
@@ -402,6 +418,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['
     }
 }
 
+// Wochenbericht: Einstellungen speichern; „Testmail senden“ speichert vorher. Das Ergebnis kommt über die
+// Sitzung zurück, damit keine Adressen in der Adresszeile landen.
+$reportErrors = [];
+$reportForm = null;
+$reportFlash = $_SESSION['report_flash'] ?? null;
+unset($_SESSION['report_flash']);
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['report_save', 'report_test'], true)) {
+    $isTest = $_POST['action'] === 'report_test';
+    $recipientInput = (string)($_POST['report_recipients'] ?? '');
+    $fromInput = trim((string)($_POST['report_from'] ?? ''));
+    [$recipients, $invalid] = analytics_report_parse_recipients($recipientInput);
+    $from = analytics_report_clean_address($fromInput);
+    $enabled = !empty($_POST['report_enabled']);
+    $reportForm = ['enabled' => $enabled, 'recipients' => $recipientInput, 'from' => $fromInput];
+    if (!hash_equals($_SESSION['integration_csrf'] ?? '', (string)($_POST['csrf'] ?? ''))) {
+        $reportErrors[] = 'Sicherheitsprüfung fehlgeschlagen. Bitte Seite neu laden.';
+    } else {
+        if ($invalid) $reportErrors[] = (count($invalid) === 1 ? 'Keine gültige Adresse: ' : 'Keine gültigen Adressen: ') . implode(', ', array_slice($invalid, 0, 3)) . '.';
+        if (count($recipients) > ANALYTICS_REPORT_MAX_RECIPIENTS) $reportErrors[] = 'Bitte höchstens ' . ANALYTICS_REPORT_MAX_RECIPIENTS . ' Empfänger eintragen.';
+        if (($enabled || $isTest) && !$recipients && !$invalid) $reportErrors[] = 'Bitte mindestens eine Empfänger-Adresse eintragen.';
+        if ($fromInput !== '' && $from === '') $reportErrors[] = 'Bitte eine gültige Absender-Adresse eintragen oder das Feld leer lassen.';
+        if ($isTest && !analytics_report_mail_available()) $reportErrors[] = 'Die Mail-Funktion von PHP ist auf diesem Server abgeschaltet.';
+        if (!is_writable($configFile)) $reportErrors[] = 'config.php ist nicht beschreibbar.';
+    }
+    if (!$reportErrors) {
+        $wasEnabled = analytics_report_enabled();
+        $dashboardUrl = integration_absolute_url('dashboard');
+        $settings = integration_current_settings();
+        $settings['report'] = ['enabled' => $enabled, 'recipients' => $recipients, 'from' => $from === analytics_report_default_from() ? '' : $from, 'dashboard_url' => $dashboardUrl];
+        if (integration_write_config($settings, $configFile, $backupDir, $reportErrors)) {
+            if ($enabled && !$wasEnabled) analytics_report_mark_started();
+            $flash = ['type' => 'saved', 'enabled' => $enabled];
+            if ($isTest) {
+                $result = analytics_report_send_test($recipients, null, ['from' => $from !== '' ? $from : analytics_report_default_from(), 'dashboard_url' => $dashboardUrl]);
+                $flash = ['type' => 'test', 'sent' => $result['sent'] > 0 ? array_values(array_diff($recipients, $result['failed'])) : [], 'count' => (int)$result['sent'], 'failed' => $result['failed'], 'error' => $result['error']];
+            }
+            $_SESSION['report_flash'] = $flash;
+            header('Location: ' . quietcount_page_url('integration', '#bericht'));
+            exit;
+        }
+    }
+}
+
 // Gefahrenzone: Alle Statistiken löschen oder alles zurücksetzen. Vorher immer ein Backup.
 $dangerErrors = [];
 $dangerScope = 'stats';
@@ -622,8 +681,10 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
 .settings-group-title{margin:0;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
 .settings-fields{display:flex;flex-direction:column;gap:14px}
 .settings-fields .form-label{margin:0 0 6px}
-.settings-hint{display:block;margin-top:6px;font-size:12px;color:var(--faint)}
+.settings-hint{display:block;margin-top:6px}
 .settings-group-sub{margin-top:8px}
+/* Erste Schalter-Zeile so hoch wie das erste Feld in der Spalte daneben. */
+.settings-group .settings-checks>.settings-check:first-child{padding-top:0}
 .settings-advanced{margin-top:8px}
 .settings-advanced summary{display:flex;align-items:center;gap:6px;width:max-content;cursor:pointer;list-style:none}
 .settings-advanced summary::-webkit-details-marker{display:none}
@@ -631,7 +692,8 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
 .settings-advanced summary:focus-visible{outline:2px solid var(--amber);outline-offset:3px;border-radius:4px}
 .settings-advanced summary i{font-size:10px;transition:transform .15s}
 .settings-advanced[open] summary i{transform:rotate(180deg)}
-.settings-advanced[open] summary{margin-bottom:4px}
+/* Unter „Erweitert“ derselbe Abstand wie unter den anderen Gruppentiteln (Abstand der Gruppe: 14px). */
+.settings-advanced[open] summary{margin-bottom:14px}
 .status-notes{margin-top:14px;padding-top:12px;border-top:1px solid var(--line-soft)}
 .status-notes .bi{color:var(--faint);margin-right:4px}
 .info-item a.table-link{text-align:right;overflow-wrap:anywhere;min-width:0}
@@ -642,6 +704,8 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
 .privacy-text h3{margin:0 0 8px;font-size:15px;font-weight:600;color:var(--ink)}
 .privacy-text p{margin:0 0 10px;font-size:13.5px;line-height:1.6;color:var(--muted)}
 .privacy-text p:last-child{margin-bottom:0}
+.settings-footer.privacy-footer{margin-top:16px}
+.privacy-footer .copy-feedback{margin:0;min-height:0}
 .password-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .pair-row{grid-column:1 / -1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
 .pair-row>.card{height:100%;min-width:0}
@@ -660,10 +724,11 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
 .campaign-result{margin-top:auto;padding-top:20px}
 .campaign-result-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .campaign-result-head .copy-feedback{margin:0;min-height:0;text-align:right}
+.campaign-result-head .form-label{white-space:nowrap}
 .campaign-result .share-row{margin-top:0;align-items:flex-end}
 .campaign-result .share-row .btn{flex:0 0 auto}
 .campaign-result textarea{resize:none;font-family:var(--mono);font-size:12.5px;line-height:1.5;word-break:break-all;height:auto;min-height:0;overflow:hidden;padding-top:9px;padding-bottom:9px}
-.password-hint{margin:10px 0 0}
+.password-hint{margin:6px 0 0}
 .nowrap{white-space:nowrap}
 .tracker-snippet{word-break:normal;overflow-wrap:normal}
 .goal-presets{margin-top:-6px}
@@ -675,9 +740,12 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
 .exclude-chip button{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;font-size:11px}
 .exclude-chip button:hover,.exclude-chip button:focus-visible{background:var(--line-soft);color:var(--ink)}
 .exclude-form{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-top:16px}
-.exclude-field{flex:1 1 260px;max-width:420px}
+.exclude-field{flex:1 1 260px}
+.exclude-form>.btn{margin-left:auto}
+/* Gesperrt, weil noch kein Link da ist, nicht weil etwas lädt: kein Lade-Cursor. */
+#copyCampaign:disabled{cursor:default}
 .exclude-field .form-label{margin:0 0 6px}
-.exclude-hint{margin-top:12px}
+.exclude-hint{margin-top:6px}
 .goal-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--card)}
 .goal-item>.bi{font-size:18px;color:var(--ink);flex:0 0 auto}
 .goal-text{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
@@ -687,15 +755,29 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
 .btn-icon{width:36px;height:36px;padding:0}
 .goal-form{padding-top:18px;flex:1 1 auto;display:flex;flex-direction:column}
 .goal-form .settings-footer{margin-top:auto;padding-top:20px}
-.goal-hint{margin-top:8px}
+.goal-hint{margin-top:6px}
 .share-info{margin:6px 0 4px}
 .share-row{margin-top:14px}
 .settings-footer.share-footer{margin-top:auto;padding-top:18px}
+.report-form{display:flex;flex-direction:column;flex:1;margin-top:10px}
+.report-form>.settings-check{padding-top:11px}
+.report-field{margin-top:12px}
+.report-field .integration-note{margin:6px 0 0}
+/* Hinweise unter Eingabefeldern: Dieselbe Schrift wie die Beschreibungen unter den Schaltern. */
+.settings-hint,.goal-hint,.campaign-domain-hint,.exclude-hint,.password-hint,.report-field .integration-note{font-size:12px;line-height:1.45}
+.settings-hint,.goal-hint,.exclude-hint,.password-hint,.report-field .integration-note{color:var(--faint)}
+.report-info{margin-top:10px}
+.report-error strong{color:var(--red)}
+.report-advanced .share-row{margin-top:0}
+.settings-footer.report-footer{margin-top:auto;padding-top:18px}
+.report-footer .share-actions .btn{margin-left:0}
+.report-footer .report-test{order:-1}
 .share-footer form{margin:0}
 .goal-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .goal-fields .goal-value{grid-column:1 / -1}
 .share-row{display:flex;gap:8px}
 .share-row .form-control{flex:1 1 auto;min-width:0;font-family:var(--mono);font-size:12.5px}
+.share-row .form-control::placeholder{font-family:var(--font-sans);font-size:14px;white-space:nowrap}
 .share-actions{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
 .share-actions form{margin:0}
 @media(max-width:560px){.goal-fields,.campaign-fields{grid-template-columns:minmax(0,1fr)}.campaign-result .share-row{align-items:stretch}.share-row{flex-direction:column}}
@@ -748,6 +830,7 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
     </nav>
     <nav class="nav nav-secondary">
       <a class="active" href="<?php echo quietcount_page_url('integration'); ?>"><i class="bi bi-code-slash"></i><span>Integration</span><?php if ($updateAvailable): ?><span class="nav-badge" title="QuietCount <?php echo htmlspecialchars((string)$updateStatus['release']['version'], ENT_QUOTES, 'UTF-8'); ?> ist verfügbar">Update</span><?php endif; ?></a>
+      <div class="nav-sub"><a href="#einbau">Einbau</a><a href="#einstellungen">Einstellungen</a><a href="#auswertung">Auswertung</a><a href="#teilen">Teilen &amp; Berichte</a><a href="#datenschutz">Datenschutz</a><a href="#system">Zugang &amp; System</a></div>
       <a href="<?php echo quietcount_page_url('hilfe'); ?>"><i class="bi bi-question-circle"></i><span>Hilfe</span></a>
       <?php echo quietcount_theme_toggle(); ?>
       <a href="<?php echo quietcount_page_url('dashboard', '?logout=1'); ?>"><i class="bi bi-box-arrow-right"></i><span>Logout</span></a>
@@ -797,10 +880,20 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
       <?php endif; ?>
     </div>
     <?php endif; ?>
-    <section class="integration-grid">
-      <article class="card"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-braces"></i> Tracker-Code</h2><span class="card-subtitle">Version <?php echo integration_h(QUIETCOUNT_VERSION); ?></span></div><div id="trackerSnippet" class="snippet-box tracker-snippet"><?php echo str_replace('/', '/<wbr>', integration_h($snippet)); ?></div><div class="copy-row"><button id="copySnippet" class="btn btn-primary" type="button"><i class="bi bi-clipboard"></i> Code kopieren</button><a class="btn btn-secondary" href="<?php echo quietcount_page_url('dashboard'); ?>"><i class="bi bi-speedometer2"></i> Dashboard öffnen</a></div><div id="copyFeedback" class="copy-feedback"></div><p class="integration-note">Füge den Code vor dem schließenden <code>&lt;/body&gt;</code>-Tag deiner Website ein. Die Versionsnummer verhindert, dass Browser eine alte <code>tracker.js</code> aus dem Cache verwenden.</p><p class="integration-note"><strong>WordPress?</strong> Dann geht es ohne Code: Das QuietCount-Plugin bindet den Tracker automatisch ein und hält die Versionsnummer aktuell. Du findest es als <code>QuietCount-WordPress-<?php echo integration_h(QUIETCOUNT_VERSION); ?>.zip</code> im <a class="table-link" href="https://github.com/chrishoppe/quietcount-analytics/releases/latest" target="_blank" rel="noopener noreferrer">aktuellen Release auf GitHub</a>, zu installieren unter „Plugins → Installieren → Plugin hochladen“.</p></div></article>
-      <article class="card"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-info-circle"></i> Projekt</h2></div><div class="info-list"><div class="info-item"><span>Domain</span><strong><?php echo $projectDomain !== '' ? integration_h($projectDomain) : 'nicht gesetzt'; ?></strong></div><div class="info-item"><span>Site-ID</span><strong><?php echo integration_h($siteId); ?></strong></div><div class="info-item"><span>Zeitzone</span><strong><?php echo integration_h(DASHBOARD_TIMEZONE); ?></strong></div><div class="info-item"><span>Standardfilter</span><strong><?php echo ((string)DASHBOARD_DEFAULT_DAYS === '24h') ? 'Letzte 24h' : ((int)DASHBOARD_DEFAULT_DAYS . ' Tage'); ?></strong></div><div class="info-item"><span>Daten aufbewahren</span><strong><?php $keepMonths = (int)analytics_retention_months(); echo $keepMonths > 0 ? $keepMonths . ' Monate' : 'Unbegrenzt'; ?></strong></div></div></div></article>
-      <article class="card wide-card"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-toggles"></i> Konfiguration</h2><span class="card-subtitle">Beim Speichern entsteht eine Sicherung</span></div><?php if ($settingsSaved): ?><div class="settings-alert ok"><i class="bi bi-check-circle"></i> Konfiguration gespeichert.</div><?php endif; ?><?php if ($settingsErrors): ?><div class="settings-alert err"><?php echo integration_h(implode(' ', $settingsErrors)); ?></div><?php endif; ?><form method="post" autocomplete="off"><input type="hidden" name="action" value="save_config"><input type="hidden" name="csrf" value="<?php echo integration_h($csrfToken); ?>">
+    <nav class="page-toc" aria-label="Bereiche"><a href="#einbau"><i class="bi bi-code-slash" aria-hidden="true"></i>Einbau</a><a href="#einstellungen"><i class="bi bi-toggles" aria-hidden="true"></i>Einstellungen</a><a href="#auswertung"><i class="bi bi-flag" aria-hidden="true"></i>Auswertung</a><a href="#teilen"><i class="bi bi-share" aria-hidden="true"></i>Teilen &amp; Berichte</a><a href="#datenschutz"><i class="bi bi-shield-check" aria-hidden="true"></i>Datenschutz</a><a href="#system"><i class="bi bi-gear" aria-hidden="true"></i>Zugang &amp; System</a></nav>
+
+    <section id="einbau" class="section">
+      <h2 class="section-label">Einbau</h2>
+      <div class="integration-grid">
+      <article class="card"><div class="card-inner"><div class="card-header"><h3 class="card-title"><i class="bi bi-braces"></i> Tracker-Code</h3><span class="card-subtitle">Version <?php echo integration_h(QUIETCOUNT_VERSION); ?></span></div><div id="trackerSnippet" class="snippet-box tracker-snippet"><?php echo str_replace('/', '/<wbr>', integration_h($snippet)); ?></div><div class="copy-row"><button id="copySnippet" class="btn btn-primary" type="button"><i class="bi bi-clipboard"></i> Code kopieren</button><a class="btn btn-secondary" href="<?php echo quietcount_page_url('dashboard'); ?>"><i class="bi bi-speedometer2"></i> Dashboard öffnen</a></div><div id="copyFeedback" class="copy-feedback"></div><p class="integration-note">Füge den Code vor dem schließenden <code>&lt;/body&gt;</code>-Tag deiner Website ein. Die Versionsnummer verhindert, dass Browser eine alte <code>tracker.js</code> aus dem Cache verwenden.</p><p class="integration-note"><strong>WordPress?</strong> Dann geht es ohne Code: Das QuietCount-Plugin bindet den Tracker automatisch ein und hält die Versionsnummer aktuell. Du findest es als <code>QuietCount-WordPress-<?php echo integration_h(QUIETCOUNT_VERSION); ?>.zip</code> im <a class="table-link" href="https://github.com/chrishoppe/quietcount-analytics/releases/latest" target="_blank" rel="noopener noreferrer">aktuellen Release auf GitHub</a>, zu installieren unter „Plugins → Installieren → Plugin hochladen“.</p></div></article>
+      <article class="card"><div class="card-inner"><div class="card-header"><h3 class="card-title"><i class="bi bi-info-circle"></i> Projekt</h3><span class="card-subtitle">Aus der Konfiguration</span></div><div class="info-list"><div class="info-item"><span>Domain</span><strong><?php echo $projectDomain !== '' ? integration_h($projectDomain) : 'nicht gesetzt'; ?></strong></div><div class="info-item"><span>Site-ID</span><strong><?php echo integration_h($siteId); ?></strong></div><div class="info-item"><span>Zeitzone</span><strong><?php echo integration_h(DASHBOARD_TIMEZONE); ?></strong></div><div class="info-item"><span>Standardfilter</span><strong><?php echo ((string)DASHBOARD_DEFAULT_DAYS === '24h') ? 'Letzte 24h' : ((int)DASHBOARD_DEFAULT_DAYS . ' Tage'); ?></strong></div><div class="info-item"><span>Daten aufbewahren</span><strong><?php $keepMonths = (int)analytics_retention_months(); echo $keepMonths > 0 ? $keepMonths . ' Monate' : 'Unbegrenzt'; ?></strong></div></div></div></article>
+      </div>
+    </section>
+
+    <section id="einstellungen" class="section">
+      <h2 class="section-label">Einstellungen</h2>
+      <div class="integration-grid">
+      <article class="card wide-card"><div class="card-inner"><div class="card-header"><h3 class="card-title"><i class="bi bi-toggles"></i> Konfiguration</h3><span class="card-subtitle">Beim Speichern entsteht eine Sicherung</span></div><?php if ($settingsSaved): ?><div class="settings-alert ok"><i class="bi bi-check-circle"></i> Konfiguration gespeichert.</div><?php endif; ?><?php if ($settingsErrors): ?><div class="settings-alert err"><?php echo integration_h(implode(' ', $settingsErrors)); ?></div><?php endif; ?><form method="post" autocomplete="off"><input type="hidden" name="action" value="save_config"><input type="hidden" name="csrf" value="<?php echo integration_h($csrfToken); ?>">
         <div class="settings-grid">
           <section class="settings-group">
             <h3 class="settings-group-title">Allgemein</h3>
@@ -836,48 +929,14 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
         </div>
         <div class="settings-footer"><button class="btn btn-primary" type="submit"><i class="bi bi-save"></i> Konfiguration speichern</button></div>
       </form></div></article>
-
-      <div class="pair-row">
-      <article class="card" id="password"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-key"></i> Passwort ändern</h2><span class="card-subtitle">Meldet andere Geräte ab</span></div>
-        <?php if ($passwordChanged): ?><div class="settings-alert ok"><i class="bi bi-check-circle"></i> Passwort geändert. Du bleibst angemeldet, andere Geräte müssen sich neu einloggen.</div><?php endif; ?>
-        <?php if ($passwordErrors): ?><div class="settings-alert err"><?php echo integration_h(implode(' ', $passwordErrors)); ?></div><?php endif; ?>
-        <form method="post" action="<?php echo integration_h(quietcount_page_url('integration')); ?>#password" autocomplete="off"><input type="hidden" name="action" value="change_password"><input type="hidden" name="csrf" value="<?php echo integration_h($csrfToken); ?>">
-          <input type="text" name="username" value="QuietCount" autocomplete="username" hidden>
-          <div class="password-grid">
-            <div><label class="form-label" for="current_password">Aktuelles Passwort</label><input class="form-control" id="current_password" name="current_password" type="password" autocomplete="current-password" required></div>
-            <div><label class="form-label" for="new_password">Neues Passwort</label><input class="form-control" id="new_password" name="new_password" type="password" autocomplete="new-password" minlength="8" required></div>
-            <div><label class="form-label" for="new_password_repeat">Neues Passwort wiederholen</label><input class="form-control" id="new_password_repeat" name="new_password_repeat" type="password" autocomplete="new-password" minlength="8" required></div>
-          </div>
-          <p class="integration-note password-hint">Mindestens 8 Zeichen. Gespeichert wird nur ein Hash, nie das Passwort selbst.</p>
-          <div class="settings-footer"><button class="btn btn-primary" type="submit"><i class="bi bi-key"></i> Passwort ändern</button></div>
-        </form>
-      </div></article>
-      <?php $shareToken = analytics_share_token(); $shareUrl = $shareToken !== '' ? (analytics_request_is_https() ? 'https' : 'http') . '://' . (string)($_SERVER['HTTP_HOST'] ?? 'localhost') . rtrim(str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/analytics/integration.php'))), '/') . '/' . quietcount_page_url('dashboard', '?share=' . $shareToken) : ''; ?>
-      <article class="card" id="share"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-link-45deg"></i> Teilen-Link</h2><span class="card-subtitle">Dashboard ohne Passwort, nur lesen</span></div>
-        <?php if ($shareFlash === 'created'): ?><div class="settings-alert ok"><i class="bi bi-check-circle"></i> Neuer Link erstellt. Ein früherer Link funktioniert nicht mehr.</div><?php elseif ($shareFlash === 'disabled'): ?><div class="settings-alert ok"><i class="bi bi-check-circle"></i> Teilen-Link ausgeschaltet.</div><?php endif; ?>
-        <?php if ($shareErrors): ?><div class="settings-alert err"><?php echo integration_h(implode(' ', $shareErrors)); ?></div><?php endif; ?>
-        <p class="integration-note">Für Kunden, Kollegen oder ein Team: Wer den Link hat, sieht das Dashboard ohne Passwort. Gib ihn nur an Personen weiter, die die Zahlen sehen dürfen.</p>
-        <div class="info-list share-info">
-          <div class="info-item"><span>Status</span><strong><?php if ($shareUrl !== ''): ?><span class="badge badge-success"><i class="bi bi-check-circle"></i> Aktiv</span><?php else: ?><span class="badge">Aus</span><?php endif; ?></strong></div>
-          <div class="info-item"><span>Sichtbar</span><strong>Alle Zahlen, Ziele, letzte Besuche</strong></div>
-          <div class="info-item"><span>Möglich</span><strong>Zeitraum wählen, filtern</strong></div>
-          <div class="info-item"><span>Gesperrt</span><strong>Export, Backup, Einstellungen</strong></div>
-        </div>
-        <?php if ($shareUrl !== ''): ?>
-        <div class="share-row"><input class="form-control" id="shareUrl" type="text" value="<?php echo integration_h($shareUrl); ?>" readonly aria-label="Teilen-Link"><button class="btn btn-primary" id="copyShare" type="button"><i class="bi bi-clipboard"></i> Kopieren</button></div>
-        <div id="shareFeedback" class="copy-feedback"></div>
-        <div class="settings-footer share-footer"><span class="integration-note">Ein neuer Link sperrt den alten.</span><div class="share-actions">
-          <form method="post" action="<?php echo integration_h(quietcount_page_url('integration')); ?>#share"><input type="hidden" name="action" value="share_disable"><input type="hidden" name="csrf" value="<?php echo integration_h($csrfToken); ?>"><button class="btn" type="submit"><i class="bi bi-x-circle"></i> Ausschalten</button></form>
-          <form method="post" action="<?php echo integration_h(quietcount_page_url('integration')); ?>#share"><input type="hidden" name="action" value="share_create"><input type="hidden" name="csrf" value="<?php echo integration_h($csrfToken); ?>"><button class="btn" type="submit"><i class="bi bi-arrow-repeat"></i> Neuer Link</button></form>
-        </div></div>
-        <?php else: ?>
-        <div class="settings-footer share-footer"><span class="integration-note">Du kannst den Link jederzeit wieder ausschalten.</span><form method="post" action="<?php echo integration_h(quietcount_page_url('integration')); ?>#share"><input type="hidden" name="action" value="share_create"><input type="hidden" name="csrf" value="<?php echo integration_h($csrfToken); ?>"><button class="btn btn-primary" type="submit"><i class="bi bi-link-45deg"></i> Link erstellen</button></form></div>
-        <?php endif; ?>
-      </div></article>
       </div>
+    </section>
 
+    <section id="auswertung" class="section">
+      <h2 class="section-label">Auswertung</h2>
+      <div class="integration-grid">
       <div class="pair-row">
-      <article class="card" id="goals"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-flag"></i> Ziele</h2><span class="card-subtitle">Abschlüsse im Dashboard</span></div>
+      <article class="card" id="goals"><div class="card-inner"><div class="card-header"><h3 class="card-title"><i class="bi bi-flag"></i> Ziele</h3><span class="card-subtitle">Abschlüsse im Dashboard</span></div>
         <?php if ($goalFlash === 'added'): ?><div class="settings-alert ok"><i class="bi bi-check-circle"></i> Ziel angelegt. Das Dashboard zeigt es ab sofort, auch rückwirkend.</div><?php elseif ($goalFlash === 'deleted'): ?><div class="settings-alert ok"><i class="bi bi-check-circle"></i> Ziel entfernt.</div><?php endif; ?>
         <?php if ($goalErrors): ?><div class="settings-alert err"><?php echo integration_h(implode(' ', $goalErrors)); ?></div><?php endif; ?>
         <?php $goalList = analytics_goals(); if ($goalList): ?>
@@ -910,7 +969,7 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
         <?php endif; ?>
       </div></article>
       <?php $campaignTarget = $projectDomain !== '' ? 'https://' . preg_replace('~^https?://~i', '', rtrim($projectDomain, '/')) . '/' : ''; ?>
-      <article class="card" id="kampagnen"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-megaphone"></i> Kampagnen-Links</h2><span class="card-subtitle">Für die UTM-Auswertung</span></div>
+      <article class="card" id="kampagnen"><div class="card-inner"><div class="card-header"><h3 class="card-title"><i class="bi bi-megaphone"></i> Kampagnen-Links</h3><span class="card-subtitle">Für die UTM-Auswertung</span></div>
         <p class="integration-note">Ein Link für Newsletter, Social Media oder Flyer: Wer darüber kommt, erscheint im Dashboard unter <span class="nowrap">„UTM-Quellen“</span>, <span class="nowrap">„UTM-Medium“</span> und „Kampagnen“.</p>
         <div class="campaign-presets" role="group" aria-label="Vorlagen">
           <span class="integration-note">Vorlage:</span>
@@ -931,7 +990,6 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
         </div>
       </div></article>
       </div>
-
       <?php
         $excludedNow = analytics_excluded_countries();
         // Länder aus den Daten der letzten 90 Tage, meiste Besuche zuerst (ausgeblendete fehlen dort ohnehin).
@@ -952,7 +1010,8 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
         $flashCountry = strtoupper((string)($_GET['country'] ?? ''));
         $flashName = preg_match('/^[A-Z]{2}$/', $flashCountry) ? analytics_country_name_de($flashCountry) : '';
       ?>
-      <article class="card wide-card" id="ausschluesse"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-eye-slash"></i> Ausschlüsse</h2><span class="card-subtitle">Länder, die nicht mitzählen</span></div>
+      <div class="pair-row">
+      <article class="card" id="ausschluesse"><div class="card-inner"><div class="card-header"><h3 class="card-title"><i class="bi bi-eye-slash"></i> Ausschlüsse</h3><span class="card-subtitle">Länder, die nicht mitzählen</span></div>
         <?php if ($excludeFlash === 'added'): ?><div class="settings-alert ok"><i class="bi bi-check-circle"></i> <?php echo integration_h($flashName); ?> ist ausgeblendet. Das Dashboard rechnet ab sofort ohne, auch rückwirkend.</div><?php elseif ($excludeFlash === 'removed'): ?><div class="settings-alert ok"><i class="bi bi-check-circle"></i> <?php echo integration_h($flashName); ?> zählt wieder mit, auch rückwirkend.</div><?php endif; ?>
         <?php if ($excludeErrors): ?><div class="settings-alert err"><?php echo integration_h(implode(' ', $excludeErrors)); ?></div><?php endif; ?>
         <p class="integration-note">Besuche aus diesen Ländern zählen in keinem Bericht mit: Nicht im Dashboard, nicht im Teilen-Link und nicht im CSV-Export. Nimmst du ein Land wieder heraus, ist alles wieder da, auch für vergangene Tage. Praktisch gegen Bots aus Ländern, aus denen sonst niemand deine Website besucht.</p>
@@ -971,17 +1030,116 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
           </select></div>
           <button class="btn btn-primary" type="submit"><i class="bi bi-eye-slash"></i> Ausblenden</button>
         </form>
-        <p class="integration-note exclude-hint">Schneller geht es im Dashboard: In der Karte „Länder“ blendet das <i class="bi bi-eye-slash" aria-label="Auge"></i> rechts in einer Zeile das Land aus. Am Computer erscheint es beim Überfahren der Zeile.</p>
+        <p class="integration-note exclude-hint">Tipp: Noch schneller geht’s per <i class="bi bi-eye-slash" aria-label="Auge"></i> in der <span class="nowrap">Dashboard-Karte „Länder“</span>.</p>
         <?php endif; ?>
       </div></article>
+      <article class="card" id="optout"><div class="card-inner"><div class="card-header"><h3 class="card-title"><i class="bi bi-shield-check"></i> Opt-out</h3><span class="card-subtitle">Eigene Besuche ausschließen</span></div>
+        <label class="settings-check device-ignore"><input type="checkbox" id="deviceIgnore"><span class="settings-text"><span>Dieses Gerät nicht zählen</span><small id="deviceIgnoreNote">Deine eigenen Besuche auf <strong><?php echo integration_h($cleanDomain); ?></strong> werden in diesem Browser nicht mitgezählt.</small></span></label>
+        <p class="integration-note">Seiten, die du über Links hier in QuietCount öffnest, werden nie mitgezählt. Für deine übrigen Besuche kannst du das Tracking mit diesen Links in einem Browser ab- und wieder einschalten, auch wenn QuietCount auf einer anderen Domain läuft als die Website.</p><div class="info-list"><div class="info-item"><span>Deaktivieren</span><a class="table-link path-link" href="<?php echo integration_h($optOutUrl); ?>" target="_blank" rel="noopener noreferrer"><?php echo integration_h($optOutUrl); ?></a></div><div class="info-item"><span>Aktivieren</span><a class="table-link path-link" href="<?php echo integration_h($optInUrl); ?>" target="_blank" rel="noopener noreferrer"><?php echo integration_h($optInUrl); ?></a></div></div></div></article>
+      </div>
+      </div>
+    </section>
 
-      <article class="card wide-card" id="status"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-list-check"></i> Systemstatus</h2><span class="card-subtitle">Server & Dateien</span></div>
-        <table class="table integration-status-table"><thead><tr><th>Prüfung</th><th>Wert</th><th>Status</th></tr></thead><tbody><?php foreach ($systemChecks as $c): ?><tr><td><?php echo integration_h($c[0]); ?></td><td><?php echo integration_status_value((string)$c[1]); ?></td><td><?php echo $c[2] ? '<span class="badge badge-success"><i class="bi bi-check-circle"></i> OK</span>' : '<span class="badge badge-danger"><i class="bi bi-x-circle"></i> Prüfen</span>'; ?></td></tr><?php endforeach; ?></tbody></table>
-        <?php $statusProblem = false; foreach ($systemChecks as $c) { if (!$c[2] && in_array($c[0], ['Daten-Ordner', 'Aktuelle Events-Datei', 'Backup-Ordner', 'Update per Klick'], true)) { $statusProblem = true; break; } } ?>
-        <?php if ($statusProblem): ?><div class="status-notes"><p class="integration-note"><i class="bi bi-info-circle"></i> Steht oben „Prüfen“ bei einem Ordner oder einer Datei, setze die Rechte per FTP typischerweise auf <code>755</code> oder <code>775</code>. Je nach Hosting kann der Provider andere Rechte verlangen.</p></div><?php endif; ?></div></article>
-      
+    <section id="teilen" class="section">
+      <h2 class="section-label">Teilen &amp; Berichte</h2>
+      <div class="integration-grid">
       <div class="pair-row">
-      <article class="card"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-box-seam"></i> Über QuietCount</h2></div><div class="info-list">
+      <?php $shareToken = analytics_share_token(); $shareUrl = $shareToken !== '' ? integration_absolute_url('dashboard', '?share=' . $shareToken) : ''; ?>
+      <article class="card" id="share"><div class="card-inner"><div class="card-header"><h3 class="card-title"><i class="bi bi-link-45deg"></i> Teilen-Link</h3><span class="card-subtitle">Dashboard ohne Passwort, nur lesen</span></div>
+        <?php if ($shareFlash === 'created'): ?><div class="settings-alert ok"><i class="bi bi-check-circle"></i> Neuer Link erstellt. Ein früherer Link funktioniert nicht mehr.</div><?php elseif ($shareFlash === 'disabled'): ?><div class="settings-alert ok"><i class="bi bi-check-circle"></i> Teilen-Link ausgeschaltet.</div><?php endif; ?>
+        <?php if ($shareErrors): ?><div class="settings-alert err"><?php echo integration_h(implode(' ', $shareErrors)); ?></div><?php endif; ?>
+        <p class="integration-note">Für Kunden, Kollegen oder ein Team: Wer den Link hat, sieht das Dashboard ohne Passwort. Gib ihn nur an Personen weiter, die die Zahlen sehen dürfen.</p>
+        <div class="info-list share-info">
+          <div class="info-item"><span>Status</span><strong><?php if ($shareUrl !== ''): ?><span class="badge badge-success"><i class="bi bi-check-circle"></i> Aktiv</span><?php else: ?><span class="badge">Aus</span><?php endif; ?></strong></div>
+          <div class="info-item"><span>Sichtbar</span><strong>Alle Zahlen, Ziele, letzte Besuche</strong></div>
+          <div class="info-item"><span>Möglich</span><strong>Zeitraum wählen, filtern</strong></div>
+          <div class="info-item"><span>Gesperrt</span><strong>Export, Backup, Einstellungen</strong></div>
+        </div>
+        <?php if ($shareUrl !== ''): ?>
+        <div class="share-row"><input class="form-control" id="shareUrl" type="text" value="<?php echo integration_h($shareUrl); ?>" readonly aria-label="Teilen-Link"><button class="btn btn-primary" id="copyShare" type="button"><i class="bi bi-clipboard"></i> Kopieren</button></div>
+        <div id="shareFeedback" class="copy-feedback"></div>
+        <div class="settings-footer share-footer"><span class="integration-note">Ein neuer Link sperrt den alten.</span><div class="share-actions">
+          <form method="post" action="<?php echo integration_h(quietcount_page_url('integration')); ?>#share"><input type="hidden" name="action" value="share_disable"><input type="hidden" name="csrf" value="<?php echo integration_h($csrfToken); ?>"><button class="btn" type="submit"><i class="bi bi-x-circle"></i> Ausschalten</button></form>
+          <form method="post" action="<?php echo integration_h(quietcount_page_url('integration')); ?>#share"><input type="hidden" name="action" value="share_create"><input type="hidden" name="csrf" value="<?php echo integration_h($csrfToken); ?>"><button class="btn" type="submit"><i class="bi bi-arrow-repeat"></i> Neuer Link</button></form>
+        </div></div>
+        <?php else: ?>
+        <div class="settings-footer share-footer"><span class="integration-note">Du kannst den Link jederzeit wieder ausschalten.</span><form method="post" action="<?php echo integration_h(quietcount_page_url('integration')); ?>#share"><input type="hidden" name="action" value="share_create"><input type="hidden" name="csrf" value="<?php echo integration_h($csrfToken); ?>"><button class="btn btn-primary" type="submit"><i class="bi bi-link-45deg"></i> Link erstellen</button></form></div>
+        <?php endif; ?>
+      </div></article>
+      <?php
+        $reportStatus = analytics_report_status();
+        $reportValues = $reportForm ?? ['enabled' => (bool)analytics_config('REPORT_ENABLED', false), 'recipients' => implode(', ', analytics_report_recipients()), 'from' => analytics_report_clean_address(analytics_config('REPORT_FROM', ''))];
+        $reportDefaultFrom = analytics_report_default_from();
+        $reportZone = new DateTimeZone(analytics_report_timezone());
+        $reportDay = function ($ts, $withTime) use ($reportZone) {
+            $dt = (new DateTimeImmutable('@' . (int)$ts))->setTimezone($reportZone);
+            return ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][(int)$dt->format('N') - 1] . ', ' . $dt->format('d.m.Y') . ($withTime ? ', ' . $dt->format('G:i') . ' Uhr' : '');
+        };
+        $reportCronUrl = analytics_report_cron_key() !== '' ? dirname(integration_absolute_url('dashboard')) . '/api.php?report=1&key=' . analytics_report_cron_key() : '';
+      ?>
+      <article class="card" id="bericht"><div class="card-inner"><div class="card-header"><h3 class="card-title"><i class="bi bi-envelope-paper"></i> Wochenbericht</h3><span class="card-subtitle">Montags per Mail</span></div>
+        <?php if ($reportFlash && $reportFlash['type'] === 'saved'): ?><div class="settings-alert ok"><i class="bi bi-check-circle"></i> <?php echo !empty($reportFlash['enabled']) ? 'Gespeichert. Der erste Bericht kommt am ' . integration_h($reportDay($reportStatus['next'], false)) . ' ab 8 Uhr.' : 'Gespeichert.'; ?></div>
+        <?php elseif ($reportFlash && $reportFlash['type'] === 'test' && $reportFlash['count'] > 0): ?><div class="settings-alert ok"><i class="bi bi-check-circle"></i> Testmail gesendet an <?php echo integration_h(implode(', ', $reportFlash['sent'])); ?>. Kommt sie nicht an, schau im Spam-Ordner nach.<?php if ($reportFlash['failed']): ?> Nicht angenommen für: <?php echo integration_h(implode(', ', $reportFlash['failed'])); ?>.<?php endif; ?></div>
+        <?php elseif ($reportFlash && $reportFlash['type'] === 'test'): ?><div class="settings-alert err"><?php echo integration_h($reportFlash['error'] !== '' ? $reportFlash['error'] : 'Die Testmail konnte nicht gesendet werden.'); ?></div><?php endif; ?>
+        <?php if ($reportErrors): ?><div class="settings-alert err"><?php echo integration_h(implode(' ', $reportErrors)); ?></div><?php endif; ?>
+        <?php if (!analytics_report_mail_available()): ?><div class="settings-alert err">Die Mail-Funktion von PHP ist auf diesem Server abgeschaltet. Frag deinen Hoster, ob er sie einschalten kann.</div><?php endif; ?>
+        <p class="integration-note">Jeden Montag ab 8 Uhr die Zahlen der Vorwoche per Mail: Besucher, Top-Seiten, Herkunft und Ziele. Ohne Mailkonto und ohne Cronjob.</p>
+        <form method="post" action="<?php echo integration_h(quietcount_page_url('integration')); ?>#bericht" class="report-form" autocomplete="off"><input type="hidden" name="csrf" value="<?php echo integration_h($csrfToken); ?>">
+          <label class="settings-check"><input type="checkbox" name="report_enabled" <?php echo $reportValues['enabled'] ? 'checked' : ''; ?>><span class="settings-text"><span>Wochenbericht senden</span><small>Nur zusammengefasste Zahlen, keine einzelnen Besuche.</small></span></label>
+          <div class="report-field"><label class="form-label" for="report_recipients">Empfänger</label><input class="form-control" id="report_recipients" name="report_recipients" type="text" inputmode="email" autocomplete="off" spellcheck="false" placeholder="name@example.com" value="<?php echo integration_h($reportValues['recipients']); ?>"><p class="integration-note">Mehrere Adressen mit Komma trennen, höchstens <?php echo ANALYTICS_REPORT_MAX_RECIPIENTS; ?>. Jede bekommt eine eigene Mail.</p></div>
+          <div class="info-list report-info">
+            <div class="info-item"><span>Zuletzt gesendet</span><strong><?php echo $reportStatus['last_sent_at'] ? integration_h($reportDay($reportStatus['last_sent_at'], true)) : 'Noch nie'; ?></strong></div>
+            <div class="info-item"><span>Nächster Bericht</span><strong><?php if (!$reportStatus['enabled']): ?>Aus<?php elseif ($reportStatus['pending']): ?>Mit dem nächsten Besuch<?php else: ?><?php echo integration_h($reportDay($reportStatus['next'], false)); ?>, ab 8 Uhr<?php endif; ?></strong></div>
+            <?php if ($reportStatus['enabled'] && $reportStatus['error'] !== ''): ?><div class="info-item report-error"><span>Letzter Versand</span><strong><?php echo integration_h($reportStatus['error']); ?><?php echo $reportStatus['failed'] && $reportStatus['pending'] ? ' Neuer Versuch mit dem nächsten Besuch.' : ''; ?></strong></div><?php endif; ?>
+          </div>
+          <details class="settings-advanced report-advanced"<?php echo $reportValues['from'] !== '' ? ' open' : ''; ?>>
+            <summary class="settings-group-title">Erweitert <i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+            <div class="report-field"><label class="form-label" for="report_from">Absender</label><input class="form-control" id="report_from" name="report_from" type="text" inputmode="email" autocomplete="off" spellcheck="false" placeholder="<?php echo integration_h($reportDefaultFrom !== '' ? $reportDefaultFrom : 'quietcount@example.com'); ?>" value="<?php echo integration_h($reportValues['from']); ?>"><p class="integration-note">Optional; eine Adresse deiner Domain landet seltener im Spam, ein Postfach muss es dafür nicht geben.</p></div>
+            <?php if ($reportCronUrl !== ''): ?>
+            <div class="report-field"><div class="campaign-result-head"><label class="form-label" for="reportCronUrl">Cronjob (optional)</label><span id="reportCronFeedback" class="copy-feedback" aria-live="polite"></span></div><div class="share-row"><input class="form-control" id="reportCronUrl" type="text" value="<?php echo integration_h($reportCronUrl); ?>" readonly><button class="btn btn-primary" id="copyReportCron" type="button"><i class="bi bi-clipboard"></i> Kopieren</button></div><p class="integration-note">Ohne Cronjob kommt der Bericht mit dem ersten Besuch nach 8 Uhr. Wer einen Cronjob einrichten kann, ruft diese Adresse z. B. stündlich auf, dann kommt er pünktlich.</p></div>
+            <?php endif; ?>
+          </details>
+          <div class="settings-footer report-footer"><div class="share-actions"><button class="btn btn-primary" type="submit" name="action" value="report_save"><i class="bi bi-save"></i> Speichern</button><button class="btn report-test" type="submit" name="action" value="report_test"><i class="bi bi-send"></i> Testmail senden</button></div></div>
+        </form>
+      </div></article>
+      </div>
+      </div>
+    </section>
+
+    <section id="datenschutz" class="section">
+      <h2 class="section-label">Datenschutz</h2>
+      <div class="integration-grid">
+      <article class="card wide-card" id="privacy"><div class="card-inner"><div class="card-header"><h3 class="card-title"><i class="bi bi-file-earmark-lock"></i> Datenschutzerklärung</h3><span class="card-subtitle">Textvorschlag passend zu deinen Einstellungen</span></div>
+        <p class="integration-note">Diesen Abschnitt kannst du in die Datenschutzerklärung deiner Website übernehmen. Er beschreibt, was QuietCount mit den aktuellen Einstellungen erfasst, und passt sich an, wenn du sie änderst (dann den Text auf der Website bitte auch aktualisieren). Er ist ein Vorschlag, keine Rechtsberatung.</p>
+        <div class="alert alert-demo"><i class="bi bi-info-circle"></i><span><strong>Cookie-Banner:</strong> QuietCount setzt keine Cookies, legt aber eine zufällige Kennung im Sitzungsspeicher des Browsers ab. Nach § 25 TDDDG kann auch dafür eine Einwilligung nötig sein; die deutschen Datenschutzbehörden sehen Reichweitenmessung meist nicht als „unbedingt erforderlich“ an. Ob du ein Banner brauchst, klärst du am besten mit deiner Datenschutzberatung.</span></div>
+        <label class="settings-check"><input type="checkbox" id="privacyReturning"><span class="settings-text"><span>Wiederkehrende Besucher werden erkannt</span><small>Nur einschalten, wenn dein Tracker-Code <code>data-returning-visitors="1"</code> enthält.</small></span></label>
+<?php foreach ($privacyVariants as $variantReturning => $blocks): ?>
+        <div class="privacy-text<?php echo $variantReturning ? ' hidden' : ''; ?>" data-returning="<?php echo $variantReturning ? '1' : '0'; ?>" data-plain="<?php echo integration_h(analytics_privacy_text_plain($cleanDomain, (bool)$variantReturning)); ?>"><?php foreach ($blocks as $b): ?><?php echo isset($b['h']) ? '<h3>' . integration_h($b['h']) . '</h3>' : '<p>' . integration_h($b['p']) . '</p>'; ?><?php endforeach; ?></div>
+<?php endforeach; ?>
+        <div class="settings-footer privacy-footer"><span id="privacyFeedback" class="copy-feedback" aria-live="polite"></span><button id="copyPrivacy" class="btn btn-primary" type="button"><i class="bi bi-clipboard"></i> Text kopieren</button></div>
+      </div></article>
+      </div>
+    </section>
+
+    <section id="system" class="section">
+      <h2 class="section-label">Zugang &amp; System</h2>
+      <div class="integration-grid">
+      <div class="pair-row">
+      <article class="card" id="password"><div class="card-inner"><div class="card-header"><h3 class="card-title"><i class="bi bi-key"></i> Passwort ändern</h3><span class="card-subtitle">Meldet andere Geräte ab</span></div>
+        <?php if ($passwordChanged): ?><div class="settings-alert ok"><i class="bi bi-check-circle"></i> Passwort geändert. Du bleibst angemeldet, andere Geräte müssen sich neu einloggen.</div><?php endif; ?>
+        <?php if ($passwordErrors): ?><div class="settings-alert err"><?php echo integration_h(implode(' ', $passwordErrors)); ?></div><?php endif; ?>
+        <form method="post" action="<?php echo integration_h(quietcount_page_url('integration')); ?>#password" autocomplete="off"><input type="hidden" name="action" value="change_password"><input type="hidden" name="csrf" value="<?php echo integration_h($csrfToken); ?>">
+          <input type="text" name="username" value="QuietCount" autocomplete="username" hidden>
+          <div class="password-grid">
+            <div><label class="form-label" for="current_password">Aktuelles Passwort</label><input class="form-control" id="current_password" name="current_password" type="password" autocomplete="current-password" required></div>
+            <div><label class="form-label" for="new_password">Neues Passwort</label><input class="form-control" id="new_password" name="new_password" type="password" autocomplete="new-password" minlength="8" required></div>
+            <div><label class="form-label" for="new_password_repeat">Neues Passwort wiederholen</label><input class="form-control" id="new_password_repeat" name="new_password_repeat" type="password" autocomplete="new-password" minlength="8" required></div>
+          </div>
+          <p class="integration-note password-hint">Mindestens 8 Zeichen. Gespeichert wird nur ein Hash, nie das Passwort selbst.</p>
+          <div class="settings-footer"><button class="btn btn-primary" type="submit"><i class="bi bi-key"></i> Passwort ändern</button></div>
+        </form>
+      </div></article>
+      <article class="card"><div class="card-inner"><div class="card-header"><h3 class="card-title"><i class="bi bi-box-seam"></i> Über QuietCount</h3><span class="card-subtitle">Version, Links, Lizenz</span></div><div class="info-list">
         <div class="info-item"><span>Version</span><strong><?php echo integration_h(QUIETCOUNT_VERSION); ?><?php if ($updateAvailable): ?> <span class="nav-badge about-badge">Update verfügbar</span><?php elseif ($updateStatus['state'] === 'current'): ?> <span class="about-ok">aktuell</span><?php elseif ($updateStatus['state'] === 'off'): ?> <span class="about-ok">Update-Prüfung aus</span><?php else: ?> <span class="about-ok">GitHub nicht erreichbar</span><?php endif; ?></strong></div>
         <div class="info-item"><span>Projektseite</span><a class="table-link" href="<?php echo integration_h(QUIETCOUNT_PROJECT_URL); ?>" target="_blank" rel="noopener noreferrer">dev.chrishoppe.de/quietcount</a></div>
         <div class="info-item"><span>Neuerungen</span><a class="table-link" href="<?php echo integration_h(QUIETCOUNT_RELEASES_PAGE . '/tag/v' . QUIETCOUNT_VERSION); ?>" target="_blank" rel="noopener noreferrer">Release-Notizen</a></div>
@@ -990,20 +1148,12 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
         <div class="info-item"><span>Lizenz</span><a class="table-link" href="<?php echo integration_h(QUIETCOUNT_REPO_URL . '/blob/main/LICENSE'); ?>" target="_blank" rel="noopener noreferrer">MIT</a></div>
         <div class="info-item"><span>Länderdaten</span><strong><a class="table-link" href="https://db-ip.com" target="_blank" rel="noopener noreferrer">DB-IP</a> · <a class="table-link" href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></strong></div>
       </div></div></article>
-      <article class="card"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-shield-check"></i> Opt-out</h2></div>
-        <label class="settings-check device-ignore"><input type="checkbox" id="deviceIgnore"><span class="settings-text"><span>Dieses Gerät nicht zählen</span><small id="deviceIgnoreNote">Deine eigenen Besuche auf <strong><?php echo integration_h($cleanDomain); ?></strong> werden in diesem Browser nicht mitgezählt.</small></span></label>
-        <p class="integration-note">Seiten, die du über Links hier in QuietCount öffnest, werden nie mitgezählt. Für deine übrigen Besuche kannst du das Tracking mit diesen Links in einem Browser ab- und wieder einschalten, auch wenn QuietCount auf einer anderen Domain läuft als die Website.</p><div class="info-list"><div class="info-item"><span>Deaktivieren</span><a class="table-link path-link" href="<?php echo integration_h($optOutUrl); ?>" target="_blank" rel="noopener noreferrer"><?php echo integration_h($optOutUrl); ?></a></div><div class="info-item"><span>Aktivieren</span><a class="table-link path-link" href="<?php echo integration_h($optInUrl); ?>" target="_blank" rel="noopener noreferrer"><?php echo integration_h($optInUrl); ?></a></div></div></div></article>
       </div>
-      <article class="card wide-card" id="privacy"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-file-earmark-lock"></i> Datenschutzerklärung</h2><span class="card-subtitle">Textvorschlag passend zu deinen Einstellungen</span></div>
-        <p class="integration-note">Diesen Abschnitt kannst du in die Datenschutzerklärung deiner Website übernehmen. Er beschreibt, was QuietCount mit den aktuellen Einstellungen erfasst, und passt sich an, wenn du sie änderst (dann den Text auf der Website bitte auch aktualisieren). Er ist ein Vorschlag, keine Rechtsberatung.</p>
-        <div class="alert alert-demo"><i class="bi bi-info-circle"></i><span><strong>Cookie-Banner:</strong> QuietCount setzt keine Cookies, legt aber eine zufällige Kennung im Sitzungsspeicher des Browsers ab. Nach § 25 TDDDG kann auch dafür eine Einwilligung nötig sein; die deutschen Datenschutzbehörden sehen Reichweitenmessung meist nicht als „unbedingt erforderlich“ an. Ob du ein Banner brauchst, klärst du am besten mit deiner Datenschutzberatung.</span></div>
-        <label class="settings-check"><input type="checkbox" id="privacyReturning"><span class="settings-text"><span>Wiederkehrende Besucher werden erkannt</span><small>Nur einschalten, wenn dein Tracker-Code <code>data-returning-visitors="1"</code> enthält.</small></span></label>
-<?php foreach ($privacyVariants as $variantReturning => $blocks): ?>
-        <div class="privacy-text<?php echo $variantReturning ? ' hidden' : ''; ?>" data-returning="<?php echo $variantReturning ? '1' : '0'; ?>" data-plain="<?php echo integration_h(analytics_privacy_text_plain($cleanDomain, (bool)$variantReturning)); ?>"><?php foreach ($blocks as $b): ?><?php echo isset($b['h']) ? '<h3>' . integration_h($b['h']) . '</h3>' : '<p>' . integration_h($b['p']) . '</p>'; ?><?php endforeach; ?></div>
-<?php endforeach; ?>
-        <div class="copy-row"><button id="copyPrivacy" class="btn btn-primary" type="button"><i class="bi bi-clipboard"></i> Text kopieren</button></div><div id="privacyFeedback" class="copy-feedback"></div>
-      </div></article>
-      <article class="card wide-card danger-card" id="danger"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-exclamation-octagon"></i> Gefahrenzone</h2></div>
+      <article class="card wide-card" id="status"><div class="card-inner"><div class="card-header"><h3 class="card-title"><i class="bi bi-list-check"></i> Systemstatus</h3><span class="card-subtitle">Server & Dateien</span></div>
+        <table class="table integration-status-table"><thead><tr><th>Prüfung</th><th>Wert</th><th>Status</th></tr></thead><tbody><?php foreach ($systemChecks as $c): ?><tr><td><?php echo integration_h($c[0]); ?></td><td><?php echo integration_status_value((string)$c[1]); ?></td><td><?php echo $c[2] ? '<span class="badge badge-success"><i class="bi bi-check-circle"></i> OK</span>' : '<span class="badge badge-danger"><i class="bi bi-x-circle"></i> Prüfen</span>'; ?></td></tr><?php endforeach; ?></tbody></table>
+        <?php $statusProblem = false; foreach ($systemChecks as $c) { if (!$c[2] && in_array($c[0], ['Daten-Ordner', 'Aktuelle Events-Datei', 'Backup-Ordner', 'Update per Klick'], true)) { $statusProblem = true; break; } } ?>
+        <?php if ($statusProblem): ?><div class="status-notes"><p class="integration-note"><i class="bi bi-info-circle"></i> Steht oben „Prüfen“ bei einem Ordner oder einer Datei, setze die Rechte per FTP typischerweise auf <code>755</code> oder <code>775</code>. Je nach Hosting kann der Provider andere Rechte verlangen.</p></div><?php endif; ?></div></article>
+      <article class="card wide-card danger-card" id="danger"><div class="card-inner"><div class="card-header"><h3 class="card-title"><i class="bi bi-exclamation-octagon"></i> Gefahrenzone</h3><span class="card-subtitle">Mit Backup vorher</span></div>
         <?php if ($dangerFlash): ?><div class="settings-alert ok"><i class="bi bi-check-circle"></i> Alle Statistiken gelöscht<?php echo $dangerFlash['backup'] !== '' ? '. Backup: <code>' . integration_h($dangerFlash['backup']) . '</code> im Ordner <code>analytics/backup</code>' : ' (es gab keine Daten zu sichern)'; ?>.<?php echo $dangerFlash['failed'] ? ' Nicht löschbar: ' . integration_h(implode(', ', $dangerFlash['failed'])) . '.' : ''; ?></div><?php endif; ?>
         <?php if ($dangerErrors): ?><div class="settings-alert err"><?php echo integration_h(implode(' ', $dangerErrors)); ?></div><?php endif; ?>
         <p class="integration-note">Gespeichert sind aktuell <?php if ($statsSummary['months'] > 0): ?><strong><?php echo (int)$statsSummary['months']; ?> Monat<?php echo $statsSummary['months'] === 1 ? '' : 'e'; ?></strong> an Daten (seit <?php echo integration_h(date('m/Y', strtotime($statsSummary['first'] . '-01'))); ?>, <?php echo integration_h($statsSummary['bytes'] >= 1048576 ? number_format($statsSummary['bytes'] / 1048576, 1, ',', '.') . ' MB' : max(1, (int)round($statsSummary['bytes'] / 1024)) . ' KB'); ?>)<?php else: ?><strong>keine Besuchsdaten</strong><?php endif; ?>.</p>
@@ -1020,6 +1170,7 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
           <div class="settings-footer"><span class="integration-note">Ein automatisches Backup enthält alle Daten (und beim Zurücksetzen die Konfiguration) und liegt danach im Ordner <code>analytics/backup</code>.</span><button class="btn btn-danger" type="submit"><i class="bi bi-trash3"></i> Endgültig löschen</button></div>
         </form>
       </div></article>
+      </div>
     </section>
     <footer class="footer"><span class="footer-made">Entwickelt mit gaaaanz viel <i class="bi bi-cup-hot-fill" aria-label="Kaffee"></i> in Köln, Deutschland</span></footer>
   </main>
@@ -1093,6 +1244,14 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(shareInput.value).then(ok).catch(function(){ shareInput.select(); document.execCommand('copy'); ok(); });
     else { shareInput.select(); document.execCommand('copy'); ok(); }
   });
+  var cronBtn = document.getElementById('copyReportCron');
+  var cronInput = document.getElementById('reportCronUrl');
+  if (cronBtn && cronInput) cronBtn.addEventListener('click', function(){
+    var out = document.getElementById('reportCronFeedback');
+    function ok(){ if (out) out.textContent = 'Adresse kopiert…'; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(cronInput.value).then(ok).catch(function(){ cronInput.select(); document.execCommand('copy'); ok(); });
+    else { cronInput.select(); document.execCommand('copy'); ok(); }
+  });
   // Platzhalter passend zur Art des Ziels: Seitenpfad oder Event-Name.
   var goalType = document.getElementById('goal_type'), goalValue = document.getElementById('goal_value');
   if (goalType && goalValue) goalType.addEventListener('change', function(){ goalValue.placeholder = goalType.value === 'event' ? 'z. B. Formular gesendet' : 'z. B. /danke'; });
@@ -1121,7 +1280,7 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
     if (raw !== '') { try { url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : 'https://' + raw); } catch (e) { url = null; } }
     cmpDomain(url);
     if (!url || !/^https?:$/.test(url.protocol)) { cmpOut.value = ''; cmpFit(); cmpOut.placeholder = raw === '' ? 'Zieladresse eingeben' : 'Zieladresse prüfen'; cmpBtn.disabled = true; return; }
-    if (!vals.utm_source && !vals.utm_medium && !vals.utm_campaign) { cmpOut.value = ''; cmpFit(); cmpOut.placeholder = ''; cmpBtn.disabled = true; return; }
+    if (!vals.utm_source && !vals.utm_medium && !vals.utm_campaign) { cmpOut.value = ''; cmpFit(); cmpOut.placeholder = 'Quelle, Medium oder Kampagne eintragen'; cmpBtn.disabled = true; return; }
     ['utm_source','utm_medium','utm_campaign'].forEach(function(k){ url.searchParams.delete(k); if (vals[k]) url.searchParams.set(k, vals[k]); });
     cmpOut.value = url.toString(); cmpBtn.disabled = false; cmpFit();
   }

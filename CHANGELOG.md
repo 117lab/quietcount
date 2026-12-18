@@ -1,5 +1,11 @@
 # Änderungen
 
+## 2.9.0
+
+- Wochenbericht: Jeden Montag ab 8 Uhr kommt eine Mail mit den Zahlen der Vorwoche: Besucher, Besuche und Seitenaufrufe im Vergleich zur Woche davor, Top-Seiten, Herkunft und Ziele. Bis zu fünf Empfänger, verschickt über die Mail-Funktion des Servers, ohne Mailkonto und ohne Cronjob. Eine Testmail zeigt vorab, wie der Bericht aussieht.
+- Integration: Die Seite ist in sechs Bereiche gegliedert (Einbau, Einstellungen, Auswertung, Teilen & Berichte, Datenschutz, Zugang & System). Sprungmarken oben und Unterpunkte in der Seitenleiste führen direkt dorthin, jede Karte hat eine kurze Unterzeile.
+- Feinschliff: Hinweise unter Eingabefeldern sehen überall gleich aus, alle Kopieren-Knöpfe sind blau, und die Knöpfe der Karten stehen einheitlich unten rechts.
+
 ## 2.8.1
 
 - Hinweise: Statt des grauen Browser-Hinweises erscheint überall dasselbe blaue Badge wie bei den Diagrammen, sofort beim Überfahren und auch per Tastatur. Filterbare Balken und Zeilen zeigen den vollen Namen und was ein Klick bewirkt.

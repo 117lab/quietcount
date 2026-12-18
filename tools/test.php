@@ -35,6 +35,8 @@ $app = $root . '/analytics';
 qc_copy_app($source, $app);
 @mkdir($root . '/tools', 0755, true);
 copy($projectDir . '/tools/dev-router.php', $root . '/tools/dev-router.php');
+// Der Test-Server verschickt nie echte Mails: PHP mail() legt sie als Datei in $root/mails ab.
+file_put_contents($root . '/tools/fake-sendmail.php', '<?php $d = __DIR__ . "/../mails"; @mkdir($d, 0755, true); file_put_contents($d . "/" . microtime(true) . "-" . mt_rand() . ".eml", "X-Args: " . implode(" ", array_slice($argv, 1)) . "\n" . stream_get_contents(STDIN)); exit(0);');
 register_shutdown_function(function () use ($root, $opts) {
     QcServer::stopAll();
     if (isset($opts['behalten'])) {
@@ -67,6 +69,10 @@ qc_write_config($app, [
     'DASHBOARD_TIMEZONE' => 'Europe/Berlin',
     'GOALS' => $goals,
     'SHARE_TOKEN' => $shareToken,
+    'REPORT_ENABLED' => true,
+    'REPORT_RECIPIENTS' => ['inhaber@example.com', 'Team@Example.org'],
+    'REPORT_FROM' => '',
+    'REPORT_DASHBOARD_URL' => 'https://example.com/analytics/dashboard',
 ]);
 
 $seed = new QcSeed($app . '/data');
@@ -736,9 +742,111 @@ $T->eq([analytics_geo_display_country('Hong Kong', 'HK')['name'], analytics_geo_
     ['Hongkong', 'HK', 'Hongkong', 'Macau'], 'Orte: Hongkong und Macau mit kurzem Namen');
 
 // ---------------------------------------------------------------------------
+$T->section('Wochenbericht');
+// ---------------------------------------------------------------------------
+
+$berlin = function ($local) { return (new DateTimeImmutable($local, new DateTimeZone('Europe/Berlin')))->getTimestamp(); };
+$cur = function ($local, $zone = 'Europe/Berlin') { $r = analytics_report_current((new DateTimeImmutable($local, new DateTimeZone($zone)))->getTimestamp(), $zone); return [$r['week'], $r['from_date'], $r['to_date']]; };
+$T->eq([$cur('2026-12-14 07:59'), $cur('2026-12-14 08:00'), $cur('2026-12-20 23:59'), $cur('2026-12-21 08:00')],
+    [['2026-W49', '2026-11-30', '2026-12-06'], ['2026-W50', '2026-12-07', '2026-12-13'], ['2026-W50', '2026-12-07', '2026-12-13'], ['2026-W51', '2026-12-14', '2026-12-20']],
+    'Termin: Montag ab 8 Uhr, Bericht über Montag bis Sonntag der Vorwoche');
+$spring = analytics_report_current($berlin('2025-03-31 09:00'));
+$autumn = analytics_report_current($berlin('2025-10-27 09:00'));
+$T->eq([($spring['to'] + 1 - $spring['from']) / 3600, ($autumn['to'] + 1 - $autumn['from']) / 3600, date('c', $spring['due']), date('c', $spring['next'])],
+    [167, 169, date('c', $berlin('2025-03-31 08:00')), date('c', $berlin('2025-04-07 08:00'))], 'Zeitumstellung: Woche mit 167 und 169 Stunden, Termin bleibt 8 Uhr Ortszeit');
+$ny = analytics_report_current((new DateTimeImmutable('2026-12-14 08:30', new DateTimeZone('America/New_York')))->getTimestamp(), 'America/New_York');
+$T->eq([$cur('2026-01-05 09:00'), analytics_report_period_label(analytics_report_range('2025-12-29', 'Europe/Berlin')), analytics_report_period_label(analytics_report_range('2025-03-24', 'Europe/Berlin')),
+    analytics_report_period_label(analytics_report_range('2025-03-31', 'Europe/Berlin')), $ny['week']],
+    [['2026-W01', '2025-12-29', '2026-01-04'], '29. Dezember 2025 – 4. Januar 2026', '24.–30. März 2025', '31. März – 6. April 2025', '2026-W50'], 'Jahreswechsel, Monatswechsel und andere Zeitzone');
+
+$T->eq([analytics_report_clean_address(' Name@Example.COM '), analytics_report_clean_address("a@example.com\r\nBcc: x@example.org"), analytics_report_clean_address('a b@example.com'),
+    analytics_report_clean_address('a@localhost'), analytics_report_clean_address('-f@example.com'), analytics_report_clean_address('a@example.com;rm'), analytics_report_parse_recipients("a@example.com, B@example.com;\nkaputt, a@example.com")],
+    ['name@example.com', '', '', '', '', '', [['a@example.com', 'b@example.com'], ['kaputt']]], 'Adressen: Streng geprüft, keine Zeilenumbrüche, doppelte fallen weg');
+$T->eq([analytics_report_recipients(), analytics_report_from(), analytics_report_enabled()], [['inhaber@example.com', 'team@example.org'], 'quietcount@example.com', true], 'Empfänger und Absender aus config.php');
+
+$label = analytics_report_label("www.evil.com/login\u{202E}x\x07" . str_repeat('a', 80));
+$T->ok(strpos($label, "www.\u{200B}evil.\u{200B}com") === 0 && strpos($label, "\u{202E}") === false && strpos($label, "\x07") === false
+    && preg_match('/…$/u', $label) && preg_match_all('/./us', str_replace("\u{200B}", '', $label)) === 60, 'Einträge in der Mail: Keine Links, keine Steuerzeichen, gekürzt');
+
+// Zahlen wie im Dashboard: Woche 24.–30. März 2025 (mit Zeitumstellung) und die Woche davor.
+$rep = analytics_report_data(analytics_report_range('2025-03-24', 'Europe/Berlin'));
+$dash = qc_stats('2025-03-24', '2025-03-30');
+$dashPrev = qc_stats('2025-03-17', '2025-03-23');
+$T->eq([$rep['kpis'], $rep['previous'], array_column($rep['days'], 'visitors'), array_column($rep['pages'], 'value', 'label'), array_column($rep['referrers'], 'value', 'label'), array_column($rep['goals'], 'conversions'), $rep['dashboard_url']],
+    [array_intersect_key($dash['kpis'], array_flip(['visitors', 'sessions', 'pageviews'])), array_intersect_key($dashPrev['kpis'], array_flip(['visitors', 'sessions', 'pageviews'])),
+     array_column($dash['series'], 'visitors'), array_slice(qc_top($dash, 'pages'), 0, 5, true), array_slice(qc_top($dash, 'referrers'), 0, 5, true), array_column($dash['goals'], 'conversions'), 'https://example.com/analytics/dashboard'],
+    'Bericht rechnet wie das Dashboard: Kennzahlen, Vorwoche, Tage, Top-Seiten, Herkunft, Ziele');
+$T->ok($rep['kpis']['visitors'] > 0 && count($rep['days']) === 7 && !$rep['test'], 'Bericht hat Zahlen und sieben Tage');
+
+$evil = $rep;
+$evil['pages'] = [['label' => '<script>alert(1)</script>', 'value' => 3], ['label' => '"><a href="https://evil.example">x</a>', 'value' => 2]];
+$evil['referrers'] = [['label' => 'evil.example/login', 'value' => 1]];
+$evil['goals'] = [['name' => 'Ziel <b>fett</b>', 'conversions' => 1, 'rate' => 1.5, 'previous' => null]];
+$html = analytics_report_html($evil);
+$text = analytics_report_text($evil);
+$T->ok(strpos($html, '<script') === false && strpos($html, '&lt;script&gt;') !== false && substr_count($html, '<a ') === 1 && strpos($html, 'href="https://example.com/analytics/dashboard"') !== false
+    && strpos($html, 'evil.example">') === false && strpos($text, "evil.\u{200B}example") !== false, 'Mail: Eingeschleustes bleibt Text, einziger Link ist „Dashboard öffnen“');
+$noPrev = $rep;
+$noPrev['previous'] = null;
+$T->eq([analytics_report_subject($rep), analytics_report_subject($noPrev), analytics_report_subject(['test' => true] + $rep)],
+    ['example.com: ' . analytics_report_num($rep['kpis']['visitors']) . ' Besucher letzte Woche (' . analytics_report_delta_text(analytics_report_delta($rep['kpis']['visitors'], $rep['previous']['visitors'])) . ')',
+     'example.com: ' . analytics_report_num($rep['kpis']['visitors']) . ' Besucher letzte Woche', 'Testmail – example.com: ' . analytics_report_num($rep['kpis']['visitors']) . ' Besucher in den letzten 7 Tagen'],
+    'Betreff mit Besuchern und Veränderung, ohne Vorwoche ohne Prozent');
+$T->eq([analytics_report_delta(112, 100), analytics_report_delta(97, 100), analytics_report_delta(5, 0), analytics_report_delta_text(-3), analytics_report_delta_text(0), analytics_report_num(1284)],
+    [12, -3, null, '−3 %', '±0 %', '1.284'], 'Veränderung und Zahlen im deutschen Format');
+$msg = analytics_report_message($rep);
+$T->ok(strpos($msg['headers'], 'From: QuietCount <quietcount@example.com>') === 0 && strpos($msg['headers'], 'Auto-Submitted: auto-generated') !== false
+    && implode('', array_map(function ($w) { return base64_decode(substr($w, 10, -2)); }, explode(' ', $msg['subject']))) === analytics_report_subject($rep) && strpos($msg['body'], 'text/plain; charset=UTF-8') !== false && strpos($msg['body'], 'text/html; charset=UTF-8') !== false
+    && max(array_map('strlen', explode(' ', $msg['subject']))) <= 75, 'Mail: Absender, Text- und HTML-Teil, Betreff in UTF-8 kodiert');
+
+// Versand mit umgeleitetem Mailer: Jede Woche einmal, je Empfänger eine Mail, zweiter Versuch nach Fehler.
+$mails = [];
+$mailOk = true;
+$GLOBALS['analytics_report_mailer'] = function ($to, $subject, $body, $headers, $from) use (&$mails, &$mailOk) { $mails[] = [$to, $from]; return $mailOk; };
+@unlink(analytics_report_state_file());
+$t0 = $berlin('2025-03-31 09:00');
+$first = analytics_report_maybe_send($t0);
+$again = analytics_report_maybe_send($t0 + 600);
+$state = analytics_report_state();
+$T->eq([$first, $again, $mails, $state['status'] ?? null, $state['week'] ?? null, $state['last_sent_to'] ?? null],
+    [true, false, [['inhaber@example.com', 'quietcount@example.com'], ['team@example.org', 'quietcount@example.com']], 'sent', '2025-W13', 2], 'Fälliger Bericht geht einmal an jeden Empfänger, kein zweites Mal');
+$mails = [];
+$T->eq([analytics_report_due($berlin('2025-04-07 07:59')), analytics_report_due($berlin('2025-04-07 08:00'))['week'] ?? null, analytics_report_status($berlin('2025-04-07 07:59'))['next']],
+    [null, '2025-W14', $berlin('2025-04-07 08:00')], 'Nächster Bericht erst am folgenden Montag ab 8 Uhr');
+$mailOk = false;
+$t1 = $berlin('2025-04-07 08:05');
+$fail1 = analytics_report_maybe_send($t1);
+$soon = analytics_report_due($t1 + 1800);
+$fail2 = analytics_report_maybe_send($t1 + 3600);
+$later = analytics_report_due($t1 + 86400);
+$st = analytics_report_status($t1 + 3600);
+$T->eq([$fail1, $soon, $fail2, $later, count($mails), analytics_report_state()['status'] ?? null, $st['error'], $st['failed'], analytics_report_due($berlin('2025-04-14 08:00'))['week'] ?? null],
+    [false, null, false, null, 4, 'failed', 'Der Server hat die Mail nicht angenommen.', true, '2025-W15'], 'Fehler: Zweiter Versuch nach einer Stunde, danach Pause bis zur nächsten Woche');
+$mailOk = true;
+$mails = [];
+$lock = fopen(rtrim((string)analytics_config('DATA_DIR'), '/\\') . '/report.lock', 'c');
+flock($lock, LOCK_EX);
+$locked = analytics_report_maybe_send($berlin('2025-04-14 08:00'));
+flock($lock, LOCK_UN);
+fclose($lock);
+$T->eq([$locked, $mails], [false, []], 'Läuft schon ein Versand, sendet ein zweiter Aufruf nichts');
+@unlink(analytics_report_state_file());
+analytics_report_mark_started($berlin('2025-04-16 10:00'));
+$T->eq([analytics_report_due($berlin('2025-04-16 10:05')), analytics_report_due($berlin('2025-04-21 08:00'))['week'] ?? null], [null, '2025-W16'],
+    'Beim Einschalten keine Mail für die laufende Woche, der erste Bericht kommt am nächsten Montag');
+$mails = [];
+$test1 = analytics_report_send_test(['inhaber@example.com'], $berlin('2025-04-16 10:00'), ['from' => 'neu@example.com', 'dashboard_url' => 'https://example.com/neu']);
+$test2 = analytics_report_send_test(['inhaber@example.com'], $berlin('2025-04-16 10:00') + 30);
+$T->eq([$test1['sent'], $test2['sent'], $test2['error'] !== '', $mails], [1, 0, true, [['inhaber@example.com', 'neu@example.com']]], 'Testmail mit den gerade eingegebenen Werten, höchstens eine pro Minute');
+unset($GLOBALS['analytics_report_mailer']);
+@unlink(analytics_report_state_file());
+$T->eq([analytics_report_cron_valid(analytics_report_cron_key()), analytics_report_cron_valid('falsch'), analytics_report_cron_valid(''), strlen(analytics_report_cron_key())], [true, false, false, 32], 'Cron-Adresse nur mit geheimem Schlüssel');
+
+// ---------------------------------------------------------------------------
 $T->section('Über HTTP (Server mit ' . basename(PHP_BINARY) . ')');
 // ---------------------------------------------------------------------------
 
+@unlink(analytics_report_state_file());
 $server = QcServer::start($root);
 $base = $server->base . '/analytics';
 $q = 'from=2025-05-01&to=2025-06-30&tz=Europe/Berlin';
@@ -815,6 +923,19 @@ $T->eq([$anon->postJson("$base/collect.php", QcSeed::payload('/dnt-kopf', 'DNT')
 $pv = QcSeed::payload('/http-test', 'HTTP-Test');
 $r = $anon->postJson("$base/collect.php", $pv);
 $T->eq($r->code, 204, 'Tracker-Endpunkt nimmt Aufrufe an');
+// Wochenbericht ohne Cronjob: Der erste gespeicherte Aufruf nach dem Termin verschickt ihn (Test-Server: Mails als Datei).
+clearstatcache();
+$serverMails = array_map('file_get_contents', glob($root . '/mails/*.eml') ?: []);
+$repState = analytics_report_state();
+$T->eq([count($serverMails), $repState['status'] ?? null, $repState['week'] ?? null, count(array_filter($serverMails, function ($m) { return preg_match('/^To: (inhaber@example\.com|team@example\.org)\r?$/m', $m) === 1; })),
+    count(array_filter($serverMails, function ($m) { return strpos($m, 'X-Args: -fquietcount@example.com') === 0 && strpos($m, 'Auto-Submitted: auto-generated') !== false; }))],
+    [2, 'sent', analytics_report_current()['week'], 2, 2], 'Wochenbericht: Der erste Tracker-Aufruf nach dem Termin verschickt ihn, an jeden Empfänger einzeln');
+$anon->postJson("$base/collect.php", QcSeed::payload('/http-test-2', 'HTTP-Test'));
+clearstatcache();
+$cronBad = $anon->get("$base/api.php?report=1&key=falsch");
+$cronOk = $anon->get("$base/api.php?report=1&key=" . analytics_report_cron_key());
+$T->eq([count(glob($root . '/mails/*.eml') ?: []), $cronBad->code, $cronOk->code, json_decode($cronOk->body, true)], [2, 401, 200, ['due' => false, 'sent' => false]],
+    'Wochenbericht: Weitere Aufrufe senden nichts, Cron-Adresse nur mit Schlüssel und ohne doppelten Versand');
 $T->ok(strpos((string)@file_get_contents(analytics_events_file_for_ts(time())), '/http-test') !== false, 'Aufruf landet in der Monatsdatei');
 $httpLine = '';
 foreach (explode("\n", (string)@file_get_contents(analytics_events_file_for_ts(time()))) as $l) if (strpos($l, '/http-test') !== false) $httpLine = $l;
@@ -1012,6 +1133,29 @@ $dashUser = $user->get("$base/dashboard")->body;
 $dashShare = $anon->get("$base/dashboard?share=$shareToken")->body;
 $T->ok(strpos($dashUser, '"campaignUrl":"integration#kampagnen"') !== false && strpos($dashUser, 'Kampagnen-Link erstellen') !== false
     && strpos($dashShare, '"readOnly":true') !== false, 'Dashboard: Leere UTM-Karten verweisen auf die Kampagnen-Links, im Teilen-Link ohne Verweis');
+
+// Wochenbericht auf der Integrationsseite: Karte, ungültige Adresse, Testmail speichert vorher.
+preg_match('/name="csrf" value="([a-f0-9]+)"/', $intPage, $m);
+$repCsrf = $m[1] ?? '';
+$T->ok(strpos($intPage, 'id="bericht"') !== false && strpos($intPage, 'value="inhaber@example.com, team@example.org"') !== false
+    && strpos($intPage, 'api.php?report=1&amp;key=' . analytics_report_cron_key()) !== false && strpos($intPage, '<nav class="page-toc"') !== false && strpos($intPage, 'href="#teilen"') !== false,
+    'Integration: Abschnitte mit Sprungmarken, Karte „Wochenbericht“ mit Empfängern und Cron-Adresse');
+$cfgBefore = file_get_contents($app . '/config.php');
+$r = $user->post("$base/integration", ['action' => 'report_save', 'csrf' => $repCsrf, 'report_enabled' => '1', 'report_recipients' => "chefin@example.com\nkaputt@", 'report_from' => '']);
+clearstatcache();
+$T->ok($r->code === 200 && strpos($r->body, 'Keine gültige Adresse: kaputt@.') !== false && file_get_contents($app . '/config.php') === $cfgBefore, 'Wochenbericht: Ungültige Adresse wird gemeldet, nichts gespeichert');
+$mailsBefore = glob($root . '/mails/*.eml') ?: [];
+$r = $user->post("$base/integration", ['action' => 'report_test', 'csrf' => $repCsrf, 'report_enabled' => '1', 'report_recipients' => 'chefin@example.com', 'report_from' => 'bericht@example.com']);
+$after = $user->get("$base/integration")->body;
+clearstatcache();
+$newMails = array_values(array_diff(glob($root . '/mails/*.eml') ?: [], $mailsBefore));
+$newMail = $newMails ? (string)file_get_contents($newMails[0]) : '';
+$cfg = (string)file_get_contents($app . '/config.php');
+$T->ok($r->code === 302 && strpos($after, 'Testmail gesendet an chefin@example.com.') !== false && count($newMails) === 1
+    && strpos($newMail, 'From: QuietCount <bericht@example.com>') !== false && strpos($newMail, 'X-Args: -fbericht@example.com') === 0 && preg_match('/^To: chefin@example\.com\r?$/m', $newMail) === 1
+    && strpos($cfg, "const REPORT_FROM = 'bericht@example.com';") !== false && strpos($cfg, "0 => 'chefin@example.com',") !== false && strpos($cfg, "const REPORT_DASHBOARD_URL = '" . $server->base . "/analytics/dashboard") !== false,
+    'Wochenbericht: Testmail speichert vorher und geht mit dem neuen Absender an die neue Adresse');
+file_put_contents($app . '/config.php', $cfgBefore);
 
 // Blaue Hinweise statt Browser-Hinweis: auf allen Seiten mit Seitenleiste, auch im Teilen-Link.
 $helpPage = $user->get("$base/hilfe")->body;
@@ -1712,6 +1856,7 @@ class QcServer {
         $s->log = $root . '/server.log';
         // Ohne OPcache: Die Tests ändern config.php im laufenden Betrieb, ein Zwischenspeicher würde den alten Stand liefern.
         $cmd = [PHP_BINARY, '-d', 'opcache.enable=0', '-d', 'error_reporting=E_ALL', '-d', 'display_errors=0', '-d', 'log_errors=1', '-d', 'error_log=' . $s->log,
+            '-d', 'sendmail_path=' . PHP_BINARY . ' ' . $root . '/tools/fake-sendmail.php',
             '-S', "127.0.0.1:$port", '-t', $root, $root . '/tools/dev-router.php'];
         $cmdline = 'exec ' . implode(' ', array_map('escapeshellarg', $cmd));
         $s->proc = proc_open($cmdline, [0 => ['pipe', 'r'], 1 => ['file', $root . '/server.out', 'a'], 2 => ['file', $root . '/server.out', 'a']], $pipes);

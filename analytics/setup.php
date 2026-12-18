@@ -118,6 +118,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$locked) {
             "const GOALS = [];\n" .
             "const SHARE_TOKEN = '';\n" .
             "const EXCLUDED_COUNTRIES = [];\n" .
+            "const REPORT_ENABLED = false;\n" .
+            "const REPORT_RECIPIENTS = [];\n" .
+            "const REPORT_FROM = '';\n" .
+            "const REPORT_DASHBOARD_URL = '';\n" .
             "?>\n";
         if (@file_put_contents($configFile, $content, LOCK_EX) === false) {
             $errors[] = 'config.php konnte nicht gespeichert werden. Bitte dem Ordner analytics Schreibrechte geben (per FTP typischerweise 755 oder 775) und erneut speichern.';
@@ -205,8 +209,8 @@ $setupTrackerSnippet = '<script defer src="' . quietcount_tracker_src($setupSnip
       <div class="alert alert-success"><i class="bi bi-check-circle"></i><span>Konfiguration gespeichert.</span></div>
       <div id="setupTrackerCode" class="snippet-box"><?php echo setup_h($setupTrackerSnippet); ?></div>
       <div class="copy-row" style="margin-top:0">
-        <button class="btn" type="button" id="copySetupTracker"><i class="bi bi-clipboard"></i> Code kopieren</button>
-        <a class="btn btn-primary" href="<?php echo quietcount_page_url('dashboard'); ?>"><i class="bi bi-speedometer2"></i> Dashboard öffnen</a>
+        <button class="btn btn-primary" type="button" id="copySetupTracker"><i class="bi bi-clipboard"></i> Code kopieren</button>
+        <a class="btn" href="<?php echo quietcount_page_url('dashboard'); ?>"><i class="bi bi-speedometer2"></i> Dashboard öffnen</a>
       </div>
       <p id="copySetupFeedback" class="copy-feedback" style="margin:0"></p>
       <p class="setup-note"><i class="bi bi-wordpress"></i> WordPress? Dann statt des Codes das Plugin <code>QuietCount-WordPress</code> aus dem <a href="https://github.com/chrishoppe/quietcount-analytics/releases/latest" target="_blank" rel="noopener">neuesten Release</a> installieren, es baut den Code automatisch ein.</p>

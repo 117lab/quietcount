@@ -58,5 +58,7 @@ if (!analytics_append_event($event)) {
 }
 
 http_response_code(204);
+// Wochenbericht: Ist er fällig, geht er nach der Antwort an den Besucher raus (siehe lib.php).
+analytics_report_after_response();
 exit;
 ?>

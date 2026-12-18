@@ -88,6 +88,7 @@ $sections = [
         ['CSV-Export', 'Lädt alle Ereignisse des Zeitraums als Tabelle herunter (für Excel oder Numbers): Seitenaufrufe mit Ladezeit, Verlassen einer Seite mit Dauer und Scrolltiefe, Klicks, Events und Fehler. Technische Signale wie der Herzschlag alle 30 Sekunden fehlen. Aktive Filter gelten auch hier.'],
         ['Backup', 'Sichert alle Statistik-Dateien als ZIP im Ordner <code>analytics/backup</code>.'],
         ['Teilen-Link', 'Geheimer Link, über den andere das Dashboard ohne Passwort ansehen und filtern können. Export, Backup und Einstellungen bleiben gesperrt. Unter Integration jederzeit neu erzeugen oder ausschalten.'],
+        ['Wochenbericht', 'Montags ab 8 Uhr eine Mail mit den Zahlen der Vorwoche: Besucher, Besuche und Seitenaufrufe im Vergleich zur Woche davor, Besucher pro Tag, Top-Seiten, Herkunft und Ziele. Einschalten unter Integration → Wochenbericht. Verschickt wird über die Mail-Funktion des Webspace, ohne Mailkonto und ohne Cronjob: Der erste Besuch nach 8 Uhr löst den Versand aus. Die Testmail zeigt sofort, ob alles ankommt; sonst lohnt ein Blick in den Spam-Ordner.'],
         ['Tracking-Code', 'Die eine Zeile, die auf jeder Seite der Website stehen muss. Steht auf der Integrationsseite zum Kopieren; das WordPress-Plugin fügt ihn automatisch ein.'],
         ['Eigene Besuche nicht zählen', '„Dieses Gerät nicht zählen“ auf der Integrationsseite, oder <code>?rum=disable</code> an eine Adresse der Website hängen (zurück mit <code>?rum=enable</code>). Links aus dem Dashboard tragen <code>#qc-skip</code> und werden nie gezählt.'],
         ['Aufbewahrungsfrist', 'Nach wie vielen Monaten alte Statistiken automatisch gelöscht werden (Standard 13 Monate).'],
@@ -154,9 +155,6 @@ function hilfe_h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 .help-search input{width:100%;padding:11px 14px 11px 40px;border:1px solid var(--field-border);border-radius:10px;background:var(--field);color:var(--ink);font:inherit;font-size:14px}
 .help-search input:hover{border-color:var(--field-border-hover)}
 .help-search input:focus{outline:2px solid var(--brand-2);outline-offset:1px}
-.help-toc{display:flex;flex-wrap:wrap;gap:8px}
-.help-toc a{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--muted);font-size:13px;text-decoration:none}
-.help-toc a:hover{color:var(--ink);border-color:var(--field-border-hover)}
 .help-grid{columns:2;column-gap:16px}
 .help-card{display:block;break-inside:avoid;margin:0 0 16px;scroll-margin-top:16px}
 .help-card[hidden],.help-item[hidden]{display:none}
@@ -205,7 +203,7 @@ function hilfe_h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 
     <div class="help-tools">
       <label class="help-search"><i class="bi bi-search" aria-hidden="true"></i><input id="helpSearch" type="search" placeholder="Begriff suchen, z. B. Bounce Rate" aria-label="Begriff suchen" autocomplete="off"></label>
-      <nav class="help-toc" aria-label="Bereiche">
+      <nav class="page-toc" aria-label="Bereiche">
         <?php foreach ($sections as $s): ?><a href="#<?php echo hilfe_h($s['id']); ?>"><i class="bi <?php echo hilfe_h($s['icon']); ?>" aria-hidden="true"></i><?php echo hilfe_h($s['title']); ?></a><?php endforeach; ?>
       </nav>
       <p id="helpEmpty" class="help-empty">Kein Begriff gefunden. Mehr Details stehen im README auf <a href="https://github.com/chrishoppe/quietcount-analytics#readme" target="_blank" rel="noopener">GitHub</a>.</p>

@@ -29,6 +29,7 @@ Self-hosted Web Analytics für einfachen PHP-Webspace: Keine Cookies, keine Date
 - **Filter per Klick:** eine Seite, Quelle, ein Land oder Gerät anklicken, und das ganze Dashboard zeigt nur diese Besuche.
 - **Ladezeiten:** Web-Vitals wie LCP, CLS und INP, gemessen in echten Browsern.
 - **Teilen:** ein geheimer Link, über den Kunden oder Kollegen das Dashboard ohne Passwort ansehen.
+- **Wochenbericht:** montags eine Mail mit den Zahlen der Vorwoche, ohne Mailkonto und ohne Cronjob.
 - **Datenschutzfreundlich:** keine Cookies, keine Roh-IP, Länder werden lokal erkannt, alte Daten automatisch gelöscht.
 - **Einfach zu betreiben:** eine PHP-Seite und Textdateien, ohne Datenbank; Updates per Klick, WordPress-Plugin, Hilfe-Seite mit allen Begriffen.
 
@@ -63,7 +64,7 @@ Beide Dateien liegen unter [Releases](https://github.com/chrishoppe/quietcount-a
 Tracking-Code:
 
 ```html
-<script defer src="/analytics/tracker.js?v=2.8.1" data-site="website"></script>
+<script defer src="/analytics/tracker.js?v=2.9.0" data-site="website"></script>
 ```
 
 Alternativ kann `analytics/config.php` manuell angepasst werden.
@@ -221,6 +222,14 @@ Das Dashboard zeigt für jedes Ziel die Abschlüsse (Besuche, die das Ziel errei
 ## Teilen-Link
 
 Unter Integration > "Teilen-Link" erzeugt QuietCount einen geheimen Link (`SHARE_TOKEN` in `config.php`). Wer ihn hat, sieht das Dashboard ohne Passwort und kann Zeitraum und Filter wählen. Export, Backup, Integration und Einstellungen bleiben gesperrt. "Neuer Link" macht den alten Link ungültig, "Ausschalten" sperrt ihn ganz. Gib den Link nur an Personen weiter, die die Zahlen sehen dürfen.
+
+## Wochenbericht
+
+Unter Integration > "Wochenbericht" eine oder bis zu fünf Adressen eintragen und einschalten. Jeden Montag ab 8 Uhr (Zeitzone des Dashboards) kommt dann eine Mail mit den Zahlen der Vorwoche von Montag bis Sonntag: Besucher, Besuche und Seitenaufrufe im Vergleich zur Woche davor, Besucher pro Tag, Top-Seiten, Herkunft und Ziele. Es sind nur zusammengefasste Zahlen, keine einzelnen Besuche. "Testmail senden" schickt sofort einen Bericht über die letzten sieben Tage.
+
+Verschickt wird über die Mail-Funktion von PHP, die praktisch jeder Webspace mitbringt; ein Mailkonto braucht es nicht. Absender ist `quietcount@` plus Projekt-Domain, änderbar unter "Erweitert". Einen Cronjob braucht es auch nicht: Der erste Tracker-Aufruf nach dem Termin verschickt den Bericht, nachdem der Besucher seine Antwort schon hat. Wer es pünktlich möchte, ruft die geheime Adresse unter "Erweitert" per Cronjob auf (`api.php?report=1&key=…`); sie sendet nur, wenn ein Bericht fällig ist. Jede Woche geht höchstens einmal raus, verpasste Wochen werden nicht nachgeschickt. Seitenpfade und Herkunft stehen in der Mail nur als Text, nie als Link.
+
+Einstellungen in `config.php`: `REPORT_ENABLED`, `REPORT_RECIPIENTS`, `REPORT_FROM` und `REPORT_DASHBOARD_URL` (für den Knopf "Dashboard öffnen", wird beim Speichern eingetragen). Der Stand des Versands liegt in `data/report-state.json`.
 
 ## Länder ausblenden
 

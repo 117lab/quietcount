@@ -1946,6 +1946,483 @@ function analytics_summary() {
     ];
 }
 
+// ---------- Wochenbericht ----------
+// Jeden Montag ab 8 Uhr (Zeitzone des Dashboards) eine Mail mit den Zahlen der Vorwoche, Montag bis Sonntag.
+// Ohne Cronjob: Der erste Tracker-Aufruf nach dem Termin verschickt den Bericht, nachdem die Antwort an den
+// Besucher schon raus ist. Versand über die Mail-Funktion von PHP, ohne Mailkonto. Eine Sperre und
+// data/report-state.json sorgen dafür, dass jede Woche höchstens einmal rausgeht. Verpasste Wochen werden
+// nicht nachgeschickt. Die Zahlen kommen aus derselben Berechnung wie im Dashboard, nie aus Beispieldaten.
+const ANALYTICS_REPORT_HOUR = 8;
+const ANALYTICS_REPORT_MAX_RECIPIENTS = 5;
+const ANALYTICS_REPORT_RETRY_SECONDS = 3600;
+const ANALYTICS_REPORT_MAX_ATTEMPTS = 2;
+const ANALYTICS_REPORT_TEST_PAUSE = 60;
+
+// Bewusst streng: Nur gewöhnliche Adressen, ohne Leerzeichen, Zeilenumbrüche oder Sonderzeichen, die in
+// Mail-Kopfzeilen oder beim Aufruf von sendmail etwas anrichten könnten.
+function analytics_report_clean_address($address) {
+    $address = strtolower(trim((string)$address));
+    if (strlen($address) > 254) return '';
+    return preg_match('/^[a-z0-9._%+][a-z0-9._%+-]*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}$/', $address) ? $address : '';
+}
+
+// Eingabe aus dem Formular: Adressen getrennt durch Komma, Semikolon, Leerzeichen oder Zeilenumbruch.
+function analytics_report_parse_recipients($text) {
+    $valid = [];
+    $invalid = [];
+    foreach (preg_split('/[\s,;]+/', (string)$text, -1, PREG_SPLIT_NO_EMPTY) as $part) {
+        $clean = analytics_report_clean_address($part);
+        if ($clean === '') $invalid[] = $part;
+        elseif (!in_array($clean, $valid, true)) $valid[] = $clean;
+    }
+    return [$valid, $invalid];
+}
+
+function analytics_report_recipients() {
+    $list = analytics_config('REPORT_RECIPIENTS', []);
+    $out = [];
+    foreach (is_array($list) ? $list : [] as $address) {
+        $clean = analytics_report_clean_address($address);
+        if ($clean !== '' && !in_array($clean, $out, true)) $out[] = $clean;
+    }
+    return array_slice($out, 0, ANALYTICS_REPORT_MAX_RECIPIENTS);
+}
+
+function analytics_report_enabled() {
+    return (bool)analytics_config('REPORT_ENABLED', false) && analytics_report_recipients() !== [];
+}
+
+// Absender: Eine Adresse der eigenen Domain landet seltener im Spam. Ein Postfach muss es dafür nicht geben.
+function analytics_report_default_from() {
+    $host = analytics_configured_project_host();
+    return $host !== '' ? analytics_report_clean_address('quietcount@' . $host) : '';
+}
+
+function analytics_report_from() {
+    $from = analytics_report_clean_address(analytics_config('REPORT_FROM', ''));
+    return $from !== '' ? $from : analytics_report_default_from();
+}
+
+function analytics_report_dashboard_url() {
+    $url = trim((string)analytics_config('REPORT_DASHBOARD_URL', ''));
+    return preg_match('~^https?://[^\s"\'<>]+$~i', $url) ? $url : '';
+}
+
+function analytics_report_site() {
+    $host = analytics_configured_project_host();
+    return $host !== '' ? $host : 'QuietCount';
+}
+
+function analytics_report_timezone() {
+    $tz = (string)analytics_config('DASHBOARD_TIMEZONE', 'UTC');
+    return @timezone_open($tz) ? $tz : 'UTC';
+}
+
+function analytics_report_mail_available() {
+    if (!function_exists('mail')) return false;
+    $disabled = array_map('trim', explode(',', strtolower((string)ini_get('disable_functions'))));
+    return !in_array('mail', $disabled, true);
+}
+
+// Sieben Tage ab $fromDate (Y-m-d) in der Zeitzone. Eine Woche mit Zeitumstellung hat 167 oder 169 Stunden.
+function analytics_report_range($fromDate, $tz) {
+    $zone = new DateTimeZone($tz);
+    $start = new DateTimeImmutable($fromDate . ' 00:00:00', $zone);
+    $end = $start->modify('+7 days');
+    return [
+        'from' => $start->getTimestamp(),
+        'to' => $end->getTimestamp() - 1,
+        'from_date' => $start->format('Y-m-d'),
+        'to_date' => $end->modify('-1 day')->format('Y-m-d'),
+        'week' => $start->format('o-\WW'),
+    ];
+}
+
+// Der zuletzt fällige Bericht: Termin ist Montag um 8 Uhr, er umfasst die Woche davor.
+// 'next' ist der Termin danach.
+function analytics_report_current($now = null, $tz = null) {
+    $tz = $tz ?: analytics_report_timezone();
+    $zone = new DateTimeZone($tz);
+    $local = (new DateTimeImmutable('@' . (int)($now ?? time())))->setTimezone($zone);
+    $monday = (new DateTimeImmutable($local->format('Y-m-d') . ' 00:00:00', $zone))->modify('-' . ((int)$local->format('N') - 1) . ' days');
+    if ($local < $monday->setTime(ANALYTICS_REPORT_HOUR, 0)) $monday = $monday->modify('-7 days');
+    $range = analytics_report_range($monday->modify('-7 days')->format('Y-m-d'), $tz);
+    $range['due'] = $monday->setTime(ANALYTICS_REPORT_HOUR, 0)->getTimestamp();
+    $range['next'] = $monday->modify('+7 days')->setTime(ANALYTICS_REPORT_HOUR, 0)->getTimestamp();
+    return $range;
+}
+
+// Für die Testmail: Die letzten sieben vollen Tage bis gestern.
+function analytics_report_test_range($now = null, $tz = null) {
+    $tz = $tz ?: analytics_report_timezone();
+    $local = (new DateTimeImmutable('@' . (int)($now ?? time())))->setTimezone(new DateTimeZone($tz));
+    return analytics_report_range($local->modify('-7 days')->format('Y-m-d'), $tz);
+}
+
+function analytics_report_state_file() {
+    return rtrim((string)analytics_config('DATA_DIR', __DIR__ . '/data'), '/\\') . '/report-state.json';
+}
+
+function analytics_report_state() {
+    $state = json_decode((string)@file_get_contents(analytics_report_state_file()), true);
+    return is_array($state) ? $state : [];
+}
+
+function analytics_report_save_state($state) {
+    $file = analytics_report_state_file();
+    $tmp = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
+    if (@file_put_contents($tmp, json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX) === false) return false;
+    if (!@rename($tmp, $file)) {
+        @unlink($tmp);
+        return false;
+    }
+    return true;
+}
+
+// Beim Einschalten zählt die gerade fällige Woche als erledigt: Der erste Bericht kommt am nächsten Montag,
+// nicht sofort beim nächsten Besuch. Wie er aussieht, zeigt die Testmail.
+function analytics_report_mark_started($now = null) {
+    $state = analytics_report_state();
+    $cur = analytics_report_current($now);
+    if (($state['week'] ?? '') === $cur['week']) return true;
+    return analytics_report_save_state(['week' => $cur['week'], 'status' => 'skipped', 'attempts' => 0, 'last_try' => (int)($now ?? time())]
+        + array_intersect_key($state, array_flip(['test_at', 'last_sent_at', 'last_sent_week', 'last_sent_to'])));
+}
+
+// Fälliger Bericht oder null. Gesendet, übersprungen oder zweimal gescheitert ist erledigt; nach einem
+// Fehler gibt es eine Stunde später einen zweiten Versuch.
+function analytics_report_due($now = null, $state = null) {
+    if (!analytics_report_enabled()) return null;
+    $now = (int)($now ?? time());
+    $cur = analytics_report_current($now);
+    $state = $state ?? analytics_report_state();
+    if (($state['week'] ?? '') === $cur['week']) {
+        if (in_array($state['status'] ?? '', ['sent', 'skipped'], true)) return null;
+        if ((int)($state['attempts'] ?? 0) >= ANALYTICS_REPORT_MAX_ATTEMPTS) return null;
+        if ($now - (int)($state['last_try'] ?? 0) < ANALYTICS_REPORT_RETRY_SECONDS) return null;
+    }
+    return $cur;
+}
+
+// Verschickt den fälligen Bericht, falls es einen gibt. Läuft gerade ein anderer Versand, passiert nichts.
+function analytics_report_maybe_send($now = null) {
+    $now = (int)($now ?? time());
+    if (!analytics_report_due($now)) return false;
+    $dir = rtrim((string)analytics_config('DATA_DIR', __DIR__ . '/data'), '/\\');
+    $lock = @fopen($dir . '/report.lock', 'c');
+    if (!$lock) return false;
+    if (!flock($lock, LOCK_EX | LOCK_NB)) {
+        fclose($lock);
+        return false;
+    }
+    try {
+        $state = analytics_report_state();
+        $cur = analytics_report_due($now, $state);
+        if (!$cur) return false;
+        $attempts = ($state['week'] ?? '') === $cur['week'] ? (int)($state['attempts'] ?? 0) + 1 : 1;
+        $keep = array_intersect_key($state, array_flip(['test_at', 'last_sent_at', 'last_sent_week', 'last_sent_to']));
+        $base = ['week' => $cur['week'], 'attempts' => $attempts, 'last_try' => $now] + $keep;
+        // Noch nie ein Besuch gespeichert: Nichts zu berichten.
+        if (!analytics_has_real_events()) {
+            analytics_report_save_state(['status' => 'skipped'] + $base);
+            return false;
+        }
+        analytics_report_save_state(['status' => 'sending'] + $base);
+        $result = analytics_report_send(analytics_report_data($cur), analytics_report_recipients());
+        if ($result['sent'] > 0) {
+            analytics_report_save_state(['status' => 'sent', 'last_sent_at' => $now, 'last_sent_week' => $cur['week'], 'last_sent_to' => $result['sent'],
+                'error' => $result['failed'] ? $result['error'] : ''] + $base);
+            return true;
+        }
+        analytics_report_save_state(['status' => 'failed', 'error' => $result['error']] + $base);
+        return false;
+    } finally {
+        flock($lock, LOCK_UN);
+        fclose($lock);
+    }
+}
+
+// Für collect.php: Erst die Antwort an den Besucher abschließen, dann (einmal pro Woche) den Bericht senden.
+function analytics_report_after_response() {
+    if (!analytics_report_due()) return;
+    @ignore_user_abort(true);
+    if (function_exists('fastcgi_finish_request')) @fastcgi_finish_request();
+    elseif (function_exists('litespeed_finish_request')) @litespeed_finish_request();
+    analytics_report_maybe_send();
+}
+
+// Geheime Adresse für einen echten Cronjob (optional). Sie sendet nur, wenn ein Bericht fällig ist.
+function analytics_report_cron_key() {
+    $salt = (string)analytics_config('SECRET_SALT', '');
+    return $salt === '' ? '' : substr(hash_hmac('sha256', 'report-cron', $salt), 0, 32);
+}
+
+function analytics_report_cron_valid($given) {
+    $key = analytics_report_cron_key();
+    return $key !== '' && is_string($given) && hash_equals($key, $given);
+}
+
+// Testmail an die angegebenen Adressen, höchstens eine pro Minute. $options (from, dashboard_url) gilt
+// statt der Werte aus config.php, denn die gerade gespeicherten sind in dieser Anfrage noch nicht geladen.
+function analytics_report_send_test($recipients, $now = null, $options = []) {
+    $now = (int)($now ?? time());
+    $state = analytics_report_state();
+    if ($now - (int)($state['test_at'] ?? 0) < ANALYTICS_REPORT_TEST_PAUSE) {
+        return ['sent' => 0, 'failed' => [], 'error' => 'Bitte eine Minute warten, bevor du die nächste Testmail sendest.'];
+    }
+    $state['test_at'] = $now;
+    analytics_report_save_state($state);
+    $data = analytics_report_data(analytics_report_test_range($now), true);
+    if (isset($options['dashboard_url'])) $data['dashboard_url'] = (string)$options['dashboard_url'];
+    return analytics_report_send($data, $recipients, $options['from'] ?? null);
+}
+
+// Zahlen für den Bericht: Zeitraum und die Woche davor, ohne Filter, mit den Zielen aus config.php.
+function analytics_report_data($range, $test = false) {
+    @set_time_limit(120);
+    $tz = analytics_report_timezone();
+    $goals = analytics_goals();
+    $stats = function ($r) use ($tz, $goals) {
+        return analytics_stats_output(analytics_stats_for_range($r['from'], $r['to'], $tz, 'day', [], $goals), $r['from'], $r['to'], false, $tz, 'day', $goals);
+    };
+    $cur = $stats($range);
+    $prev = $stats(analytics_report_range((new DateTimeImmutable($range['from_date'] . ' 12:00:00', new DateTimeZone($tz)))->modify('-7 days')->format('Y-m-d'), $tz));
+    $hasPrev = (int)$prev['kpis']['pageviews'] > 0;
+    $keys = ['visitors', 'sessions', 'pageviews'];
+    $goalRows = [];
+    foreach ($cur['goals'] as $i => $g) {
+        $goalRows[] = ['name' => (string)$g['name'], 'conversions' => (int)$g['conversions'], 'rate' => (float)$g['rate'],
+            'previous' => $hasPrev ? (int)($prev['goals'][$i]['conversions'] ?? 0) : null];
+    }
+    return [
+        'site' => analytics_report_site(),
+        'range' => $range,
+        'test' => (bool)$test,
+        'kpis' => array_map('intval', array_intersect_key($cur['kpis'], array_flip($keys))),
+        'previous' => $hasPrev ? array_map('intval', array_intersect_key($prev['kpis'], array_flip($keys))) : null,
+        'days' => array_map(function ($row) { return ['date' => $row['date'], 'visitors' => (int)$row['visitors']]; }, $cur['series']),
+        'pages' => array_slice($cur['tops']['pages'], 0, 5),
+        'referrers' => array_slice($cur['tops']['referrers'], 0, 5),
+        'goals' => $goalRows,
+        'dashboard_url' => analytics_report_dashboard_url(),
+    ];
+}
+
+function analytics_report_num($n) {
+    return number_format((float)$n, 0, ',', '.');
+}
+
+// Veränderung zur Vorwoche in ganzen Prozent, null ohne Vergleichswert.
+function analytics_report_delta($cur, $prev) {
+    if ($prev === null || (int)$prev <= 0) return null;
+    return (int)round(((int)$cur - (int)$prev) / (int)$prev * 100);
+}
+
+function analytics_report_delta_text($delta) {
+    if ($delta === null) return '';
+    return ($delta > 0 ? '+' : ($delta < 0 ? '−' : '±')) . abs($delta) . ' %';
+}
+
+function analytics_report_period_label($range) {
+    $months = [1 => 'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+    [$fy, $fm, $fd] = array_map('intval', explode('-', $range['from_date']));
+    [$ty, $tm, $td] = array_map('intval', explode('-', $range['to_date']));
+    if ($fy === $ty && $fm === $tm) return "$fd.–$td. {$months[$tm]} $ty";
+    if ($fy === $ty) return "$fd. {$months[$fm]} – $td. {$months[$tm]} $ty";
+    return "$fd. {$months[$fm]} $fy – $td. {$months[$tm]} $ty";
+}
+
+// Seitenpfade, Herkunft und Namen kann jeder über den Tracker einschleusen. In der Mail bleiben sie reiner
+// Text: ohne Steuer- und Richtungszeichen, gekürzt, und mit einem unsichtbaren Trenner hinter Punkt, @ und
+// Doppelpunkt, damit Mailprogramme daraus keine klickbaren Links machen.
+function analytics_report_label($text, $max = 60) {
+    $text = (string)preg_replace('/[\x00-\x1F\x7F\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2069}\x{FEFF}]/u', '', (string)$text);
+    if (preg_match('/^.{' . ($max + 1) . '}/us', $text) && preg_match('/^.{' . ($max - 1) . '}/us', $text, $m)) $text = $m[0] . '…';
+    return (string)preg_replace('/([.@:])/', "$1\u{200B}", $text);
+}
+
+function analytics_report_subject($d) {
+    $visitors = analytics_report_num($d['kpis']['visitors']) . ' Besucher';
+    if ($d['test']) return 'Testmail – ' . $d['site'] . ': ' . $visitors . ' in den letzten 7 Tagen';
+    $delta = analytics_report_delta($d['kpis']['visitors'], $d['previous']['visitors'] ?? null);
+    return $d['site'] . ': ' . $visitors . ' letzte Woche' . ($delta !== null ? ' (' . analytics_report_delta_text($delta) . ')' : '');
+}
+
+function analytics_report_text($d) {
+    $n = "\r\n";
+    $week = 'KW ' . (int)substr($d['range']['week'], 6);
+    $out = 'QuietCount · Wochenbericht für ' . $d['site'] . $n . analytics_report_period_label($d['range']) . ($d['test'] ? '' : ' (' . $week . ')') . $n . $n;
+    if ($d['test']) $out .= 'Testmail: So sieht dein Wochenbericht aus, hier mit den letzten 7 Tagen. Die echten Berichte kommen montags ab 8 Uhr mit den Zahlen der Vorwoche.' . $n . $n;
+    foreach (['visitors' => 'Besucher', 'sessions' => 'Besuche', 'pageviews' => 'Seitenaufrufe'] as $key => $label) {
+        $delta = analytics_report_delta_text(analytics_report_delta($d['kpis'][$key], $d['previous'][$key] ?? null));
+        $out .= str_pad($label, 15) . str_pad(analytics_report_num($d['kpis'][$key]), 9, ' ', STR_PAD_LEFT) . ($delta !== '' ? '   ' . $delta : '') . $n;
+    }
+    if ($d['previous']) $out .= '(Veränderung zur Vorwoche)' . $n;
+    $days = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+    $out .= $n . 'Besucher pro Tag' . $n . implode(' · ', array_map(function ($row) use ($days) {
+        return $days[(int)date('N', strtotime($row['date'] . ' 12:00:00')) - 1] . ' ' . analytics_report_num($row['visitors']);
+    }, $d['days'])) . $n;
+    $list = function ($title, $rows, $empty) use ($n) {
+        $s = $n . $title . $n;
+        if (!$rows) return $s . $empty . $n;
+        foreach ($rows as $row) $s .= str_pad(analytics_report_num($row['value']), 8, ' ', STR_PAD_LEFT) . '  ' . analytics_report_label($row['label']) . $n;
+        return $s;
+    };
+    $out .= $list('Top-Seiten (Aufrufe)', $d['pages'], 'Keine Seitenaufrufe.');
+    $out .= $list('Herkunft (Besuche)', $d['referrers'], 'Keine Besuche über andere Websites.');
+    if ($d['goals']) {
+        $out .= $n . 'Ziele' . $n;
+        foreach ($d['goals'] as $g) $out .= str_pad(analytics_report_num($g['conversions']), 8, ' ', STR_PAD_LEFT) . '  ' . analytics_report_label($g['name']) . ' (' . number_format($g['rate'], 1, ',', '.') . ' % der Besuche)' . $n;
+    }
+    if ($d['dashboard_url'] !== '') $out .= $n . 'Dashboard öffnen: ' . $d['dashboard_url'] . $n;
+    return $out . $n . '-- ' . $n . 'Nur zusammengefasste Zahlen, keine einzelnen Besuche. Eingerichtet in QuietCount unter Integration → Teilen & Berichte, dort lässt sich der Bericht auch abschalten.' . $n;
+}
+
+function analytics_report_html($d) {
+    $h = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); };
+    $font = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+    $week = 'KW ' . (int)substr($d['range']['week'], 6);
+    $period = analytics_report_period_label($d['range']);
+    $title = $d['test'] ? 'Testmail' : 'Wochenbericht';
+    $preheader = analytics_report_num($d['kpis']['visitors']) . ' Besucher, ' . analytics_report_num($d['kpis']['sessions']) . ' Besuche, ' . analytics_report_num($d['kpis']['pageviews']) . ' Seitenaufrufe · ' . $period;
+    $o = '<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        . '<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>' . $h($title . ' ' . $d['site']) . '</title></head>'
+        . '<body style="margin:0;padding:0;background:#f4f5f8;">'
+        . '<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">' . $h($preheader) . '</div>'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f5f8;"><tr><td align="center" style="padding:24px 12px;">'
+        . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:14px;border-collapse:separate;font-family:' . $font . ';color:#0b1f3a;">';
+    // Kopf
+    $o .= '<tr><td bgcolor="#0b1f3a" style="background:#0b1f3a;border-radius:14px 14px 0 0;padding:20px 24px;">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
+        . '<td style="font-family:' . $font . ';color:#ffffff;"><div style="font-size:18px;font-weight:700;line-height:1.3;">QuietCount</div>'
+        . '<div style="font-size:13px;line-height:1.4;color:#c5cddb;">' . $h(($d['test'] ? 'Testmail' : 'Wochenbericht') . ' für ') . $h(analytics_report_label($d['site'], 80)) . '</div></td>'
+        . '<td align="right" style="font-family:' . $font . ';font-size:13px;line-height:1.4;color:#e6eaf1;white-space:nowrap;">' . $h($period) . ($d['test'] ? '' : '<br>' . $h($week)) . '</td>'
+        . '</tr></table></td></tr>';
+    if ($d['test']) {
+        $o .= '<tr><td style="padding:16px 24px 0;"><div style="background:#fdf3dc;border:1px solid #f5d896;border-radius:10px;padding:10px 14px;font-size:13px;line-height:1.5;color:#6b4a06;">'
+            . 'So sieht dein Wochenbericht aus, hier mit den letzten 7 Tagen. Die echten Berichte kommen montags ab 8 Uhr mit den Zahlen der Vorwoche.</div></td></tr>';
+    }
+    // Kennzahlen
+    $o .= '<tr><td style="padding:20px 18px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>';
+    foreach (['visitors' => 'Besucher', 'sessions' => 'Besuche', 'pageviews' => 'Seitenaufrufe'] as $key => $label) {
+        $delta = analytics_report_delta($d['kpis'][$key], $d['previous'][$key] ?? null);
+        $color = $delta === null || $delta === 0 ? '#5b6475' : ($delta > 0 ? '#1f6b3a' : '#b42318');
+        $o .= '<td width="33%" valign="top" style="padding:0 6px;"><div style="background:#f4f5f8;border-radius:10px;padding:12px 14px;">'
+            . '<div style="font-size:12px;line-height:1.4;color:#5b6475;">' . $label . '</div>'
+            . '<div style="font-size:22px;line-height:1.3;font-weight:700;color:#0b1f3a;">' . analytics_report_num($d['kpis'][$key]) . '</div>'
+            . '<div style="font-size:12px;line-height:1.4;color:' . $color . ';">' . ($delta === null ? '&nbsp;' : $h(analytics_report_delta_text($delta))) . '</div></div></td>';
+    }
+    $o .= '</tr></table>' . ($d['previous'] ? '<div style="padding:6px 6px 0;font-size:12px;color:#6b7385;">Veränderung zur Vorwoche</div>' : '') . '</td></tr>';
+    // Besucher pro Tag, als Tabelle, damit es auch in Outlook steht
+    $max = max(1, max(array_map(function ($row) { return $row['visitors']; }, $d['days'] ?: [['visitors' => 0]])));
+    $days = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+    $o .= '<tr><td style="padding:22px 24px 0;"><div style="font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#5b6475;padding-bottom:10px;">Besucher pro Tag</div>'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="table-layout:fixed;"><tr>';
+    foreach ($d['days'] as $row) {
+        $bar = $row['visitors'] > 0 ? max(3, (int)round($row['visitors'] / $max * 64)) : 2;
+        $o .= '<td width="14%" valign="bottom" align="center" height="64" style="height:64px;padding:0 4px;">'
+            . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="' . $bar . '" bgcolor="' . ($row['visitors'] > 0 ? '#14305a' : '#e5e8ee') . '" style="height:' . $bar . 'px;background:' . ($row['visitors'] > 0 ? '#14305a' : '#e5e8ee') . ';border-radius:4px 4px 0 0;font-size:0;line-height:0;">&nbsp;</td></tr></table></td>';
+    }
+    $o .= '</tr><tr>';
+    foreach ($d['days'] as $row) {
+        $o .= '<td align="center" style="padding:6px 2px 0;font-size:12px;line-height:1.3;color:#5b6475;">' . $days[(int)date('N', strtotime($row['date'] . ' 12:00:00')) - 1]
+            . '<br><span style="color:#0b1f3a;">' . analytics_report_num($row['visitors']) . '</span></td>';
+    }
+    $o .= '</tr></table></td></tr>';
+    // Listen
+    $list = function ($title, $unit, $rows, $empty) use ($h) {
+        $s = '<tr><td style="padding:22px 24px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">'
+            . '<tr><td style="font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#5b6475;padding-bottom:6px;">' . $h($title) . '</td>'
+            . '<td align="right" style="font-size:12px;color:#6b7385;padding-bottom:6px;">' . $h($unit) . '</td></tr>';
+        if (!$rows) return $s . '<tr><td colspan="2" style="border-top:1px solid #e5e8ee;padding:9px 0;font-size:14px;color:#5b6475;">' . $h($empty) . '</td></tr></table></td></tr>';
+        foreach ($rows as $row) {
+            $s .= '<tr><td style="border-top:1px solid #e5e8ee;padding:9px 12px 9px 0;font-size:14px;line-height:1.4;color:#0b1f3a;word-break:break-word;">' . $h($row[0]) . '</td>'
+                . '<td align="right" style="border-top:1px solid #e5e8ee;padding:9px 0;font-size:14px;line-height:1.4;color:#0b1f3a;white-space:nowrap;">' . $h($row[1]) . '</td></tr>';
+        }
+        return $s . '</table></td></tr>';
+    };
+    $rows = function ($top) { return array_map(function ($r) { return [analytics_report_label($r['label']), analytics_report_num($r['value'])]; }, $top); };
+    $o .= $list('Top-Seiten', 'Aufrufe', $rows($d['pages']), 'Keine Seitenaufrufe.');
+    $o .= $list('Herkunft', 'Besuche', $rows($d['referrers']), 'Keine Besuche über andere Websites.');
+    if ($d['goals']) {
+        $o .= $list('Ziele', 'Conversions', array_map(function ($g) {
+            return [analytics_report_label($g['name']), analytics_report_num($g['conversions']) . ' · ' . number_format($g['rate'], 1, ',', '.') . ' %'];
+        }, $d['goals']), '');
+    }
+    if ($d['dashboard_url'] !== '') {
+        $o .= '<tr><td align="center" style="padding:26px 24px 4px;"><a href="' . $h($d['dashboard_url']) . '" style="display:inline-block;background:#0b1f3a;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;line-height:1;padding:13px 22px;border-radius:10px;">Dashboard öffnen</a></td></tr>';
+    }
+    $o .= '<tr><td style="padding:24px 24px 0;font-size:0;line-height:0;">&nbsp;</td></tr></table>'
+        . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;font-family:' . $font . ';">'
+        . '<tr><td style="padding:14px 24px 0;font-size:12px;line-height:1.6;color:#5b6475;">'
+        . 'Nur zusammengefasste Zahlen, keine einzelnen Besuche. Eingerichtet in QuietCount unter Integration → Teilen &amp; Berichte, dort lässt sich der Bericht auch abschalten.</td></tr>'
+        . '</table></td></tr></table></body></html>';
+    return $o;
+}
+
+// Mail mit Text- und HTML-Teil. Der Betreff ist als UTF-8 kodiert, in Stücken, die kein Zeichen zerteilen.
+function analytics_report_message($d, $from = null) {
+    $subject = analytics_report_subject($d);
+    $parts = [];
+    $chunk = '';
+    foreach (preg_split('//u', $subject, -1, PREG_SPLIT_NO_EMPTY) as $char) {
+        if (strlen($chunk . $char) > 45) { $parts[] = $chunk; $chunk = ''; }
+        $chunk .= $char;
+    }
+    if ($chunk !== '') $parts[] = $chunk;
+    $encoded = implode(' ', array_map(function ($p) { return '=?UTF-8?B?' . base64_encode($p) . '?='; }, $parts));
+    $boundary = 'qc-' . bin2hex(random_bytes(12));
+    $from = $from !== null && $from !== '' ? analytics_report_clean_address($from) : analytics_report_from();
+    $headers = ['MIME-Version: 1.0', 'Content-Type: multipart/alternative; boundary="' . $boundary . '"', 'Auto-Submitted: auto-generated', 'X-Auto-Response-Suppress: All'];
+    if ($from !== '') array_unshift($headers, 'From: QuietCount <' . $from . '>');
+    $body = "--$boundary\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n" . quoted_printable_encode(analytics_report_text($d))
+        . "\r\n--$boundary\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n" . quoted_printable_encode(analytics_report_html($d))
+        . "\r\n--$boundary--\r\n";
+    return ['subject' => $encoded, 'subject_text' => $subject, 'headers' => implode("\r\n", $headers), 'body' => $body, 'from' => $from];
+}
+
+// Eine Mail je Empfänger, damit niemand die anderen Adressen sieht. Für die Tests lässt sich der Versand
+// über $GLOBALS['analytics_report_mailer'] umleiten.
+function analytics_report_send($d, $recipients, $from = null) {
+    $mailer = $GLOBALS['analytics_report_mailer'] ?? null;
+    if (!is_callable($mailer) && !analytics_report_mail_available()) {
+        return ['sent' => 0, 'failed' => $recipients, 'error' => 'Die Mail-Funktion von PHP ist auf diesem Server abgeschaltet.'];
+    }
+    if (!$recipients) return ['sent' => 0, 'failed' => [], 'error' => 'Keine Empfänger eingetragen.'];
+    $msg = analytics_report_message($d, $from);
+    $sent = 0;
+    $failed = [];
+    foreach ($recipients as $to) {
+        if (is_callable($mailer)) {
+            $ok = (bool)$mailer($to, $msg['subject'], $msg['body'], $msg['headers'], $msg['from']);
+        } else {
+            // Mit Absender als Return-Path (-f); manche Server lehnen das ab, dann ohne.
+            $ok = $msg['from'] !== '' && @mail($to, $msg['subject'], $msg['body'], $msg['headers'], '-f' . $msg['from']);
+            if (!$ok) $ok = @mail($to, $msg['subject'], $msg['body'], $msg['headers']);
+        }
+        if ($ok) $sent++;
+        else $failed[] = $to;
+    }
+    return ['sent' => $sent, 'failed' => $failed, 'error' => $failed ? 'Der Server hat die Mail nicht angenommen.' : ''];
+}
+
+// Für die Karte auf der Integrationsseite.
+function analytics_report_status($now = null) {
+    $now = (int)($now ?? time());
+    $state = analytics_report_state();
+    $cur = analytics_report_current($now);
+    $pending = analytics_report_due($now, $state) !== null;
+    return [
+        'enabled' => analytics_report_enabled(),
+        'last_sent_at' => (int)($state['last_sent_at'] ?? 0),
+        'last_sent_to' => (int)($state['last_sent_to'] ?? 0),
+        'next' => $pending ? $cur['due'] : $cur['next'],
+        'pending' => $pending,
+        'error' => ($state['week'] ?? '') === $cur['week'] && !empty($state['error']) ? (string)$state['error'] : '',
+        'failed' => ($state['week'] ?? '') === $cur['week'] && ($state['status'] ?? '') === 'failed',
+    ];
+}
+
 // ---------- Ziele ----------
 // Ziele stehen in config.php: [['name' => 'Kontakt', 'type' => 'page'|'event', 'value' => '/danke'], ...].
 // Ein Seiten-Ziel passt auf genau diese Seite oder, mit * am Ende, auf alle Seiten mit diesem Anfang

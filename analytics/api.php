@@ -7,6 +7,14 @@ if (isset($_GET['summary'])) {
     }
     analytics_json_response(analytics_summary());
 }
+// Wochenbericht über einen echten Cronjob (optional): Sendet nur, wenn ein Bericht fällig ist.
+if (isset($_GET['report'])) {
+    if (!analytics_report_cron_valid($_GET['key'] ?? '')) {
+        analytics_json_response(['error' => 'not_authenticated'], 401);
+    }
+    $due = analytics_report_due() !== null;
+    analytics_json_response(['due' => $due, 'sent' => $due && analytics_report_maybe_send()]);
+}
 // Angemeldet oder über einen gültigen Teilen-Link (nur lesen).
 if (!analytics_is_logged_in() && !analytics_share_valid($_GET['share'] ?? '')) {
     analytics_json_response(['error' => 'not_authenticated'], 401);

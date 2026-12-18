@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-const ANALYTICS_VERSION = '2.8.1'; // nur informativ, massgeblich ist version.php
+const ANALYTICS_VERSION = '2.9.0'; // nur informativ, massgeblich ist version.php
 const SETUP_COMPLETED = false;
 
 const ALLOWED_SITE_IDS = [];
@@ -66,4 +66,11 @@ const GOALS = [];
 const EXCLUDED_COUNTRIES = [];
 // Teilen-Link nur zum Lesen (Integration → Teilen-Link). Leer = ausgeschaltet.
 const SHARE_TOKEN = '';
+// Wochenbericht per Mail, montags ab 8 Uhr mit den Zahlen der Vorwoche (Integration → Wochenbericht).
+// Absender leer = quietcount@ plus Projekt-Domain. Die Dashboard-Adresse für den Knopf in der Mail
+// trägt QuietCount beim Speichern selbst ein.
+const REPORT_ENABLED = false;
+const REPORT_RECIPIENTS = [];
+const REPORT_FROM = '';
+const REPORT_DASHBOARD_URL = '';
 ?>
