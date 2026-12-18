@@ -129,6 +129,7 @@ function hilfe_h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
+<?php echo quietcount_author_meta(); ?>
 <title>QuietCount – Hilfe</title>
 <link rel="icon" href="assets/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
@@ -268,5 +269,6 @@ function hilfe_h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
   if (input) input.addEventListener('input', run);
 })();
 </script>
+<?php echo quietcount_tips_script(); ?>
 </body>
 </html>

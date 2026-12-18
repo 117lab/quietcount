@@ -1013,6 +1013,13 @@ $dashShare = $anon->get("$base/dashboard?share=$shareToken")->body;
 $T->ok(strpos($dashUser, '"campaignUrl":"integration#kampagnen"') !== false && strpos($dashUser, 'Kampagnen-Link erstellen') !== false
     && strpos($dashShare, '"readOnly":true') !== false, 'Dashboard: Leere UTM-Karten verweisen auf die Kampagnen-Links, im Teilen-Link ohne Verweis');
 
+// Blaue Hinweise statt Browser-Hinweis: auf allen Seiten mit Seitenleiste, auch im Teilen-Link.
+$helpPage = $user->get("$base/hilfe")->body;
+$tipPages = ['Dashboard' => $dashUser, 'Teilen-Link' => $dashShare, 'Integration' => $intPage, 'Hilfe' => $helpPage];
+$withoutTips = array_keys(array_filter($tipPages, function ($html) { return strpos($html, "tip.className = 'qc-tip'") === false; }));
+$T->eq([$withoutTips, strpos($dashUser, 'data-tip-action="Klicken zum Wechseln"') !== false, strpos($dashUser, 'title="Darstellung wechseln"')],
+    [[], true, false], 'Hinweise: Blaues Badge auf Dashboard, Teilen-Link, Integration und Hilfe, Darstellung ohne Browser-Hinweis');
+
 // Gefahrenzone: Eine leere Monatsdatei (frische Installation) zählt nicht als Monat mit Daten.
 $sumDir = rtrim((string)analytics_config('DATA_DIR', $app . '/data'), '/\\');
 $emptyMonth = $sumDir . '/events-2099-01.ndjson';

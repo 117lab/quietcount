@@ -584,6 +584,7 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
+<?php echo quietcount_author_meta(); ?>
 <title>QuietCount – Integration</title>
 <link rel="icon" href="assets/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
@@ -609,6 +610,7 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
 .info-list{display:flex;flex-direction:column}
 .info-item{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid var(--line-soft);font-size:14px}
 .info-item:last-child{border-bottom:0}
+.card-header+.info-list>.info-item:first-child,.card-header+.settings-check{padding-top:0}
 .info-item span:first-child{color:var(--muted)}
 .info-item strong{font-weight:500;text-align:right;overflow-wrap:anywhere}
 .integration-note{margin:0;font-size:13px;line-height:1.6;color:var(--muted)}
@@ -1163,5 +1165,6 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
   }
 })();
 </script>
+<?php echo quietcount_tips_script(); ?>
 </body>
 </html>

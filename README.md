@@ -63,7 +63,7 @@ Beide Dateien liegen unter [Releases](https://github.com/chrishoppe/quietcount-a
 Tracking-Code:
 
 ```html
-<script defer src="/analytics/tracker.js?v=2.8.0" data-site="website"></script>
+<script defer src="/analytics/tracker.js?v=2.8.1" data-site="website"></script>
 ```
 
 Alternativ kann `analytics/config.php` manuell angepasst werden.

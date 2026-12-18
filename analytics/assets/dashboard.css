@@ -219,8 +219,7 @@ code { font-family: var(--mono); font-size: .92em; background: var(--ink-100); p
 /* ---------- Karten & Raster ---------- */
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px 24px; min-width: 0; }
 .card-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: 16px; }
-.card-title { font-size: 16px; font-weight: 600; color: var(--ink); display: flex; align-items: center; gap: 8px; }
-h3.card-title { font-size: 15px; }
+.card-title { font-size: 15px; font-weight: 600; color: var(--ink); display: flex; align-items: center; gap: 8px; }
 .card-title i { color: var(--faint); font-size: 15px; }
 .card-subtitle { font-size: 12px; color: var(--muted); }
 /* Karten mit Knopf oben rechts: Wird es eng, bricht ein langer Titel ausgewogen um (z. B. „Suche auf der Website“),
@@ -372,7 +371,7 @@ h3.card-title { font-size: 15px; }
 
 /* Tabellen */
 .table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 13px; }
-.table th { font-weight: 500; font-size: 12px; color: var(--muted); text-align: left; padding: 0 0 10px; border-bottom: 1px solid var(--line); }
+.table th { font-weight: 500; font-size: 12px; color: var(--muted); text-align: left; padding: 1px 0 10px; border-bottom: 1px solid var(--line); }
 .table th:last-child { width: 96px; }
 #slowTable .table th:last-child { width: 128px; white-space: nowrap; }
 .table td { padding: 10px 0; border-bottom: 1px solid var(--line-soft); vertical-align: middle; font-variant-numeric: tabular-nums; }
@@ -386,11 +385,21 @@ h3.card-title { font-size: 15px; }
 /* Heatmap */
 .heat-legend { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .heat-scale { width: 60px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--ink-100), var(--chart-ink)); }
-.heatmap-scroll { overflow-x: auto; }
+.heatmap-scroll { overflow-x: auto; padding-top: 1px; }
 .heatmap { display: grid; grid-template-columns: 32px repeat(24, minmax(14px, 1fr)); gap: 4px; min-width: 600px; }
 .heat-hour { font-size: 11px; color: var(--faint); text-align: left; height: 16px; }
 .heat-label { font-size: 12px; color: var(--muted); display: flex; align-items: center; }
 .heat-cell { height: 22px; border-radius: 5px; }
+.heat-card { position: relative; }
+.heat-tip { position: absolute; z-index: 5; transform: translate(-50%, calc(-100% - 8px)); display: flex; align-items: center; gap: 7px; padding: 6px 10px; border-radius: 8px; background: var(--brand-surface); color: #fff; font-size: 12.5px; white-space: nowrap; pointer-events: none; box-shadow: 0 6px 18px rgba(11,31,58,.18); }
+.heat-tip[hidden] { display: none; }
+.qc-tip { position: fixed; z-index: 60; display: flex; align-items: center; gap: 7px; max-width: min(360px, calc(100vw - 16px)); padding: 6px 10px; border-radius: 8px; background: var(--brand-surface); color: #fff; font-size: 12.5px; line-height: 1.35; pointer-events: none; box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 6px 18px rgba(11,31,58,.18); }
+.qc-tip[hidden] { display: none; }
+.qc-tip strong { font-weight: 600; overflow-wrap: anywhere; }
+.qc-tip span { color: rgba(255,255,255,.78); white-space: nowrap; }
+.qc-tip .qc-tip-text { color: #fff; font-weight: 500; white-space: normal; }
+.heat-tip strong { font-weight: 600; }
+.heat-tip span { color: rgba(255,255,255,.78); font-variant-numeric: tabular-nums; }
 @media (max-width: 560px) {
   /* Ganzer Tag ohne seitliches Wischen: schmale Spalten, Uhrzeiten nur alle 6 Stunden */
   .heatmap-scroll { overflow-x: visible; }
@@ -405,6 +414,7 @@ h3.card-title { font-size: 15px; }
 .recent-list { display: flex; flex-direction: column; }
 .recent-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
 .recent-item:last-child { border-bottom: 0; }
+.recent-list > :first-child > .recent-item { padding-top: 0; }
 .recent-item > div:nth-child(2) { flex: 1 1 auto; min-width: 0; }
 .recent-icon { width: 36px; height: 36px; flex: 0 0 36px; border-radius: 10px; background: var(--seg-bg); color: var(--ink); display: flex; align-items: center; justify-content: center; font-size: 16px; }
 .recent-title { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

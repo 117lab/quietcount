@@ -1,3 +1,4 @@
+// QuietCount · Chris Hoppe · MIT-Lizenz · dev.chrishoppe.de
 (function () {
   'use strict';
 

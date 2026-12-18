@@ -1,5 +1,11 @@
 # Änderungen
 
+## 2.8.1
+
+- Hinweise: Statt des grauen Browser-Hinweises erscheint überall dasselbe blaue Badge wie bei den Diagrammen, sofort beim Überfahren und auch per Tastatur. Filterbare Balken und Zeilen zeigen den vollen Namen und was ein Klick bewirkt.
+- Aktivität nach Wochentag und Uhrzeit: Ein Badge zeigt Tag, Stunde und Aufrufe, auf dem Handy beim Antippen.
+- Feinschliff: Alle Kartentitel sind gleich groß, und unter den Titeln ist überall derselbe Abstand bis zum Inhalt.
+
 ## 2.8.0
 
 - Kampagnen-Links: Neue Karte auf der Integrationsseite baut Links mit UTM-Parametern für Newsletter, Social Media oder Flyer. Vorlagen füllen Quelle und Medium aus, Eingaben werden einheitlich geschrieben, der fertige Link lässt sich mit einem Klick kopieren. Leere UTM-Karten im Dashboard verweisen direkt dorthin.

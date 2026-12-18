@@ -1,3 +1,4 @@
+// QuietCount · Chris Hoppe · MIT-Lizenz · dev.chrishoppe.de
 (function () {
   'use strict';
 
@@ -990,12 +991,58 @@
       for (var hour=0; hour<24; hour++) {
         var v=rows[d]&&rows[d][hour]?rows[d][hour]:0;
         var a=v?(0.06+(v/max)*0.75):0.03;
-        html+='<div class="heat-cell '+(hour>=12?'extra-hour':'')+'" '+
-          'title="'+days[d]+' '+hour+':00 — '+n(v)+' Aufrufe" '+
+        html+='<div class="heat-cell '+(hour>=12?'extra-hour':'')+'" role="img" '+
+          'data-day="'+d+'" data-hour="'+hour+'" data-value="'+v+'" '+
+          'aria-label="'+escapeHtml(HEAT_DAYS[d]+', '+hour+'–'+(hour+1)+' Uhr: '+n(v)+(Number(v)===1?' Aufruf':' Aufrufe'))+'" '+
           'style="background:rgba('+heatRgb+','+a.toFixed(3)+')"></div>';
       }
     }
     el.innerHTML=html;
+    bindHeatmap(el);
+  }
+
+  // Aktivität: Beim Überfahren eines Felds erscheint derselbe Hinweis wie bei den Ringdiagrammen,
+  // auf dem Handy beim Antippen. Ein Tippen daneben schließt ihn.
+  var HEAT_DAYS = ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
+  function heatTipText(d, hour, v) {
+    return '<strong>'+HEAT_DAYS[d]+', '+hour+'–'+(hour+1)+' Uhr</strong> <span>'+n(v)+(Number(v)===1?' Aufruf':' Aufrufe')+'</span>';
+  }
+
+  function heatShow(el, cell) {
+    var card = el.closest('.card'); if (!card) return;
+    var tip = card.querySelector('.heat-tip');
+    if (!tip) { card.insertAdjacentHTML('beforeend', '<span class="heat-tip" role="tooltip" hidden></span>'); tip = card.querySelector('.heat-tip'); }
+    var prev = el.querySelector('.heat-cell.is-hover');
+    if (prev && prev !== cell) prev.classList.remove('is-hover');
+    el._heatCell = cell || null;
+    if (!cell) { tip.hidden = true; return; }
+    cell.classList.add('is-hover');
+    tip.innerHTML = heatTipText(Number(cell.dataset.day), Number(cell.dataset.hour), Number(cell.dataset.value));
+    tip.hidden = false;
+    var cr = card.getBoundingClientRect(), r = cell.getBoundingClientRect();
+    var half = tip.offsetWidth / 2, pad = 8;
+    var x = r.left + r.width / 2 - cr.left;
+    x = Math.max(half + pad, Math.min(cr.width - half - pad, x));
+    tip.style.left = x + 'px';
+    tip.style.top = (r.top - cr.top) + 'px';
+  }
+
+  function bindHeatmap(el) {
+    if (el._heatBound) { heatShow(el, null); return; }
+    el._heatBound = true;
+    el.addEventListener('pointermove', function (e) {
+      if (e.pointerType !== 'mouse') return;
+      var cell = e.target.closest('.heat-cell');
+      if (cell !== el._heatCell) heatShow(el, cell);
+    });
+    el.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') heatShow(el, null); });
+    el.addEventListener('click', function (e) {
+      var cell = e.target.closest('.heat-cell');
+      heatShow(el, cell && cell !== el._heatCell ? cell : (cell && e.pointerType === 'mouse' ? cell : null));
+    });
+    document.addEventListener('pointerdown', function (e) { if (el._heatCell && !el.contains(e.target)) heatShow(el, null); });
+    var scroller = el.parentElement;
+    if (scroller) scroller.addEventListener('scroll', function () { if (el._heatCell) heatShow(el, null); }, {passive: true});
   }
 
   function iconForDevice(d) {

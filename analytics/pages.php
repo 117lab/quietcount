@@ -5,6 +5,7 @@
 
 // Externe Adressen: die Projektseite von QuietCount und die Seite des Autors (Credits).
 const QUIETCOUNT_PROJECT_URL = 'https://dev.chrishoppe.de/quietcount/';
+const QUIETCOUNT_AUTHOR = 'Chris Hoppe';
 const QUIETCOUNT_AUTHOR_URL = 'https://dev.chrishoppe.de/';
 
 function quietcount_clean_urls() {
@@ -100,11 +101,22 @@ function quietcount_theme_head() {
         . 'try{window.dispatchEvent(new Event("qc-theme"));}catch(e){}return v;}};apply(t);})();</script>';
 }
 
+// Autor im Kopf jeder Seite.
+function quietcount_author_meta() {
+    return '<meta name="author" content="' . htmlspecialchars(QUIETCOUNT_AUTHOR, ENT_QUOTES, 'UTF-8') . '">';
+}
+
+// Blaue Hinweise statt der grauen Browser-Hinweise, auf allen Seiten mit Seitenleiste.
+function quietcount_tips_script() {
+    $js = @file_get_contents(__DIR__ . '/assets/tips.js');
+    return $js === false ? '' : '<script>' . $js . '</script>';
+}
+
 // Knopf für die Seitenleiste: Schaltet Automatisch → Hell → Dunkel → Automatisch.
 function quietcount_theme_toggle() {
-    return '<button type="button" class="theme-toggle" data-theme-toggle title="Darstellung wechseln"><i class="bi bi-circle-half" aria-hidden="true"></i><span>Darstellung</span><span class="theme-state" aria-hidden="true">Auto</span></button>'
+    return '<button type="button" class="theme-toggle" data-theme-toggle data-tip-action="Klicken zum Wechseln"><i class="bi bi-circle-half" aria-hidden="true"></i><span>Darstellung</span><span class="theme-state" aria-hidden="true">Auto</span></button>'
         . '<script>(function(){var b=document.currentScript.previousElementSibling,L={"":["bi-circle-half","Auto","Automatisch"],light:["bi-sun","Hell","Hell"],dark:["bi-moon-stars","Dunkel","Dunkel"]},N={"":"light",light:"dark",dark:""};'
         . 'function show(){var t=window.qcTheme?window.qcTheme.get():"",l=L[t]||L[""];b.querySelector("i").className="bi "+l[0];b.querySelector(".theme-state").textContent=l[1];'
-        . 'b.setAttribute("aria-label","Darstellung: "+l[2]+". Klicken zum Wechseln.");}'
+        . 'b.setAttribute("aria-label","Darstellung: "+l[2]+". Klicken zum Wechseln.");b.setAttribute("data-tip-name","Darstellung: "+l[2]);}'
         . 'b.addEventListener("click",function(){if(window.qcTheme)window.qcTheme.set(N[window.qcTheme.get()]);show();});show();})();</script>';
 }

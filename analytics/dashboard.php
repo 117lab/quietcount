@@ -56,6 +56,7 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
+<?php echo quietcount_author_meta(); ?>
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <title>QuietCount – Dashboard</title>
@@ -104,7 +105,7 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
         <input class="form-control form-control-lg" type="password" id="password" name="password" placeholder="Passwort" required autofocus>
         <button class="btn btn-primary btn-lg" type="submit"><i class="bi bi-lock-fill"></i> Einloggen</button>
 <?php endif; ?>
-        <p class="login-foot">© 2026 <a href="<?php echo htmlspecialchars(QUIETCOUNT_AUTHOR_URL, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener">Chris Hoppe</a> · v<?php echo htmlspecialchars(QUIETCOUNT_VERSION, ENT_QUOTES, 'UTF-8'); ?></p>
+        <p class="login-foot">© 2026 <a href="<?php echo htmlspecialchars(QUIETCOUNT_AUTHOR_URL, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener"><?php echo htmlspecialchars(QUIETCOUNT_AUTHOR, ENT_QUOTES, 'UTF-8'); ?></a> · v<?php echo htmlspecialchars(QUIETCOUNT_VERSION, ENT_QUOTES, 'UTF-8'); ?></p>
       </form>
     </section>
   </main>
@@ -253,14 +254,14 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
         </section>
       </div>
 
-      <section class="card">
+      <section class="card heat-card">
         <div class="card-header"><h2 class="card-title">Aktivität nach Wochentag und Uhrzeit</h2><span class="heat-legend">weniger <span class="heat-scale"></span> mehr</span></div>
         <div class="heatmap-scroll"><div id="heatmap" class="heatmap"></div></div>
       </section>
 
       <section id="goals" class="section">
         <h2 class="section-label">Ziele</h2>
-        <article class="card"><div class="card-header"><h3 class="card-title">Ziele &amp; Conversions</h3><span class="card-subtitle">Anteil der Besuche, die ein Ziel erreicht haben</span></div><div id="goalTable"></div></article>
+        <article class="card"><div class="card-header"><h3 class="card-title">Ziele &amp; Conversions</h3><span class="card-subtitle">Besuche, die ein Ziel erreicht haben</span></div><div id="goalTable"></div></article>
       </section>
 
       <section id="audience" class="section">
@@ -347,5 +348,6 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
   <script>(function(){ var p = <?php echo json_encode(analytics_access_probe(), JSON_HEX_TAG); ?>, daily = true, key = 'qc_access_ok'; if (!p || !window.fetch) return; try { if (daily && Date.now() - Number(localStorage.getItem(key) || 0) < 864e5) return; } catch (e) {} fetch(p + '?t=' + Date.now(), {cache: 'no-store', credentials: 'omit'}).then(function(r){ return r.ok ? r.text() : ''; }).then(function(t){ var open = String(t).indexOf(<?php echo json_encode(ANALYTICS_ACCESS_PROBE); ?>) === 0; try { if (open) localStorage.removeItem(key); else localStorage.setItem(key, String(Date.now())); } catch (e) {} if (open) { var w = document.getElementById('accessWarning'); if (w) w.classList.remove('hidden'); } }).catch(function(){}); })();</script>
 <?php endif; ?>
 <?php endif; ?>
+<?php echo quietcount_tips_script(); ?>
 </body>
 </html>
