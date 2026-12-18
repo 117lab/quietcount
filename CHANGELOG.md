@@ -1,5 +1,11 @@
 # Änderungen
 
+## 2.8.0
+
+- Kampagnen-Links: Neue Karte auf der Integrationsseite baut Links mit UTM-Parametern für Newsletter, Social Media oder Flyer. Vorlagen füllen Quelle und Medium aus, Eingaben werden einheitlich geschrieben, der fertige Link lässt sich mit einem Klick kopieren. Leere UTM-Karten im Dashboard verweisen direkt dorthin.
+- Ziele: Vorlagen für Danke-Seite, Formular, Newsletter und Bestellung füllen das Formular mit Beispielwerten.
+- Integration: Die Karten sind neu geordnet (Passwort neben Teilen-Link, Ziele neben Kampagnen-Links), Texte sind kürzer und klarer.
+
 ## 2.7.5
 
 - Setup: Jeder Schalter hat jetzt eine kurze Erklärung wie auf der Integrationsseite. Aus „Query-Strings erfassen“ wird überall „Parameter in Adressen erfassen“.

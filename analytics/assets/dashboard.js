@@ -408,9 +408,9 @@
     renderMoreTable('entryTable', data.tops.entry_pages || [], ['Einstieg','Besuche'], null, true);
     renderMoreTable('exitTable',  data.tops.exit_pages  || [], ['Ausstieg','Besuche'], null, true);
     renderMoreIconBars('referrerTable', data.tops.referrers || [], 'referrer', 'Keine externen Referrer-Domains erfasst');
-    renderMoreIconBars('utmSourceTable', data.tops.utm_sources || [], 'utm');
-    renderMoreIconBars('utmMediumTable', data.tops.utm_mediums || [], 'medium');
-    renderMoreIconBars('utmCampaignTable', data.tops.utm_campaigns || [], 'campaign');
+    renderMoreIconBars('utmSourceTable', data.tops.utm_sources || [], 'utm', campaignEmptyHtml);
+    renderMoreIconBars('utmMediumTable', data.tops.utm_mediums || [], 'medium', campaignEmptyHtml);
+    renderMoreIconBars('utmCampaignTable', data.tops.utm_campaigns || [], 'campaign', campaignEmptyHtml);
     renderMoreTable('eventTable',    data.tops.events       || [], ['Event','Anzahl'], 'Noch keine Events erfasst');
     renderMoreTable('errorTable',    data.tops.errors       || [], ['Fehler','Anzahl'], 'Keine Fehler erfasst');
     renderMoreTable('outboundTable', data.tops.outbound     || [], ['Website','Klicks'], 'Noch keine Klicks auf Links zu anderen Websites');
@@ -865,7 +865,7 @@
 
   function renderIconBars(id, items, variant, emptyText) {
     var el = $(id); if (!el) return;
-    if (!items.length) { el.innerHTML = emptyHtml(emptyText || 'Keine Daten vorhanden'); return; }
+    if (!items.length) { el.innerHTML = typeof emptyText === 'function' ? emptyText() : emptyHtml(emptyText || 'Keine Daten vorhanden'); return; }
     var max = Math.max.apply(null, items.map(function(x){ return Number(x.value||0); }).concat([1]));
     el.innerHTML = '<div class="bar-list icon-bar-list">' + items.map(function(x){
       var pct = Math.max(2, Math.round(Number(x.value||0)/max*100));
@@ -1112,6 +1112,14 @@
     return '<span class="metric-delta is-' + tone + '" title="Vorher: ' + n(p) + '">' + (dir === 'flat' ? (small ? '± 0' : '± 0 %') : (dir === 'up' ? '▲ ' : '▼ ') + text) + '</span>';
   }
   function pctText(v) { return String(Math.round(Number(v || 0) * 10) / 10).replace('.', ',') + ' %'; }
+
+  // Leere UTM-Karten: Angemeldet mit Verweis auf den Baukasten für Kampagnen-Links, im Teilen-Link nur der Hinweis.
+  function campaignEmptyHtml() {
+    var cfg = window.ANALYTICS_CONFIG || {};
+    return '<div class="empty"><i class="bi bi-megaphone"></i><span>Noch keine Besuche über Kampagnen-Links' +
+      (cfg.readOnly ? '' : '. <a class="table-link" href="' + escapeHtml(cfg.campaignUrl || 'integration.php#kampagnen') + '">Kampagnen-Link erstellen</a>') +
+      '</span></div>';
+  }
 
   function renderGoals(goals, previous) {
     var el = $('goalTable'); if (!el) return;

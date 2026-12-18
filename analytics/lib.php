@@ -285,8 +285,10 @@ function analytics_stats_summary() {
     $months = [];
     $bytes = 0;
     foreach (analytics_stats_files() as $f) {
-        $bytes += (int)@filesize($f);
-        if (preg_match('/events-(\d{4}-\d{2})\.ndjson$/', $f, $m)) $months[] = $m[1];
+        $size = (int)@filesize($f);
+        $bytes += $size;
+        // Leere Monatsdateien (z. B. direkt nach der Installation) zählen nicht als Monat mit Daten.
+        if ($size > 0 && preg_match('/events-(\d{4}-\d{2})\.ndjson$/', $f, $m)) $months[] = $m[1];
     }
     sort($months);
     return ['months' => count($months), 'first' => $months[0] ?? '', 'bytes' => $bytes];

@@ -340,7 +340,7 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
     </main>
   </div>
   <script>
-    window.ANALYTICS_CONFIG = <?php echo json_encode(['apiUrl' => 'api.php', 'exportUrl' => 'export.php', 'backupUrl' => 'backup.php', 'defaultDays' => (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7), 'projectDomain' => $projectDomain, 'share' => $shareMode ? $shareGiven : '', 'readOnly' => $shareMode, 'integrationUrl' => quietcount_page_url('integration', '#goals'), 'excludeUrl' => quietcount_page_url('integration'), 'csrf' => $loggedIn ? ($_SESSION['integration_csrf'] ?? ($_SESSION['integration_csrf'] = bin2hex(random_bytes(16)))) : ''], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP); ?>;
+    window.ANALYTICS_CONFIG = <?php echo json_encode(['apiUrl' => 'api.php', 'exportUrl' => 'export.php', 'backupUrl' => 'backup.php', 'defaultDays' => (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7), 'projectDomain' => $projectDomain, 'share' => $shareMode ? $shareGiven : '', 'readOnly' => $shareMode, 'integrationUrl' => quietcount_page_url('integration', '#goals'), 'campaignUrl' => quietcount_page_url('integration', '#kampagnen'), 'excludeUrl' => quietcount_page_url('integration'), 'csrf' => $loggedIn ? ($_SESSION['integration_csrf'] ?? ($_SESSION['integration_csrf'] = bin2hex(random_bytes(16)))) : ''], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP); ?>;
   </script>
   <script><?php echo $js ?: ''; ?></script>
 <?php if ($loggedIn): ?>

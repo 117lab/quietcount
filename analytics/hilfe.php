@@ -39,7 +39,7 @@ $sections = [
         ['Seite öffnen', 'In Tabellen mit Seiten filtert der Pfad; das kleine Pfeil-Symbol daneben öffnet die Seite selbst (mit <code>#qc-skip</code>, der Aufruf zählt also nicht).'],
     ]],
     ['id' => 'ziele', 'icon' => 'bi-flag', 'title' => 'Ziele & Conversions', 'terms' => [
-        ['Ziel', 'Etwas, das Besucher erreichen sollen, z. B. die Danke-Seite nach einer Anfrage. Angelegt unter Integration &gt; „Ziele“ (bis zu 20).'],
+        ['Ziel', 'Etwas, das Besucher erreichen sollen, z. B. die Danke-Seite nach einer Anfrage. Angelegt unter Integration &gt; „Ziele“ (bis zu 20). Vorlagen wie „Danke-Seite“ oder „Formular“ füllen das Formular mit Beispielwerten, die du an deine Website anpasst.'],
         ['Seite aufgerufen', 'Ziel ist erreicht, wenn eine Seite aufgerufen wurde, z. B. <code>/danke</code> (mit oder ohne <code>/</code> am Ende). Mit <code>*</code> am Ende zählen alle Unterseiten, z. B. <code>/shop/*</code>.'],
         ['Event ausgelöst', 'Ziel ist erreicht, wenn ein Event ausgelöst wurde, z. B. ein Formular, oder ein Eintrag aus „Ausgehende Links“, „Downloads“ oder „E-Mail &amp; Telefon“ (z. B. <code>Telefon: +49221123456</code>). Groß- und Kleinschreibung ist egal.'],
         ['Abschlüsse', 'Anzahl der Besuche, in denen das Ziel erreicht wurde. Mehrfaches Erreichen in einem Besuch zählt einmal. Daneben die Veränderung zum Vorzeitraum, bei wenigen Abschlüssen (beide unter 5) als Differenz, z. B. „▼ 1“.'],
@@ -63,6 +63,7 @@ $sections = [
     ['id' => 'marketing', 'icon' => 'bi-megaphone', 'title' => 'Marketing und Quellen', 'terms' => [
         ['Quellen', 'Woher ein Besuch kam, zusammengefasst: <strong>Direkt</strong> (Adresse eingetippt, Lesezeichen, App ohne Verweis), <strong>Suchmaschine</strong>, <strong>Social Media</strong>, <strong>E-Mail</strong> (z. B. Newsletter), <strong>Referral</strong> (Link auf einer anderen Website) und <strong>Kampagne</strong> (UTM-Parameter ohne bekannte Quelle).'],
         ['Referrer', 'Die genaue Website, von der ein Besucher kam, z. B. <code>google.com</code> oder <code>instagram.com</code>. Unterseiten der eigenen Domain zählen nicht als Referrer.'],
+        ['Kampagnen-Links', 'Unter Integration → Kampagnen-Links: Zieladresse eintragen, dazu Quelle, Medium und/oder Kampagne, oder eine Vorlage wie „Newsletter“ wählen, dann den fertigen Link kopieren. Mindestens eins der drei Felder genügt, mit Quelle erscheint der Besuch auch unter „UTM-Quellen“. Die Eingaben werden kleingeschrieben, Umlaute umschrieben und Leerzeichen zu Bindestrichen, damit dieselbe Kampagne nicht in zwei Schreibweisen auftaucht. Der Link entsteht nur im Browser, gespeichert wird nichts.'],
         ['UTM-Parameter', 'Zusätze an Links für eigene Kampagnen, z. B. <code>?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=fruehling</code>. Daraus entstehen die Karten „UTM-Quellen“, „UTM-Medium“ und „Kampagnen“. Die Parameter selbst werden nicht als Teil der Adresse gespeichert. Wie alle Karten dieses Bereichs zeigen sie die acht häufigsten, mit „Mehr anzeigen“ oben rechts bis zu 25.'],
     ]],
     ['id' => 'performance', 'icon' => 'bi-lightning-charge', 'title' => 'Performance', 'terms' => [

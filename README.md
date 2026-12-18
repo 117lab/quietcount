@@ -23,7 +23,8 @@ Self-hosted Web Analytics für einfachen PHP-Webspace: Keine Cookies, keine Date
 - **Die wichtigsten Zahlen auf einen Blick:** Besucher, Besuche, Seitenaufrufe, Live-Besucher, Verweildauer, Bounce Rate und Vergleich mit dem Vorzeitraum.
 - **Woher Besucher kommen:** Suchmaschinen, Social Media, Newsletter, andere Websites und eigene Kampagnen (UTM).
 - **Was sie ansehen:** Top-, Einstiegs- und Ausstiegsseiten, Klicks, Formulare, Downloads, E-Mail- und Telefon-Links, kaputte Links (404) und wonach in der Suche der Website gesucht wird.
-- **Ziele:** etwa Anfragen oder Anrufe zählen, mit Conversion-Rate und bester Quelle.
+- **Ziele:** etwa Anfragen oder Anrufe zählen, mit Conversion-Rate und bester Quelle; Vorlagen für Danke-Seite, Formular, Newsletter und Bestellung.
+- **Kampagnen-Links:** Links mit UTM-Parametern für Newsletter, Social Media oder Flyer direkt in QuietCount bauen und kopieren.
 - **Notizen im Verlauf:** Tage beschriften, etwa „Newsletter verschickt“, damit später klar ist, woher eine Spitze kam.
 - **Filter per Klick:** eine Seite, Quelle, ein Land oder Gerät anklicken, und das ganze Dashboard zeigt nur diese Besuche.
 - **Ladezeiten:** Web-Vitals wie LCP, CLS und INP, gemessen in echten Browsern.
@@ -62,7 +63,7 @@ Beide Dateien liegen unter [Releases](https://github.com/chrishoppe/quietcount-a
 Tracking-Code:
 
 ```html
-<script defer src="/analytics/tracker.js?v=2.7.5" data-site="website"></script>
+<script defer src="/analytics/tracker.js?v=2.8.0" data-site="website"></script>
 ```
 
 Alternativ kann `analytics/config.php` manuell angepasst werden.

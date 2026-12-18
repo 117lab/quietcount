@@ -544,7 +544,7 @@ function integration_last_event_time() {
             return integration_format_event_time($data['ts']);
         }
     }
-    return 'Noch keine Events';
+    return 'Noch nichts erfasst';
 }
 
 // Wert im Systemstatus: Lange Serverpfade brechen an den Schrägstrichen um, nicht mitten im Ordnernamen.
@@ -563,12 +563,12 @@ $systemChecks = [
     ['Aktuelle Events-Datei', $currentEventsFile, is_writable($currentEventsFile)],
     ['Datenrotation', analytics_data_rotation() === 'monthly' ? 'monatlich (eine Datei pro Monat)' : 'keine (alles in einer Datei)', true],
     ['Backup-Ordner', $backupDir, is_dir($backupDir) || is_writable(__DIR__)],
-    ['cURL vorhanden', function_exists('curl_init') ? 'ja' : 'nein', function_exists('curl_init')],
-    ['allow_url_fopen', ini_get('allow_url_fopen') ? 'ja' : 'nein', (bool) ini_get('allow_url_fopen')],
+    ['Verbindungen nach außen (cURL)', function_exists('curl_init') ? 'ja' : 'nein', function_exists('curl_init')],
+    ['Dateien aus dem Netz laden (allow_url_fopen)', ini_get('allow_url_fopen') ? 'ja' : 'nein', (bool) ini_get('allow_url_fopen')],
     ['Länder (lokal)', ($geoDb = analytics_geo_db_info()) ? $geoDb['source'] . ' (' . $geoDb['license'] . '), Stand ' . $geoDb['version'] : 'Datenbank fehlt (analytics/geo)', (bool)$geoDb],
     ['Städte (externer Dienst)', ENABLE_GEO_LOOKUP ? 'aktiv – IP-Adressen gehen an ' . (parse_url((string)GEO_PROVIDER_URL, PHP_URL_HOST) ?: 'externen Dienst') : 'aus', true],
     ['Aktuelle Dateigröße', file_exists($currentEventsFile) ? number_format(filesize($currentEventsFile) / 1024, 1, ',', '.') . ' KB' : '0 KB', true],
-    ['Letztes Event', integration_last_event_time(), true],
+    ['Letzte Erfassung', integration_last_event_time(), true],
 ];
 // Geheimer Schlüssel (SECRET_SALT, schützt Besucher-Kennungen und Login-Cookies): Nur zeigen, wenn noch der Standardwert drin ist.
 if (!integration_salt_is_custom()) $systemChecks[] = ['Geheimer Schlüssel', 'Standardwert – in config.php bei SECRET_SALT eine lange Zufallsfolge eintragen', false];
@@ -644,6 +644,27 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
 .pair-row{grid-column:1 / -1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
 .pair-row>.card{height:100%;min-width:0}
 .pair-row>.card>.card-inner{height:100%;display:flex;flex-direction:column}
+.pair-row .password-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+.pair-row #password form{display:flex;flex-direction:column;flex:1}
+.pair-row #password .settings-footer{margin-top:auto;padding-top:16px}
+.campaign-presets{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 0 14px}
+.campaign-presets .integration-note{margin:0 4px 0 0}
+.chip-btn{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:12.5px;cursor:pointer}
+.chip-btn:hover{border-color:var(--muted)}
+.chip-btn i{color:var(--faint)}
+.campaign-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.campaign-fields .campaign-target{grid-column:1 / -1}
+.campaign-domain-hint{margin:6px 0 0;color:var(--amber-ink)}
+.campaign-result{margin-top:auto;padding-top:20px}
+.campaign-result-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.campaign-result-head .copy-feedback{margin:0;min-height:0;text-align:right}
+.campaign-result .share-row{margin-top:0;align-items:flex-end}
+.campaign-result .share-row .btn{flex:0 0 auto}
+.campaign-result textarea{resize:none;font-family:var(--mono);font-size:12.5px;line-height:1.5;word-break:break-all;height:auto;min-height:0;overflow:hidden;padding-top:9px;padding-bottom:9px}
+.password-hint{margin:10px 0 0}
+.nowrap{white-space:nowrap}
+.tracker-snippet{word-break:normal;overflow-wrap:normal}
+.goal-presets{margin-top:-6px}
 .goal-list{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
 .exclude-chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
 .exclude-empty{font-size:13px;color:var(--faint)}
@@ -675,7 +696,7 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
 .share-row .form-control{flex:1 1 auto;min-width:0;font-family:var(--mono);font-size:12.5px}
 .share-actions{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
 .share-actions form{margin:0}
-@media(max-width:560px){.goal-fields{grid-template-columns:minmax(0,1fr)}.share-row{flex-direction:column}}
+@media(max-width:560px){.goal-fields,.campaign-fields{grid-template-columns:minmax(0,1fr)}.campaign-result .share-row{align-items:stretch}.share-row{flex-direction:column}}
 .password-grid .form-label{margin:0 0 6px}
 @media(max-width:900px){.password-grid{grid-template-columns:minmax(0,1fr)}}
 .settings-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:20px}
@@ -729,10 +750,10 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
       <?php echo quietcount_theme_toggle(); ?>
       <a href="<?php echo quietcount_page_url('dashboard', '?logout=1'); ?>"><i class="bi bi-box-arrow-right"></i><span>Logout</span></a>
     </nav>
-    <div class="sidebar-footer"><strong>Integration</strong><br>Tracker-Code, Status, Diagnose und wichtige Links.</div>
+    <div class="sidebar-footer"><strong>Integration</strong><br>Tracker-Code, Einstellungen, Ziele und Systemstatus.</div>
   </aside>
   <main class="main">
-    <header class="topbar"><div class="topbar-title"><span class="eyebrow">Einbau, Status &amp; Diagnose</span><h1>Integration</h1><p class="lead">Tracker-Code kopieren, Einstellungen prüfen und den Systemstatus kontrollieren.</p></div><div class="topbar-actions"><?php if (analytics_update_check_enabled()): ?><form method="post" action="<?php echo integration_h(quietcount_page_url('integration')); ?>" class="status-check-form"><input type="hidden" name="action" value="update_check_now"><input type="hidden" name="csrf" value="<?php echo integration_h($csrfToken); ?>"><button class="btn" type="submit"><i class="bi bi-arrow-clockwise"></i> Nach Updates suchen</button></form><?php endif; ?><a class="btn" href="<?php echo quietcount_page_url('dashboard'); ?>"><i class="bi bi-arrow-left"></i> Dashboard</a></div></header>
+    <header class="topbar"><div class="topbar-title"><span class="eyebrow">Einbau, Status &amp; Diagnose</span><h1>Integration</h1><p class="lead">Tracker-Code einbauen, Einstellungen, Ziele und Kampagnen-Links verwalten, Systemstatus prüfen.</p></div><div class="topbar-actions"><?php if (analytics_update_check_enabled()): ?><form method="post" action="<?php echo integration_h(quietcount_page_url('integration')); ?>" class="status-check-form"><input type="hidden" name="action" value="update_check_now"><input type="hidden" name="csrf" value="<?php echo integration_h($csrfToken); ?>"><button class="btn" type="submit"><i class="bi bi-arrow-clockwise"></i> Nach Updates suchen</button></form><?php endif; ?><a class="btn" href="<?php echo quietcount_page_url('dashboard'); ?>"><i class="bi bi-arrow-left"></i> Dashboard</a></div></header>
     <?php if ($updateCheckedNow && $updateStatus['state'] !== 'available'): ?><div class="settings-alert <?php echo $updateStatus['state'] === 'unknown' ? 'err' : 'ok'; ?>" role="status"><?php echo $updateStatus['state'] === 'current' ? '<i class="bi bi-check-circle"></i> Geprüft: QuietCount ' . integration_h(QUIETCOUNT_VERSION) . ' ist aktuell.' : 'GitHub ist gerade nicht erreichbar. Bitte später erneut versuchen.'; ?></div><?php endif; ?>
     <div id="accessWarning" class="settings-alert err hidden" role="alert"><strong>Achtung: Der Datenordner ist von außen lesbar.</strong> Die Sperre über <code>.htaccess</code> greift auf diesem Server nicht (z. B. nginx oder Apache ohne <code>AllowOverride</code>). Bitte den Zugriff auf <code>analytics/data</code>, <code>analytics/backup</code> und <code>analytics/geo</code> in der Server-Konfiguration sperren. Wie das geht, steht im README unter „Server ohne .htaccess“.</div>
     <?php if ($updateFlash): ?>
@@ -775,9 +796,9 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
     </div>
     <?php endif; ?>
     <section class="integration-grid">
-      <article class="card"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-braces"></i> Tracker-Code</h2><span class="card-subtitle">Version <?php echo integration_h(QUIETCOUNT_VERSION); ?></span></div><div id="trackerSnippet" class="snippet-box"><?php echo integration_h($snippet); ?></div><div class="copy-row"><button id="copySnippet" class="btn btn-primary" type="button"><i class="bi bi-clipboard"></i> Code kopieren</button><a class="btn btn-secondary" href="<?php echo quietcount_page_url('dashboard'); ?>"><i class="bi bi-speedometer2"></i> Dashboard öffnen</a></div><div id="copyFeedback" class="copy-feedback"></div><p class="integration-note">Füge den Code vor dem schließenden <code>&lt;/body&gt;</code>-Tag deiner Website ein. Die Versionsnummer verhindert, dass Browser eine alte <code>tracker.js</code> aus dem Cache verwenden.</p><p class="integration-note"><strong>WordPress?</strong> Dann geht es ohne Code: Das QuietCount-Plugin bindet den Tracker automatisch ein und hält die Versionsnummer aktuell. Du findest es als <code>QuietCount-WordPress-<?php echo integration_h(QUIETCOUNT_VERSION); ?>.zip</code> im <a class="table-link" href="https://github.com/chrishoppe/quietcount-analytics/releases/latest" target="_blank" rel="noopener noreferrer">aktuellen Release auf GitHub</a>, zu installieren unter „Plugins → Installieren → Plugin hochladen“.</p></div></article>
+      <article class="card"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-braces"></i> Tracker-Code</h2><span class="card-subtitle">Version <?php echo integration_h(QUIETCOUNT_VERSION); ?></span></div><div id="trackerSnippet" class="snippet-box tracker-snippet"><?php echo str_replace('/', '/<wbr>', integration_h($snippet)); ?></div><div class="copy-row"><button id="copySnippet" class="btn btn-primary" type="button"><i class="bi bi-clipboard"></i> Code kopieren</button><a class="btn btn-secondary" href="<?php echo quietcount_page_url('dashboard'); ?>"><i class="bi bi-speedometer2"></i> Dashboard öffnen</a></div><div id="copyFeedback" class="copy-feedback"></div><p class="integration-note">Füge den Code vor dem schließenden <code>&lt;/body&gt;</code>-Tag deiner Website ein. Die Versionsnummer verhindert, dass Browser eine alte <code>tracker.js</code> aus dem Cache verwenden.</p><p class="integration-note"><strong>WordPress?</strong> Dann geht es ohne Code: Das QuietCount-Plugin bindet den Tracker automatisch ein und hält die Versionsnummer aktuell. Du findest es als <code>QuietCount-WordPress-<?php echo integration_h(QUIETCOUNT_VERSION); ?>.zip</code> im <a class="table-link" href="https://github.com/chrishoppe/quietcount-analytics/releases/latest" target="_blank" rel="noopener noreferrer">aktuellen Release auf GitHub</a>, zu installieren unter „Plugins → Installieren → Plugin hochladen“.</p></div></article>
       <article class="card"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-info-circle"></i> Projekt</h2></div><div class="info-list"><div class="info-item"><span>Domain</span><strong><?php echo $projectDomain !== '' ? integration_h($projectDomain) : 'nicht gesetzt'; ?></strong></div><div class="info-item"><span>Site-ID</span><strong><?php echo integration_h($siteId); ?></strong></div><div class="info-item"><span>Zeitzone</span><strong><?php echo integration_h(DASHBOARD_TIMEZONE); ?></strong></div><div class="info-item"><span>Standardfilter</span><strong><?php echo ((string)DASHBOARD_DEFAULT_DAYS === '24h') ? 'Letzte 24h' : ((int)DASHBOARD_DEFAULT_DAYS . ' Tage'); ?></strong></div><div class="info-item"><span>Daten aufbewahren</span><strong><?php $keepMonths = (int)analytics_retention_months(); echo $keepMonths > 0 ? $keepMonths . ' Monate' : 'Unbegrenzt'; ?></strong></div></div></div></article>
-      <article class="card wide-card"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-toggles"></i> Konfiguration</h2><span class="card-subtitle">Änderungen speichern automatisch ein Config-Backup</span></div><?php if ($settingsSaved): ?><div class="settings-alert ok"><i class="bi bi-check-circle"></i> Konfiguration gespeichert.</div><?php endif; ?><?php if ($settingsErrors): ?><div class="settings-alert err"><?php echo integration_h(implode(' ', $settingsErrors)); ?></div><?php endif; ?><form method="post" autocomplete="off"><input type="hidden" name="action" value="save_config"><input type="hidden" name="csrf" value="<?php echo integration_h($csrfToken); ?>">
+      <article class="card wide-card"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-toggles"></i> Konfiguration</h2><span class="card-subtitle">Beim Speichern entsteht eine Sicherung</span></div><?php if ($settingsSaved): ?><div class="settings-alert ok"><i class="bi bi-check-circle"></i> Konfiguration gespeichert.</div><?php endif; ?><?php if ($settingsErrors): ?><div class="settings-alert err"><?php echo integration_h(implode(' ', $settingsErrors)); ?></div><?php endif; ?><form method="post" autocomplete="off"><input type="hidden" name="action" value="save_config"><input type="hidden" name="csrf" value="<?php echo integration_h($csrfToken); ?>">
         <div class="settings-grid">
           <section class="settings-group">
             <h3 class="settings-group-title">Allgemein</h3>
@@ -814,7 +835,8 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
         <div class="settings-footer"><button class="btn btn-primary" type="submit"><i class="bi bi-save"></i> Konfiguration speichern</button></div>
       </form></div></article>
 
-      <article class="card wide-card" id="password"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-key"></i> Passwort ändern</h2><span class="card-subtitle">Andere Geräte werden danach abgemeldet</span></div>
+      <div class="pair-row">
+      <article class="card" id="password"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-key"></i> Passwort ändern</h2><span class="card-subtitle">Meldet andere Geräte ab</span></div>
         <?php if ($passwordChanged): ?><div class="settings-alert ok"><i class="bi bi-check-circle"></i> Passwort geändert. Du bleibst angemeldet, andere Geräte müssen sich neu einloggen.</div><?php endif; ?>
         <?php if ($passwordErrors): ?><div class="settings-alert err"><?php echo integration_h(implode(' ', $passwordErrors)); ?></div><?php endif; ?>
         <form method="post" action="<?php echo integration_h(quietcount_page_url('integration')); ?>#password" autocomplete="off"><input type="hidden" name="action" value="change_password"><input type="hidden" name="csrf" value="<?php echo integration_h($csrfToken); ?>">
@@ -824,35 +846,9 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
             <div><label class="form-label" for="new_password">Neues Passwort</label><input class="form-control" id="new_password" name="new_password" type="password" autocomplete="new-password" minlength="8" required></div>
             <div><label class="form-label" for="new_password_repeat">Neues Passwort wiederholen</label><input class="form-control" id="new_password_repeat" name="new_password_repeat" type="password" autocomplete="new-password" minlength="8" required></div>
           </div>
-          <div class="settings-footer"><span class="integration-note">Mindestens 8 Zeichen. Gespeichert wird nur ein Hash, nie das Passwort selbst.</span><button class="btn btn-primary" type="submit"><i class="bi bi-key"></i> Passwort ändern</button></div>
+          <p class="integration-note password-hint">Mindestens 8 Zeichen. Gespeichert wird nur ein Hash, nie das Passwort selbst.</p>
+          <div class="settings-footer"><button class="btn btn-primary" type="submit"><i class="bi bi-key"></i> Passwort ändern</button></div>
         </form>
-      </div></article>
-      
-      <div class="pair-row">
-      <article class="card" id="goals"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-flag"></i> Ziele</h2><span class="card-subtitle">Abschlüsse im Dashboard</span></div>
-        <?php if ($goalFlash === 'added'): ?><div class="settings-alert ok"><i class="bi bi-check-circle"></i> Ziel angelegt. Das Dashboard zeigt es ab sofort, auch rückwirkend.</div><?php elseif ($goalFlash === 'deleted'): ?><div class="settings-alert ok"><i class="bi bi-check-circle"></i> Ziel entfernt.</div><?php endif; ?>
-        <?php if ($goalErrors): ?><div class="settings-alert err"><?php echo integration_h(implode(' ', $goalErrors)); ?></div><?php endif; ?>
-        <?php $goalList = analytics_goals(); if ($goalList): ?>
-        <div class="goal-list">
-          <?php foreach ($goalList as $gi => $g): ?>
-          <div class="goal-item"><i class="bi <?php echo $g['type'] === 'event' ? 'bi-bullseye' : 'bi-file-earmark-check'; ?>" aria-hidden="true"></i><div class="goal-text"><strong><?php echo integration_h($g['name']); ?></strong><small><?php echo $g['type'] === 'event' ? 'Event' : 'Seite'; ?> <code><?php echo integration_h($g['value']); ?></code></small></div>
-            <form method="post" action="<?php echo integration_h(quietcount_page_url('integration')); ?>#goals"><input type="hidden" name="action" value="goal_delete"><input type="hidden" name="csrf" value="<?php echo integration_h($csrfToken); ?>"><input type="hidden" name="goal_index" value="<?php echo (int)$gi; ?>"><button class="btn btn-icon" type="submit" aria-label="Ziel <?php echo integration_h($g['name']); ?> entfernen" title="Entfernen"><i class="bi bi-trash3"></i></button></form>
-          </div>
-          <?php endforeach; ?>
-        </div>
-        <?php else: ?>
-        <p class="integration-note">Ein Ziel ist z. B. der Aufruf der Danke-Seite nach einer Anfrage oder ein Event wie „Kontaktformular“. Das Dashboard zeigt, wie viele Besuche es erreicht haben.</p>
-        <?php endif; ?>
-        <?php if (count($goalList) < ANALYTICS_MAX_GOALS): ?>
-        <form method="post" action="<?php echo integration_h(quietcount_page_url('integration')); ?>#goals" class="goal-form" autocomplete="off"><input type="hidden" name="action" value="goal_add"><input type="hidden" name="csrf" value="<?php echo integration_h($csrfToken); ?>">
-          <div class="goal-fields">
-            <div><label class="form-label" for="goal_name">Name</label><input class="form-control" id="goal_name" name="goal_name" type="text" maxlength="60" placeholder="z. B. Anfrage" value="<?php echo integration_h($goalForm['name']); ?>" required></div>
-            <div><label class="form-label" for="goal_type">Zählt, wenn</label><select class="form-control" id="goal_type" name="goal_type"><option value="page"<?php echo $goalForm['type'] === 'page' ? ' selected' : ''; ?>>Seite aufgerufen</option><option value="event"<?php echo $goalForm['type'] === 'event' ? ' selected' : ''; ?>>Event ausgelöst</option></select></div>
-            <div class="goal-value"><label class="form-label" for="goal_value">Seite oder Event</label><input class="form-control" id="goal_value" name="goal_value" type="text" maxlength="300" placeholder="/danke" value="<?php echo integration_h($goalForm['value']); ?>" required><p class="integration-note goal-hint">Seite: Pfad wie <code>/danke</code>, mit <code>*</code> am Ende für alle Unterseiten (<code>/shop/*</code>). Event: Name wie unter „Events &amp; Klicks“ oder aus den Karten für Links, Downloads, E-Mail und Telefon.</p></div>
-          </div>
-          <div class="settings-footer"><button class="btn btn-primary" type="submit"><i class="bi bi-plus-lg"></i> Ziel hinzufügen</button></div>
-        </form>
-        <?php endif; ?>
       </div></article>
       <?php $shareToken = analytics_share_token(); $shareUrl = $shareToken !== '' ? (analytics_request_is_https() ? 'https' : 'http') . '://' . (string)($_SERVER['HTTP_HOST'] ?? 'localhost') . rtrim(str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/analytics/integration.php'))), '/') . '/' . quietcount_page_url('dashboard', '?share=' . $shareToken) : ''; ?>
       <article class="card" id="share"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-link-45deg"></i> Teilen-Link</h2><span class="card-subtitle">Dashboard ohne Passwort, nur lesen</span></div>
@@ -875,6 +871,62 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
         <?php else: ?>
         <div class="settings-footer share-footer"><span class="integration-note">Du kannst den Link jederzeit wieder ausschalten.</span><form method="post" action="<?php echo integration_h(quietcount_page_url('integration')); ?>#share"><input type="hidden" name="action" value="share_create"><input type="hidden" name="csrf" value="<?php echo integration_h($csrfToken); ?>"><button class="btn btn-primary" type="submit"><i class="bi bi-link-45deg"></i> Link erstellen</button></form></div>
         <?php endif; ?>
+      </div></article>
+      </div>
+
+      <div class="pair-row">
+      <article class="card" id="goals"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-flag"></i> Ziele</h2><span class="card-subtitle">Abschlüsse im Dashboard</span></div>
+        <?php if ($goalFlash === 'added'): ?><div class="settings-alert ok"><i class="bi bi-check-circle"></i> Ziel angelegt. Das Dashboard zeigt es ab sofort, auch rückwirkend.</div><?php elseif ($goalFlash === 'deleted'): ?><div class="settings-alert ok"><i class="bi bi-check-circle"></i> Ziel entfernt.</div><?php endif; ?>
+        <?php if ($goalErrors): ?><div class="settings-alert err"><?php echo integration_h(implode(' ', $goalErrors)); ?></div><?php endif; ?>
+        <?php $goalList = analytics_goals(); if ($goalList): ?>
+        <div class="goal-list">
+          <?php foreach ($goalList as $gi => $g): ?>
+          <div class="goal-item"><i class="bi <?php echo $g['type'] === 'event' ? 'bi-bullseye' : 'bi-file-earmark-check'; ?>" aria-hidden="true"></i><div class="goal-text"><strong><?php echo integration_h($g['name']); ?></strong><small><?php echo $g['type'] === 'event' ? 'Event' : 'Seite'; ?> <code><?php echo integration_h($g['value']); ?></code></small></div>
+            <form method="post" action="<?php echo integration_h(quietcount_page_url('integration')); ?>#goals"><input type="hidden" name="action" value="goal_delete"><input type="hidden" name="csrf" value="<?php echo integration_h($csrfToken); ?>"><input type="hidden" name="goal_index" value="<?php echo (int)$gi; ?>"><button class="btn btn-icon" type="submit" aria-label="Ziel <?php echo integration_h($g['name']); ?> entfernen" title="Entfernen"><i class="bi bi-trash3"></i></button></form>
+          </div>
+          <?php endforeach; ?>
+        </div>
+        <?php else: ?>
+        <p class="integration-note">Ein Ziel ist z. B. der Aufruf der Danke-Seite nach einer Anfrage oder ein abgeschicktes Formular. Das Dashboard zeigt, wie viele Besuche es erreicht haben.</p>
+        <?php endif; ?>
+        <?php if (count($goalList) < ANALYTICS_MAX_GOALS): ?>
+        <form method="post" action="<?php echo integration_h(quietcount_page_url('integration')); ?>#goals" class="goal-form" autocomplete="off"><input type="hidden" name="action" value="goal_add"><input type="hidden" name="csrf" value="<?php echo integration_h($csrfToken); ?>">
+          <div class="campaign-presets goal-presets" role="group" aria-label="Vorlagen für Ziele">
+            <span class="integration-note">Vorlage:</span>
+            <button class="chip-btn" type="button" data-name="Anfrage" data-type="page" data-value="/danke"><i class="bi bi-file-earmark-check"></i> Danke-Seite</button>
+            <button class="chip-btn" type="button" data-name="Formular" data-type="event" data-value="Formular gesendet"><i class="bi bi-ui-checks"></i> Formular</button>
+            <button class="chip-btn" type="button" data-name="Newsletter-Anmeldung" data-type="page" data-value="/newsletter/danke"><i class="bi bi-envelope-check"></i> Newsletter</button>
+            <button class="chip-btn" type="button" data-name="Bestellung" data-type="page" data-value="/bestellung/danke"><i class="bi bi-bag-check"></i> Bestellung</button>
+          </div>
+          <div class="goal-fields">
+            <div><label class="form-label" for="goal_name">Name</label><input class="form-control" id="goal_name" name="goal_name" type="text" maxlength="60" placeholder="z. B. Anfrage" value="<?php echo integration_h($goalForm['name']); ?>" required></div>
+            <div><label class="form-label" for="goal_type">Zählt, wenn</label><select class="form-control" id="goal_type" name="goal_type"><option value="page"<?php echo $goalForm['type'] === 'page' ? ' selected' : ''; ?>>Seite aufgerufen</option><option value="event"<?php echo $goalForm['type'] === 'event' ? ' selected' : ''; ?>>Event ausgelöst</option></select></div>
+            <div class="goal-value"><label class="form-label" for="goal_value">Seite oder Event</label><input class="form-control" id="goal_value" name="goal_value" type="text" maxlength="300" placeholder="z. B. /danke" value="<?php echo integration_h($goalForm['value']); ?>" required><p class="integration-note goal-hint">Seite: Pfad wie <code>/danke</code>, mit <code>*</code> am Ende für alle Unterseiten (<code>/shop/*</code>). Event: Name wie unter <span class="nowrap">„Events &amp; Klicks“</span> oder aus den Karten für Links, Downloads, E-Mail und Telefon.</p></div>
+          </div>
+          <div class="settings-footer"><button class="btn btn-primary" type="submit"><i class="bi bi-plus-lg"></i> Ziel hinzufügen</button></div>
+        </form>
+        <?php endif; ?>
+      </div></article>
+      <?php $campaignTarget = $projectDomain !== '' ? 'https://' . preg_replace('~^https?://~i', '', rtrim($projectDomain, '/')) . '/' : ''; ?>
+      <article class="card" id="kampagnen"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-megaphone"></i> Kampagnen-Links</h2><span class="card-subtitle">Für die UTM-Auswertung</span></div>
+        <p class="integration-note">Ein Link für Newsletter, Social Media oder Flyer: Wer darüber kommt, erscheint im Dashboard unter <span class="nowrap">„UTM-Quellen“</span>, <span class="nowrap">„UTM-Medium“</span> und „Kampagnen“.</p>
+        <div class="campaign-presets" role="group" aria-label="Vorlagen">
+          <span class="integration-note">Vorlage:</span>
+          <button class="chip-btn" type="button" data-source="newsletter" data-medium="email"><i class="bi bi-envelope"></i> Newsletter</button>
+          <button class="chip-btn" type="button" data-source="instagram" data-medium="social"><i class="bi bi-instagram"></i> Instagram</button>
+          <button class="chip-btn" type="button" data-source="linkedin" data-medium="social"><i class="bi bi-linkedin"></i> LinkedIn</button>
+          <button class="chip-btn" type="button" data-source="flyer" data-medium="print"><i class="bi bi-qr-code"></i> Flyer</button>
+        </div>
+        <div class="campaign-fields">
+          <div class="campaign-target"><label class="form-label" for="cmpTarget">Zieladresse</label><input class="form-control" id="cmpTarget" data-domain="<?php echo integration_h(strtolower(preg_replace('~^(https?://)?(www\.)?~i', '', rtrim($projectDomain, '/')))); ?>" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/angebot" value="<?php echo integration_h($campaignTarget); ?>"><p class="integration-note campaign-domain-hint" id="cmpDomainHint" hidden></p></div>
+          <div><label class="form-label" for="cmpSource">Quelle</label><input class="form-control" id="cmpSource" type="text" autocomplete="off" spellcheck="false" maxlength="100" placeholder="z. B. newsletter"></div>
+          <div><label class="form-label" for="cmpMedium">Medium</label><input class="form-control" id="cmpMedium" type="text" autocomplete="off" spellcheck="false" maxlength="100" placeholder="z. B. email"></div>
+          <div class="campaign-target"><label class="form-label" for="cmpCampaign">Kampagne</label><input class="form-control" id="cmpCampaign" type="text" autocomplete="off" spellcheck="false" maxlength="100" placeholder="z. B. fruehling-2026"></div>
+        </div>
+        <div class="campaign-result">
+          <div class="campaign-result-head"><label class="form-label" for="cmpUrl">Fertiger Link</label><span id="campaignFeedback" class="copy-feedback" aria-live="polite"></span></div>
+          <div class="share-row"><textarea class="form-control" id="cmpUrl" rows="1" readonly></textarea><button class="btn btn-primary" id="copyCampaign" type="button" disabled><i class="bi bi-clipboard"></i> Kopieren</button></div>
+        </div>
       </div></article>
       </div>
 
@@ -1039,6 +1091,76 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(shareInput.value).then(ok).catch(function(){ shareInput.select(); document.execCommand('copy'); ok(); });
     else { shareInput.select(); document.execCommand('copy'); ok(); }
   });
+  // Platzhalter passend zur Art des Ziels: Seitenpfad oder Event-Name.
+  var goalType = document.getElementById('goal_type'), goalValue = document.getElementById('goal_value');
+  if (goalType && goalValue) goalType.addEventListener('change', function(){ goalValue.placeholder = goalType.value === 'event' ? 'z. B. Formular gesendet' : 'z. B. /danke'; });
+  // Ziel-Vorlagen füllen das Formular mit Beispielwerten, die man an die eigene Website anpasst.
+  [].slice.call(document.querySelectorAll('.goal-presets .chip-btn')).forEach(function(b){
+    b.addEventListener('click', function(){
+      var n = document.getElementById('goal_name'), t = document.getElementById('goal_type'), v = document.getElementById('goal_value');
+      if (!n || !t || !v) return;
+      n.value = b.getAttribute('data-name'); t.value = b.getAttribute('data-type'); v.value = b.getAttribute('data-value');
+      t.dispatchEvent(new Event('change')); v.focus(); v.select();
+    });
+  });
+  // Kampagnen-Links: Baut die Adresse mit UTM-Parametern nur im Browser zusammen.
+  var cmp = { target: document.getElementById('cmpTarget'), source: document.getElementById('cmpSource'), medium: document.getElementById('cmpMedium'), campaign: document.getElementById('cmpCampaign') };
+  var cmpOut = document.getElementById('cmpUrl'), cmpBtn = document.getElementById('copyCampaign'), cmpFb = document.getElementById('campaignFeedback');
+  function cmpClean(v){
+    return String(v || '').toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\s/]+/g,'-').replace(/[^a-z0-9._~-]/g,'').replace(/-{2,}/g,'-').replace(/^-+|-+$/g,'');
+  }
+  function cmpBuild(){
+    if (!cmpOut) return;
+    if (cmpFb) cmpFb.textContent = '';
+    var raw = (cmp.target.value || '').trim();
+    var vals = { utm_source: cmpClean(cmp.source.value), utm_medium: cmpClean(cmp.medium.value), utm_campaign: cmpClean(cmp.campaign.value) };
+    var url = null;
+    if (raw !== '') { try { url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : 'https://' + raw); } catch (e) { url = null; } }
+    cmpDomain(url);
+    if (!url || !/^https?:$/.test(url.protocol)) { cmpOut.value = ''; cmpFit(); cmpOut.placeholder = raw === '' ? 'Zieladresse eingeben' : 'Zieladresse prüfen'; cmpBtn.disabled = true; return; }
+    if (!vals.utm_source && !vals.utm_medium && !vals.utm_campaign) { cmpOut.value = ''; cmpFit(); cmpOut.placeholder = ''; cmpBtn.disabled = true; return; }
+    ['utm_source','utm_medium','utm_campaign'].forEach(function(k){ url.searchParams.delete(k); if (vals[k]) url.searchParams.set(k, vals[k]); });
+    cmpOut.value = url.toString(); cmpBtn.disabled = false; cmpFit();
+  }
+  // Hinweis, wenn die Zieladresse nicht zur Projekt-Domain gehört: Dort zählt nur, wer den Tracker eingebaut hat.
+  function cmpDomain(url){
+    var hint = document.getElementById('cmpDomainHint'), want = cmp.target.getAttribute('data-domain') || '';
+    if (!hint) return;
+    var host = url && /^https?:$/.test(url.protocol) ? url.hostname.toLowerCase().replace(/^www\./, '') : '';
+    var foreign = want !== '' && host !== '' && host !== want && host.slice(-(want.length + 1)) !== '.' + want;
+    hint.hidden = !foreign;
+    if (foreign) hint.textContent = 'Diese Adresse gehört nicht zu ' + want + '. Besuche werden nur gezählt, wenn dort der QuietCount-Tracker eingebaut ist.';
+  }
+  // Das Feld wächst mit dem Link, damit er immer ganz zu sehen ist.
+  // Mindestens so hoch wie die übrigen Felder, der Text steht dabei mittig.
+  function cmpFit(){
+    cmpOut.style.paddingTop = cmpOut.style.paddingBottom = ''; cmpOut.style.height = 'auto';
+    var cs = getComputedStyle(cmpOut), pt = parseFloat(cs.paddingTop) || 0, pb = parseFloat(cs.paddingBottom) || 0;
+    var border = cmpOut.offsetHeight - cmpOut.clientHeight, content = cmpOut.scrollHeight - pt - pb;
+    var minH = cmp.target ? cmp.target.offsetHeight : 0;
+    if (content + pt + pb + border < minH) { pt = pb = (minH - border - content) / 2; cmpOut.style.paddingTop = cmpOut.style.paddingBottom = pt + 'px'; }
+    cmpOut.style.height = (content + pt + pb + border) + 'px';
+  }
+  if (cmpOut) {
+    Object.keys(cmp).forEach(function(k){
+      var el = cmp[k]; if (!el) return;
+      el.addEventListener('input', cmpBuild);
+      // Beim Verlassen eines Felds die bereinigte Schreibweise zeigen, damit klar ist, was im Link landet.
+      if (k !== 'target') el.addEventListener('blur', function(){ var c = cmpClean(el.value); if (c !== el.value) { el.value = c; cmpBuild(); } });
+    });
+    [].slice.call(document.querySelectorAll('.campaign-presets .chip-btn')).forEach(function(b){
+      b.addEventListener('click', function(){ cmp.source.value = b.getAttribute('data-source'); cmp.medium.value = b.getAttribute('data-medium'); cmpBuild(); cmp.campaign.focus(); });
+    });
+    cmpBtn.addEventListener('click', function(){
+      if (!cmpOut.value) return;
+      function ok(){ if (cmpFb) cmpFb.textContent = 'Link in Zwischenablage kopiert…'; }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(cmpOut.value).then(ok).catch(function(){ cmpOut.select(); document.execCommand('copy'); ok(); });
+      else { cmpOut.select(); document.execCommand('copy'); ok(); }
+    });
+    window.addEventListener('resize', function(){ if (cmpOut.value) cmpFit(); });
+    cmpBuild();
+  }
 })();
 </script>
 </body>

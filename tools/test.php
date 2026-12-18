@@ -890,7 +890,8 @@ file_put_contents($app . '/config.php', $configBefore);
 clearstatcache();
 
 // Einstellungen speichern: Tracking-Code, eigener Datenordner, Zahl der Config-Backups.
-$page = $user->get("$base/integration")->body;
+// Der Tracking-Code hat Umbruchstellen (<wbr>) nach jedem Schrägstrich; beim Kopieren fallen sie weg.
+$page = str_replace('<wbr>', '', $user->get("$base/integration")->body);
 $T->ok(strpos($page, 'src=&quot;' . $server->base . '/analytics/tracker.js?v=') !== false && strpos($page, 'data-respect-dnt=') === false, 'Tracking-Code: Volle Adresse, wenn QuietCount nicht auf der Projekt-Domain läuft');
 $customData = $root . '/eigene-daten';
 @mkdir($customData, 0755, true);
@@ -1001,6 +1002,27 @@ preg_match_all('~class="(?:card-title|metric-label)">(?:<span[^>]*></span>)?([^<
 $names = array_unique(array_map(function ($t) { return trim(str_replace("\u{00A0}", ' ', html_entity_decode($t, ENT_QUOTES, 'UTF-8'))); }, $m[1]));
 $missing = array_values(array_filter($names, function ($t) use ($helpText) { return strpos($helpText, $t) === false; }));
 $T->eq([count($names) > 30, $missing], [true, []], 'Hilfe erklärt alle ' . count($names) . ' Karten und Kennzahlen des Dashboards');
+
+// Kampagnen-Links und Ziel-Vorlagen auf der Integrationsseite, Verweis aus den leeren UTM-Karten.
+$intPage = $user->get("$base/integration")->body;
+$T->ok(strpos($intPage, 'id="kampagnen"') !== false && strpos($intPage, 'id="cmpUrl"') !== false
+    && substr_count($intPage, 'data-source="') === 4 && substr_count($intPage, 'data-type="') === 4
+    && strpos($intPage, 'data-domain="example.com"') !== false, 'Integration: Kampagnen-Links mit vier Vorlagen, Ziele mit vier Vorlagen');
+$dashUser = $user->get("$base/dashboard")->body;
+$dashShare = $anon->get("$base/dashboard?share=$shareToken")->body;
+$T->ok(strpos($dashUser, '"campaignUrl":"integration#kampagnen"') !== false && strpos($dashUser, 'Kampagnen-Link erstellen') !== false
+    && strpos($dashShare, '"readOnly":true') !== false, 'Dashboard: Leere UTM-Karten verweisen auf die Kampagnen-Links, im Teilen-Link ohne Verweis');
+
+// Gefahrenzone: Eine leere Monatsdatei (frische Installation) zählt nicht als Monat mit Daten.
+$sumDir = rtrim((string)analytics_config('DATA_DIR', $app . '/data'), '/\\');
+$emptyMonth = $sumDir . '/events-2099-01.ndjson';
+$before = analytics_stats_summary()['months'];
+touch($emptyMonth);
+clearstatcache();
+$withEmpty = analytics_stats_summary()['months'];
+unlink($emptyMonth);
+clearstatcache();
+$T->eq($withEmpty, $before, 'Gefahrenzone: Leere Monatsdatei zählt nicht als Monat mit Daten');
 
 // ---------------------------------------------------------------------------
 $T->section('Tracker im Browser');
