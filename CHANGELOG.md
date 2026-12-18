@@ -1,5 +1,12 @@
 # Änderungen
 
+## 2.7.5
+
+- Setup: Jeder Schalter hat jetzt eine kurze Erklärung wie auf der Integrationsseite. Aus „Query-Strings erfassen“ wird überall „Parameter in Adressen erfassen“.
+- Hilfe: Neue Einträge zu Demo-Daten, Hash/Anker, Parametern in Adressen, Subdomains, Passwort ändern, Systemstatus und Statistiken löschen.
+- Integration: Der Systemstatus ist durchgehend deutsch, lange Serverpfade brechen an den Schrägstrichen um.
+- Dashboard: Leere Karten zeigen ihren Hinweis mittig, auch neben höheren Karten. Die Kacheln mit Messwerten lassen auf schmalen Bildschirmen keine Lücke mehr.
+
 ## 2.7.4
 
 - Notausgang: `/analytics/dashboard.php` lädt jetzt direkt, statt auf `/analytics/dashboard` umzuleiten. Löst ein Server die Adressen ohne Endung einmal nicht auf, bleibt das Dashboard so erreichbar.

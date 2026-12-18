@@ -374,6 +374,7 @@ h3.card-title { font-size: 15px; }
 .table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 13px; }
 .table th { font-weight: 500; font-size: 12px; color: var(--muted); text-align: left; padding: 0 0 10px; border-bottom: 1px solid var(--line); }
 .table th:last-child { width: 96px; }
+#slowTable .table th:last-child { width: 128px; white-space: nowrap; }
 .table td { padding: 10px 0; border-bottom: 1px solid var(--line-soft); vertical-align: middle; font-variant-numeric: tabular-nums; }
 .table td + td, .table th + th { padding-left: 12px; }
 .table tbody tr:last-child td { border-bottom: 0; }
@@ -446,11 +447,27 @@ h3.card-title { font-size: 15px; }
 
 .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 120px; color: var(--faint); font-size: 13px; }
 .empty i { font-size: 20px; opacity: .5; }
+/* Leere Karte: Der Hinweis steht mittig im freien Platz unter dem Titel, auch wenn die Nachbarkarte
+   in derselben Reihe höher ist. */
+.card:has(> div > .empty:only-child) { display: flex; flex-direction: column; }
+.card > div:has(> .empty:only-child) { flex: 1; display: flex; flex-direction: column; }
+.card > div > .empty:only-child { flex: 1; }
 .footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px; font-size: 12px; line-height: 1.6; color: var(--faint); }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1280px) {
-  .perf-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Fünf Messwerte: Drei oben, zwei breitere unten, damit keine Lücke bleibt. */
+  .perf-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .perf-item { grid-column: span 2; }
+  .perf-item:nth-child(n+4) { grid-column: span 3; }
+}
+/* Kleine Kacheln unter den Hauptzahlen: Schon ab 1180px Zahl unter die Bezeichnung, sonst wird es neben
+   langen Zahlen (z. B. „1.451 ms“) zu eng und die Bezeichnung läuft in die Zahl. */
+@media (max-width: 1180px) {
+  .kpi-compact .metric-card { flex-direction: column; align-items: flex-start; justify-content: flex-start; padding: 12px 14px; }
+  .kpi-compact .metric-note { display: none; }
+  .kpi-compact .metric-value { font-size: 18px; }
+  .kpi-compact .metric-card .metric-valuewrap { align-items: flex-start; }
 }
 @media (max-width: 1100px) {
   .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -504,10 +521,10 @@ h3.card-title { font-size: 15px; }
   .kpi-three .metric-card:last-child { grid-column: span 2; }
   .metric-card { padding: 14px; }
   .metric-value { font-size: 24px; }
-  .kpi-compact .metric-card { flex-direction: column; align-items: flex-start; justify-content: flex-start; padding: 12px 14px; }
-  .kpi-compact .metric-note { display: none; }
-  .kpi-compact .metric-value { font-size: 18px; }
+  /* Zwei Spalten: Der fünfte Messwert nimmt die ganze Breite ein. */
   .perf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .perf-item, .perf-item:nth-child(n+4) { grid-column: auto; }
+  .perf-item:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .topbar-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
   .donut-layout { gap: 18px; }
   .donut { width: 170px; }
@@ -527,6 +544,9 @@ h3.card-title { font-size: 15px; }
 .settings-checks{display:flex;flex-direction:column}
 .settings-check{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line-soft);font-size:14px;cursor:pointer;flex-direction:row-reverse}
 .settings-check:last-child{border-bottom:0}
+/* Schalter mit kurzer Erklärung darunter (Integration und Setup) */
+.settings-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.settings-text small{font-size:12px;line-height:1.45;color:var(--faint)}
 .settings-check.device-ignore{margin-bottom:6px}
 .settings-check.is-disabled{cursor:default;opacity:.6}
 .settings-check.is-disabled input{cursor:default}

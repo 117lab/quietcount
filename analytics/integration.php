@@ -547,12 +547,21 @@ function integration_last_event_time() {
     return 'Noch keine Events';
 }
 
+// Wert im Systemstatus: Lange Serverpfade brechen an den Schrägstrichen um, nicht mitten im Ordnernamen.
+function integration_status_value($value) {
+    $html = integration_h($value);
+    if (strpos($value, ' ') === false && preg_match('~^([A-Za-z]:)?[/\\\\]~', $value)) {
+        $html = str_replace(['/', '\\'], ['/<wbr>', '\\<wbr>'], $html);
+    }
+    return $html;
+}
+
 $systemChecks = [
-    ['PHP Version', PHP_VERSION, version_compare(PHP_VERSION, '7.4.0', '>=')],
+    ['PHP-Version', PHP_VERSION, version_compare(PHP_VERSION, '7.4.0', '>=')],
     ['Tracker-Datei', file_exists(__DIR__ . '/tracker.js') ? 'vorhanden' : 'fehlt', file_exists(__DIR__ . '/tracker.js')],
-    ['Data-Ordner', DATA_DIR, is_writable(DATA_DIR)],
+    ['Daten-Ordner', DATA_DIR, is_writable(DATA_DIR)],
     ['Aktuelle Events-Datei', $currentEventsFile, is_writable($currentEventsFile)],
-    ['Datenrotation', analytics_data_rotation(), true],
+    ['Datenrotation', analytics_data_rotation() === 'monthly' ? 'monatlich (eine Datei pro Monat)' : 'keine (alles in einer Datei)', true],
     ['Backup-Ordner', $backupDir, is_dir($backupDir) || is_writable(__DIR__)],
     ['cURL vorhanden', function_exists('curl_init') ? 'ja' : 'nein', function_exists('curl_init')],
     ['allow_url_fopen', ini_get('allow_url_fopen') ? 'ja' : 'nein', (bool) ini_get('allow_url_fopen')],
@@ -626,8 +635,6 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
 .info-item a.table-link{text-align:right;overflow-wrap:anywhere;min-width:0}
 .about-ok{font-size:12px;color:var(--faint);font-weight:400;margin-left:6px}
 .about-badge{margin-left:6px;text-decoration:none}
-.settings-text{display:flex;flex-direction:column;gap:2px;min-width:0}
-.settings-text small{font-size:12px;line-height:1.45;color:var(--faint)}
 #privacy .alert{margin:12px 0 4px}
 .privacy-text{margin:12px 0 4px;padding:16px 20px;border:1px solid var(--line);border-radius:14px;background:var(--field);max-height:420px;overflow:auto}
 .privacy-text h3{margin:0 0 8px;font-size:15px;font-weight:600;color:var(--ink)}
@@ -714,7 +721,7 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
       <a href="<?php echo quietcount_page_url('dashboard', '#content'); ?>"><i class="bi bi-file-earmark-text"></i><span>Inhalte</span></a>
       <a href="<?php echo quietcount_page_url('dashboard', '#marketing'); ?>"><i class="bi bi-megaphone"></i><span>Marketing</span></a>
       <a href="<?php echo quietcount_page_url('dashboard', '#performance'); ?>"><i class="bi bi-lightning-charge"></i><span>Performance</span></a>
-      <a href="<?php echo quietcount_page_url('dashboard', '#events'); ?>"><i class="bi bi-bullseye"></i><span>Events &amp; Fehler</span></a>
+      <a href="<?php echo quietcount_page_url('dashboard', '#events'); ?>"><i class="bi bi-bullseye"></i><span>Events, Links &amp; Fehler</span></a>
     </nav>
     <nav class="nav nav-secondary">
       <a class="active" href="<?php echo quietcount_page_url('integration'); ?>"><i class="bi bi-code-slash"></i><span>Integration</span><?php if ($updateAvailable): ?><span class="nav-badge" title="QuietCount <?php echo htmlspecialchars((string)$updateStatus['release']['version'], ENT_QUOTES, 'UTF-8'); ?> ist verfügbar">Update</span><?php endif; ?></a>
@@ -790,7 +797,7 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
             </div>
             <h3 class="settings-group-title settings-group-sub">Anzeige &amp; Updates</h3>
             <div class="settings-checks">
-              <label class="settings-check"><input type="checkbox" name="demo" <?php echo DEMO_WHEN_EMPTY ? 'checked' : ''; ?>><span class="settings-text"><span>Demo-Daten anzeigen, wenn leer</span><small>Beispielzahlen zeigen, solange noch keine Besuche da sind.</small></span></label>
+              <label class="settings-check"><input type="checkbox" name="demo" <?php echo DEMO_WHEN_EMPTY ? 'checked' : ''; ?>><span class="settings-text"><span>Demo-Daten anzeigen</span><small>Beispielzahlen zeigen, solange noch keine Besuche da sind.</small></span></label>
               <label class="settings-check"><input type="checkbox" name="update_check" <?php echo analytics_update_check_enabled() ? 'checked' : ''; ?>><span class="settings-text"><span>Nach Updates suchen</span><small>Fragt einmal am Tag bei GitHub nach einer neuen Version.</small></span></label>
             </div>
             <?php // Selten geänderte Einstellungen; aufgeklappt, sobald eine davon vom Standard abweicht. ?>
@@ -798,7 +805,7 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
               <summary class="settings-group-title">Erweitert <i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
               <div class="settings-checks">
                 <label class="settings-check"><input type="checkbox" name="track_hash" <?php echo TRACK_HASH ? 'checked' : ''; ?>><span class="settings-text"><span>Hash/Anker erfassen</span><small>Sprungziele wie #kontakt als eigene Seite zählen.</small></span></label>
-                <label class="settings-check"><input type="checkbox" name="track_query" <?php echo TRACK_QUERY_STRING ? 'checked' : ''; ?>><span class="settings-text"><span>Query-Strings erfassen</span><small>Eigene Parameter wie ?q= zeigen.</small></span></label>
+                <label class="settings-check"><input type="checkbox" name="track_query" <?php echo TRACK_QUERY_STRING ? 'checked' : ''; ?>><span class="settings-text"><span>Parameter in Adressen erfassen</span><small>Eigene Parameter wie ?q= in den Seitenadressen zeigen.</small></span></label>
                 <label class="settings-check"><input type="checkbox" name="subdomains_internal" <?php echo TREAT_SUBDOMAINS_AS_INTERNAL ? 'checked' : ''; ?>><span class="settings-text"><span>Subdomains als intern behandeln</span><small>Besuche von z. B. shop.<?php echo integration_h($projectDomain); ?> nicht als Referrer zählen.</small></span></label>
               </div>
             </details>
@@ -915,8 +922,8 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
       </div></article>
 
       <article class="card wide-card" id="status"><div class="card-inner"><div class="card-header"><h2 class="card-title"><i class="bi bi-list-check"></i> Systemstatus</h2><span class="card-subtitle">Server & Dateien</span></div>
-        <table class="table integration-status-table"><thead><tr><th>Check</th><th>Wert</th><th>Status</th></tr></thead><tbody><?php foreach ($systemChecks as $c): ?><tr><td><?php echo integration_h($c[0]); ?></td><td><?php echo integration_h((string)$c[1]); ?></td><td><?php echo $c[2] ? '<span class="badge badge-success"><i class="bi bi-check-circle"></i> OK</span>' : '<span class="badge badge-danger"><i class="bi bi-x-circle"></i> Prüfen</span>'; ?></td></tr><?php endforeach; ?></tbody></table>
-        <?php $statusProblem = false; foreach ($systemChecks as $c) { if (!$c[2] && in_array($c[0], ['Data-Ordner', 'Aktuelle Events-Datei', 'Backup-Ordner', 'Update per Klick'], true)) { $statusProblem = true; break; } } ?>
+        <table class="table integration-status-table"><thead><tr><th>Prüfung</th><th>Wert</th><th>Status</th></tr></thead><tbody><?php foreach ($systemChecks as $c): ?><tr><td><?php echo integration_h($c[0]); ?></td><td><?php echo integration_status_value((string)$c[1]); ?></td><td><?php echo $c[2] ? '<span class="badge badge-success"><i class="bi bi-check-circle"></i> OK</span>' : '<span class="badge badge-danger"><i class="bi bi-x-circle"></i> Prüfen</span>'; ?></td></tr><?php endforeach; ?></tbody></table>
+        <?php $statusProblem = false; foreach ($systemChecks as $c) { if (!$c[2] && in_array($c[0], ['Daten-Ordner', 'Aktuelle Events-Datei', 'Backup-Ordner', 'Update per Klick'], true)) { $statusProblem = true; break; } } ?>
         <?php if ($statusProblem): ?><div class="status-notes"><p class="integration-note"><i class="bi bi-info-circle"></i> Steht oben „Prüfen“ bei einem Ordner oder einer Datei, setze die Rechte per FTP typischerweise auf <code>755</code> oder <code>775</code>. Je nach Hosting kann der Provider andere Rechte verlangen.</p></div><?php endif; ?></div></article>
       
       <div class="pair-row">

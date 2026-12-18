@@ -997,7 +997,8 @@ $T->ok(preg_match('/^Options -MultiViews$/m', (string)file_get_contents($project
 $dashHtml = $user->get("$base/dashboard")->body;
 $helpText = html_entity_decode(strip_tags($user->get("$base/hilfe")->body), ENT_QUOTES, 'UTF-8');
 preg_match_all('~class="(?:card-title|metric-label)">(?:<span[^>]*></span>)?([^<]+)<~', $dashHtml, $m);
-$names = array_unique(array_map(function ($t) { return trim(html_entity_decode($t, ENT_QUOTES, 'UTF-8')); }, $m[1]));
+// Geschützte Leerzeichen (z. B. „Ø&nbsp;Dauer“) zählen wie normale.
+$names = array_unique(array_map(function ($t) { return trim(str_replace("\u{00A0}", ' ', html_entity_decode($t, ENT_QUOTES, 'UTF-8'))); }, $m[1]));
 $missing = array_values(array_filter($names, function ($t) use ($helpText) { return strpos($helpText, $t) === false; }));
 $T->eq([count($names) > 30, $missing], [true, []], 'Hilfe erklärt alle ' . count($names) . ' Karten und Kennzahlen des Dashboards');
 

@@ -66,7 +66,7 @@ $sections = [
         ['UTM-Parameter', 'Zusätze an Links für eigene Kampagnen, z. B. <code>?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=fruehling</code>. Daraus entstehen die Karten „UTM-Quellen“, „UTM-Medium“ und „Kampagnen“. Die Parameter selbst werden nicht als Teil der Adresse gespeichert. Wie alle Karten dieses Bereichs zeigen sie die acht häufigsten, mit „Mehr anzeigen“ oben rechts bis zu 25.'],
     ]],
     ['id' => 'performance', 'icon' => 'bi-lightning-charge', 'title' => 'Performance', 'terms' => [
-        ['Core-Web-Vitals-nahe Messwerte', 'Ladezeiten, gemessen in echten Browsern der Besucher. Bewertet wie bei Google: <strong>gut</strong>, <strong>prüfen</strong> oder <strong>kritisch</strong>.'],
+        ['Ladezeit &amp; Web Vitals', 'Ladezeiten, gemessen in echten Browsern der Besucher. Bewertet wie bei Google: <strong>gut</strong>, <strong>prüfen</strong> oder <strong>kritisch</strong>.'],
         ['Load', 'Zeit bis die Seite vollständig geladen ist. Gut bis 2,5 s.'],
         ['FCP (First Contentful Paint)', 'Zeit bis zum ersten sichtbaren Inhalt. Gut bis 1,8 s.'],
         ['LCP (Largest Contentful Paint)', 'Zeit bis das größte Element (meist Bild oder Überschrift) sichtbar ist. Gut bis 2,5 s.'],
@@ -93,6 +93,13 @@ $sections = [
         ['Zwischenspeicher', 'Abgeschlossene Monate und vergangene Tage werden einmal ausgerechnet und gemerkt (<code>analytics/data/cache</code>). Neu gerechnet wird nur der heutige Tag, dadurch lädt das Dashboard auch bei vielen Besuchen schnell.'],
         ['Updates', 'QuietCount prüft auf GitHub, ob es eine neue Version gibt, und zeigt sie unter Integration an. Ein Klick installiert sie; die alte Version wird vorher in <code>analytics/backup</code> gesichert.'],
         ['Als App', 'Das Dashboard lässt sich auf dem Smartphone über „Zum Home-Bildschirm“ wie eine App ablegen.'],
+        ['Demo-Daten anzeigen', 'Solange noch keine echten Besuche da sind, zeigt das Dashboard Beispielzahlen, damit man sieht, wie es später aussieht. Ein Hinweis oben macht das deutlich. Mit dem ersten echten Besuch verschwinden sie von selbst. Abschaltbar unter Integration → Konfiguration.'],
+        ['Hash/Anker erfassen', 'Sprungziele wie <code>/#kontakt</code> zählen als eigene Seite, auch beim Wechsel innerhalb derselben Seite. Standardmäßig an; einstellbar unter Integration → Konfiguration → Erweitert.'],
+        ['Parameter in Adressen erfassen', 'Zeigt Zusätze wie <code>?q=</code> oder <code>?seite=2</code> als Teil der Seitenadresse. Standardmäßig aus, damit keine persönlichen Angaben aus Adressen gespeichert werden. UTM-Parameter und die Suche auf der Website werden in beiden Fällen ausgewertet.'],
+        ['Subdomains als intern behandeln', 'Kommt ein Besucher von einer Subdomain der eigenen Website, etwa <code>shop.example.com</code>, zählt das nicht als Referrer. Sinnvoll, wenn Shop, Blog oder Hilfe auf eigenen Subdomains liegen.'],
+        ['Passwort ändern', 'Unter Integration: Aktuelles Passwort und zweimal das neue (mindestens 8 Zeichen). Gespeichert wird nur eine Prüfsumme, nie das Passwort selbst. Andere angemeldete Geräte werden danach abgemeldet.'],
+        ['Systemstatus', 'Tabelle auf der Integrationsseite: Prüft, ob der Server alles bietet, was QuietCount braucht, etwa PHP-Version, beschreibbare Ordner und Schutzdateien. Steht irgendwo „Prüfen“, braucht dieser Punkt Aufmerksamkeit; meist steht in der Zeile auch, was zu tun ist.'],
+        ['Statistiken löschen', 'Ganz unten auf der Integrationsseite. „Alle Statistiken löschen“ entfernt die Besuchsdaten; Domain, Passwort und Einstellungen bleiben, gezählt wird sofort weiter. „Komplett zurücksetzen“ löscht zusätzlich die Konfiguration, danach geht es mit dem Setup weiter (wer <code>setup.php</code> gelöscht hat, lädt die Datei vorher wieder hoch). Beides braucht das Passwort und ein eingetipptes „LÖSCHEN“; vorher entsteht ein Backup in <code>analytics/backup</code>.'],
         ['Darstellung', 'Hell oder dunkel. Standard ist „Automatisch“: Das Dashboard folgt der Einstellung des Geräts. Ein Klick auf „Darstellung“ in der Seitenleiste schaltet weiter auf „Hell“, dann „Dunkel“, dann zurück zu „Automatisch“; rechts daneben steht, was gerade gilt. Die Wahl merkt sich der Browser auf diesem Gerät.'],
     ]],
     ['id' => 'datenschutz', 'icon' => 'bi-shield-check', 'title' => 'Datenschutz und Bots', 'terms' => [
@@ -181,7 +188,7 @@ function hilfe_h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
       <a href="<?php echo quietcount_page_url('dashboard', '#content'); ?>"><i class="bi bi-file-earmark-text"></i><span>Inhalte</span></a>
       <a href="<?php echo quietcount_page_url('dashboard', '#marketing'); ?>"><i class="bi bi-megaphone"></i><span>Marketing</span></a>
       <a href="<?php echo quietcount_page_url('dashboard', '#performance'); ?>"><i class="bi bi-lightning-charge"></i><span>Performance</span></a>
-      <a href="<?php echo quietcount_page_url('dashboard', '#events'); ?>"><i class="bi bi-bullseye"></i><span>Events &amp; Fehler</span></a>
+      <a href="<?php echo quietcount_page_url('dashboard', '#events'); ?>"><i class="bi bi-bullseye"></i><span>Events, Links &amp; Fehler</span></a>
     </nav>
     <nav class="nav nav-secondary">
       <a href="<?php echo quietcount_page_url('integration'); ?>"><i class="bi bi-code-slash"></i><span>Integration</span><?php if ($updateAvailable): ?><span class="nav-badge" title="QuietCount <?php echo hilfe_h($updateStatus['release']['version']); ?> ist verfügbar">Update</span><?php endif; ?></a>

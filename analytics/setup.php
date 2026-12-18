@@ -232,11 +232,11 @@ $setupTrackerSnippet = '<script defer src="' . quietcount_tracker_src($setupSnip
         </div>
         <?php $posted = $_SERVER['REQUEST_METHOD'] === 'POST'; ?>
         <div class="settings-checks">
-          <label class="settings-check"><input type="checkbox" name="track_hash" <?php echo (!$posted || !empty($_POST['track_hash'])) ? 'checked' : ''; ?>> Hash/Anker in Pfaden erfassen</label>
-          <label class="settings-check"><input type="checkbox" name="track_query" <?php echo ($posted && !empty($_POST['track_query'])) ? 'checked' : ''; ?>> Query-Strings erfassen</label>
-          <label class="settings-check" title="Länder werden immer lokal erkannt. Für Städte wird die IP-Adresse an einen externen Dienst gesendet."><input type="checkbox" name="geo" <?php echo ($posted && !empty($_POST['geo'])) ? 'checked' : ''; ?>> Städte über externen Dienst</label>
-          <label class="settings-check"><input type="checkbox" name="subdomains_internal" <?php echo ($posted && !empty($_POST['subdomains_internal'])) ? 'checked' : ''; ?>> Subdomains als intern behandeln</label>
-          <label class="settings-check"><input type="checkbox" name="demo" <?php echo (!$posted || !empty($_POST['demo'])) ? 'checked' : ''; ?>> Demo-Daten zeigen, solange keine echten Daten da sind</label>
+          <label class="settings-check"><input type="checkbox" name="track_hash" <?php echo (!$posted || !empty($_POST['track_hash'])) ? 'checked' : ''; ?>><span class="settings-text"><span>Hash/Anker erfassen</span><small>Sprungziele wie #kontakt als eigene Seite zählen.</small></span></label>
+          <label class="settings-check"><input type="checkbox" name="track_query" <?php echo ($posted && !empty($_POST['track_query'])) ? 'checked' : ''; ?>><span class="settings-text"><span>Parameter in Adressen erfassen</span><small>Eigene Parameter wie ?q= in den Seitenadressen zeigen.</small></span></label>
+          <label class="settings-check"><input type="checkbox" name="geo" <?php echo ($posted && !empty($_POST['geo'])) ? 'checked' : ''; ?>><span class="settings-text"><span>Städte über externen Dienst</span><small>Sendet IP-Adressen an ipwho.is. Länder kommen immer lokal.</small></span></label>
+          <label class="settings-check"><input type="checkbox" name="subdomains_internal" <?php echo ($posted && !empty($_POST['subdomains_internal'])) ? 'checked' : ''; ?>><span class="settings-text"><span>Subdomains als intern behandeln</span><small>Besuche von z. B. shop.deine-domain.de nicht als Referrer zählen.</small></span></label>
+          <label class="settings-check"><input type="checkbox" name="demo" <?php echo (!$posted || !empty($_POST['demo'])) ? 'checked' : ''; ?>><span class="settings-text"><span>Demo-Daten anzeigen</span><small>Beispielzahlen zeigen, solange noch keine Besuche da sind.</small></span></label>
         </div>
         <button class="btn btn-primary btn-lg" type="submit"><i class="bi bi-check2-circle"></i> Konfiguration speichern</button>
         <p class="setup-hint">Die Einstellungen landen in <code>config.php</code>. Nach der Einrichtung <code>setup.php</code> vom Server löschen.</p>

@@ -164,7 +164,7 @@
     return code.replace(/./g, function(c){ return String.fromCodePoint(127397 + c.charCodeAt(0)); });
   }
   function emptyHtml(t) {
-    return '<div class="empty"><i class="bi bi-inbox"></i><span>' + escapeHtml(t||'Keine Daten') + '</span></div>';
+    return '<div class="empty"><i class="bi bi-inbox"></i><span>' + escapeHtml(t||'Keine Daten vorhanden') + '</span></div>';
   }
 
   
@@ -411,15 +411,15 @@
     renderMoreIconBars('utmSourceTable', data.tops.utm_sources || [], 'utm');
     renderMoreIconBars('utmMediumTable', data.tops.utm_mediums || [], 'medium');
     renderMoreIconBars('utmCampaignTable', data.tops.utm_campaigns || [], 'campaign');
-    renderMoreTable('eventTable',    data.tops.events       || [], ['Event','Anzahl']);
-    renderMoreTable('errorTable',    data.tops.errors       || [], ['Fehler','Anzahl']);
+    renderMoreTable('eventTable',    data.tops.events       || [], ['Event','Anzahl'], 'Noch keine Events erfasst');
+    renderMoreTable('errorTable',    data.tops.errors       || [], ['Fehler','Anzahl'], 'Keine Fehler erfasst');
     renderMoreTable('outboundTable', data.tops.outbound     || [], ['Website','Klicks'], 'Noch keine Klicks auf Links zu anderen Websites');
     renderMoreTable('downloadTable', data.tops.downloads    || [], ['Datei','Klicks'], 'Noch keine Downloads');
     renderMoreTable('contactTable',  data.tops.contacts     || [], ['Kontakt','Klicks'], 'Noch keine Klicks auf E-Mail- oder Telefon-Links');
     renderMore('notFoundTable', data.tops.not_found || [], renderNotFound);
     // Die Karte fehlt, wenn „Suchbegriffe erfassen“ aus ist (dann tut renderMore nichts).
     renderMoreTable('searchTable', data.tops.searches || [], ['Suchbegriff','Suchen'], 'Noch keine Suchen erfasst');
-    renderTable('slowTable',     data.tops.slow_pages   || [], ['Seite','Ø Load ms'], null, true);
+    renderTable('slowTable',     data.tops.slow_pages   || [], ['Seite','Ø Ladezeit (ms)'], null, true);
     renderPerformance(data.performance || {});
     renderHeatmap(data.heatmap || []);
     renderRecent(data.recent  || []);
@@ -865,7 +865,7 @@
 
   function renderIconBars(id, items, variant, emptyText) {
     var el = $(id); if (!el) return;
-    if (!items.length) { el.innerHTML = emptyHtml(emptyText || 'Keine Daten'); return; }
+    if (!items.length) { el.innerHTML = emptyHtml(emptyText || 'Keine Daten vorhanden'); return; }
     var max = Math.max.apply(null, items.map(function(x){ return Number(x.value||0); }).concat([1]));
     el.innerHTML = '<div class="bar-list icon-bar-list">' + items.map(function(x){
       var pct = Math.max(2, Math.round(Number(x.value||0)/max*100));
@@ -908,7 +908,7 @@
 
   function renderTable(id, items, headers, emptyText, linkPaths, variant) {
     var el=$(id); if (!el) return;
-    if (!items.length) { el.innerHTML=emptyHtml(emptyText || 'Keine Daten'); return; }
+    if (!items.length) { el.innerHTML=emptyHtml(emptyText || 'Keine Daten vorhanden'); return; }
     el.innerHTML='<table class="table"><thead><tr>'+
       '<th>'+escapeHtml(headers[0])+'</th>'+
       '<th style="text-align:right">'+escapeHtml(headers[1])+'</th>'+

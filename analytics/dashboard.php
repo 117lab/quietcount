@@ -130,7 +130,7 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
         <a href="#content"><i class="bi bi-file-earmark-text"></i><span>Inhalte</span></a>
         <a href="#marketing"><i class="bi bi-megaphone"></i><span>Marketing</span></a>
         <a href="#performance"><i class="bi bi-lightning-charge"></i><span>Performance</span></a>
-        <a href="#events"><i class="bi bi-bullseye"></i><span>Events &amp; Fehler</span></a>
+        <a href="#events"><i class="bi bi-bullseye"></i><span>Events, Links &amp; Fehler</span></a>
       </nav>
       <?php if ($loggedIn): ?>
       <nav class="nav nav-secondary">
@@ -224,10 +224,10 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
         <article class="metric-card is-live"><span class="metric-label"><span class="live-dot"></span>Live</span><span id="kpiLive" class="metric-value">-</span><span class="metric-note">aktive Besucher</span></article>
       </section>
       <section class="kpi-grid kpi-compact">
-        <article class="metric-card"><div><span class="metric-label">Ø Dauer</span><span class="metric-note">aktive Zeit pro Besuch</span></div><span id="kpiDuration" class="metric-value">-</span></article>
+        <article class="metric-card"><div><span class="metric-label">Ø&nbsp;Dauer</span><span class="metric-note">aktive Zeit pro Besuch</span></div><span id="kpiDuration" class="metric-value">-</span></article>
         <article class="metric-card"><div><span class="metric-label">Bounce Rate</span><span class="metric-note">Besuche mit nur 1 Seite</span></div><span id="kpiBounce" class="metric-value">-</span></article>
         <article class="metric-card"><div><span class="metric-label">Seiten / Besuch</span><span class="metric-note">Seitenaufrufe je Besuch</span></div><span id="kpiPps" class="metric-value">-</span></article>
-        <article class="metric-card"><div><span class="metric-label">Ø Ladezeit</span><span class="metric-note">gemessen im Browser</span></div><span id="kpiLoad" class="metric-value">-</span></article>
+        <article class="metric-card"><div><span class="metric-label">Ø&nbsp;Ladezeit</span><span class="metric-note">gemessen im Browser</span></div><span id="kpiLoad" class="metric-value">-</span></article>
       </section>
 
       <section id="traffic" class="card">
@@ -305,7 +305,7 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
       <section id="performance" class="section">
         <h2 class="section-label">Performance</h2>
         <article class="card">
-          <div class="card-header"><h3 class="card-title">Core-Web-Vitals-nahe Messwerte</h3><span class="card-subtitle">gemessen im Browser der Besucher</span></div>
+          <div class="card-header"><h3 class="card-title">Ladezeit &amp; Web Vitals</h3><span class="card-subtitle">gemessen im Browser der Besucher</span></div>
           <div class="perf-grid">
             <div class="perf-item"><div class="perf-head"><span class="perf-label">Load</span><span id="perfLoadRating" class="rating"></span></div><div id="perfLoad" class="perf-value">-</div><div class="perf-hint">vollständig geladen</div></div>
             <div class="perf-item"><div class="perf-head"><span class="perf-label">FCP</span><span id="perfFcpRating" class="rating"></span></div><div id="perfFcp" class="perf-value">-</div><div class="perf-hint">erster Inhalt sichtbar</div></div>
@@ -323,7 +323,7 @@ $defaultRange = (string) analytics_config('DASHBOARD_DEFAULT_DAYS', 7);
         <div class="kpi-grid kpi-compact kpi-three">
           <article class="metric-card"><span class="metric-label">Events</span><span id="kpiEvents" class="metric-value">-</span></article>
           <article class="metric-card"><span class="metric-label">Fehler</span><span id="kpiErrors" class="metric-value">-</span></article>
-          <article class="metric-card"><span class="metric-label">Ø Scrolltiefe</span><span id="kpiScroll" class="metric-value">-</span></article>
+          <article class="metric-card"><span class="metric-label">Ø&nbsp;Scrolltiefe</span><span id="kpiScroll" class="metric-value">-</span></article>
         </div>
         <div class="grid grid-2">
           <article class="card"><div class="card-header"><h3 class="card-title">Events &amp; Klicks</h3><button type="button" id="eventMore" class="card-action" aria-controls="eventTable" aria-expanded="false" hidden>Mehr anzeigen</button></div><div id="eventTable"></div></article>
