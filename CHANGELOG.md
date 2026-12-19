@@ -2,77 +2,30 @@
 
 ## 2.9.3
 
-- Wochenbericht: Kann der Server nichts mehr speichern (Speicherplatz voll oder Daten-Ordner schreibgeschützt), wird kein Bericht verschickt. Bisher ging er in diesem Fall bei jedem Aufruf erneut raus.
-
-## 2.9.2
-
-- Wochenbericht: Der Kopf der Mail ist neu aufgebaut. Oben stehen Logo und Name, darunter der Zeitraum und die Website je in einer eigenen Zeile. Auf dem Handy bricht dadurch nichts mehr unschön um.
-- Integration: „Erweitert“ in der Karte „Wochenbericht“ ist beim Öffnen der Seite zugeklappt, auch wenn ein eigener Absender gespeichert ist.
-
-## 2.9.1
-
-- Wochenbericht: Auf manchen Servern erschien direkt nach dem Versand einer Mail einmal die Fehlerseite „Service Unavailable“, auch für Besucher der Website. Der Bericht geht jetzt direkt an das Mailprogramm des Servers, die Fehlerseite bleibt aus.
-- Wochenbericht: Die Mail zeigt oben das QuietCount-Logo, und der Betreff beginnt mit der Domain („example.com: Dein Wochenbericht“).
-
-## 2.9.0
-
-- Wochenbericht: Jeden Montag ab 8 Uhr kommt eine Mail mit den Zahlen der Vorwoche: Besucher, Besuche und Seitenaufrufe im Vergleich zur Woche davor, Top-Seiten, Herkunft und Ziele. Bis zu fünf Empfänger, verschickt über die Mail-Funktion des Servers, ohne Mailkonto und ohne Cronjob. Eine Testmail zeigt vorab, wie der Bericht aussieht.
+- Wochenbericht: Jeden Montag ab 8 Uhr kommt eine Mail mit den Zahlen der Vorwoche: Besucher, Besuche und Seitenaufrufe im Vergleich zur Woche davor, Top-Seiten, Herkunft und Ziele. Bis zu fünf Empfänger, verschickt über das Mailprogramm des Servers, ohne Mailkonto und ohne Cronjob. Eine Testmail zeigt vorab, wie der Bericht aussieht.
 - Integration: Die Seite ist in sechs Bereiche gegliedert (Einbau, Einstellungen, Auswertung, Teilen & Berichte, Datenschutz, Zugang & System). Sprungmarken oben und Unterpunkte in der Seitenleiste führen direkt dorthin, jede Karte hat eine kurze Unterzeile.
 - Feinschliff: Hinweise unter Eingabefeldern sehen überall gleich aus, alle Kopieren-Knöpfe sind blau, und die Knöpfe der Karten stehen einheitlich unten rechts.
-
-## 2.8.1
-
-- Hinweise: Statt des grauen Browser-Hinweises erscheint überall dasselbe blaue Badge wie bei den Diagrammen, sofort beim Überfahren und auch per Tastatur. Filterbare Balken und Zeilen zeigen den vollen Namen und was ein Klick bewirkt.
-- Aktivität nach Wochentag und Uhrzeit: Ein Badge zeigt Tag, Stunde und Aufrufe, auf dem Handy beim Antippen.
-- Feinschliff: Alle Kartentitel sind gleich groß, und unter den Titeln ist überall derselbe Abstand bis zum Inhalt.
 
 ## 2.8.0
 
 - Kampagnen-Links: Neue Karte auf der Integrationsseite baut Links mit UTM-Parametern für Newsletter, Social Media oder Flyer. Vorlagen füllen Quelle und Medium aus, Eingaben werden einheitlich geschrieben, der fertige Link lässt sich mit einem Klick kopieren. Leere UTM-Karten im Dashboard verweisen direkt dorthin.
 - Ziele: Vorlagen für Danke-Seite, Formular, Newsletter und Bestellung füllen das Formular mit Beispielwerten.
-- Integration: Die Karten sind neu geordnet (Passwort neben Teilen-Link, Ziele neben Kampagnen-Links), Texte sind kürzer und klarer.
-
-## 2.7.5
-
-- Setup: Jeder Schalter hat jetzt eine kurze Erklärung wie auf der Integrationsseite. Aus „Query-Strings erfassen“ wird überall „Parameter in Adressen erfassen“.
-- Hilfe: Neue Einträge zu Demo-Daten, Hash/Anker, Parametern in Adressen, Subdomains, Passwort ändern, Systemstatus und Statistiken löschen.
-- Integration: Der Systemstatus ist durchgehend deutsch, lange Serverpfade brechen an den Schrägstrichen um.
-- Dashboard: Leere Karten zeigen ihren Hinweis mittig, auch neben höheren Karten. Die Kacheln mit Messwerten lassen auf schmalen Bildschirmen keine Lücke mehr.
-
-## 2.7.4
-
-- Notausgang: `/analytics/dashboard.php` lädt jetzt direkt, statt auf `/analytics/dashboard` umzuleiten. Löst ein Server die Adressen ohne Endung einmal nicht auf, bleibt das Dashboard so erreichbar.
-- Update per Klick: Vor dem Einspielen prüft QuietCount, ob der Server die Zeile `Options -MultiViews` in der `.htaccess` erlaubt. Verbietet er sie, kommt die neue `.htaccess` ohne diese Zeile, statt den Ordner mit Fehler 500 lahmzulegen.
-
-## 2.7.3
-
-- Dashboard wieder erreichbar: Bei manchen Hostern endeten Adressen wie `/analytics/dashboard` plötzlich mit „Not Found“, weil der Server eine automatische Dateisuche (MultiViews) eingeschaltet hat. Die `.htaccess` schaltet sie jetzt ab. Wer das Dashboard nicht öffnen kann, lädt die neue Datei `analytics/.htaccess` per FTP hoch und kann danach wie gewohnt per Klick aktualisieren.
-
-## 2.7.2
-
-- Ziele: Haben mehrere Quellen gleich viele Abschlüsse, zeigt „Beste Quelle“ das als „+N weitere“, beim Darüberfahren mit allen gleichauf liegenden Quellen und ihrer Rate.
-- Ziele: Bei wenigen Abschlüssen (in beiden Zeiträumen unter 5) zeigt die Veränderung die Differenz statt einer Prozentangabe, also „▼ 1“ statt „▼ 50 %“.
-
-## 2.7.1
-
-- Dashboard: „Mehr anzeigen“ jetzt auch bei Referrer, UTM-Quellen, UTM-Medium, Kampagnen, Events & Klicks, Fehler, ausgehenden Links, Downloads und E-Mail & Telefon. Auch diese Karten zeigen zuerst die acht häufigsten Einträge, aufgeklappt bis zu 25.
+- Hinweise: Statt des grauen Browser-Hinweises erscheint überall dasselbe blaue Badge wie bei den Diagrammen, sofort beim Überfahren und auch per Tastatur. Filterbare Balken und Zeilen zeigen den vollen Namen und was ein Klick bewirkt, die Karte „Aktivität nach Wochentag und Uhrzeit“ zeigt Tag, Stunde und Aufrufe.
 
 ## 2.7.0
 
-- Dashboard: Länder, Städte, Browser, Betriebssysteme, Sprachen, Top-Seiten, Einstiegs- und Ausstiegsseiten, „Nicht gefunden (404)“ und „Suche auf der Website“ zeigen zuerst die acht häufigsten Einträge. Mit „Mehr anzeigen“ oben rechts sind es bis zu 25, die Liste scrollt dann in ihrer Karte.
-- Länder: Liefert der Dienst für Städte andere Schreibweisen (etwa „Viet Nam“ oder „Czechia“), bekommen diese Länder jetzt Flagge und deutschen Namen, und das Ausblenden einzelner Länder greift auch bei ihnen. Nach dem Update dauert der erste Aufruf langer Zeiträume einmal etwas länger.
-- Dashboard: Ist „Suchbegriffe erfassen“ ausgeschaltet, fällt die Karte „Suche auf der Website“ weg, und „Nicht gefunden (404)“ nutzt die volle Breite.
-- Dashboard: Ruhigere Kartenköpfe. Das Diagramm heißt „Traffic pro Tag“ bzw. „Traffic pro Stunde“, „Notiz hinzufügen“ steht oben rechts in der Karte. Im Teilen-Link steht „Nur lesen“ auf dem Handy neben der Domain.
-
-## 2.6.1
-
-- Suche auf der Website: Ist „Query-Strings erfassen“ an, stehen Suchen wie `/?s=preise` nicht mehr zusätzlich als eigene Seiten in Top-Seiten, Einstiegs- und Ausstiegsseiten. Die Suchparameter fallen aus der Adresse, andere Parameter bleiben. Gilt auch rückwirkend.
-- Integration: Hash/Anker, Query-Strings und Subdomains liegen jetzt unter „Erweitert“ zum Aufklappen. Weicht dort etwas vom Standard ab, ist der Bereich von selbst offen.
+- Dashboard: Listen zeigen zuerst die acht häufigsten Einträge, mit „Mehr anzeigen“ oben rechts sind es bis zu 25. Das gilt für Länder, Städte, Browser, Betriebssysteme, Sprachen, Seiten, Referrer, die UTM-Karten, Events & Klicks, Fehler, Links und Downloads.
+- Länder: Liefert der Dienst für Städte andere Schreibweisen (etwa „Viet Nam“ oder „Czechia“), bekommen diese Länder Flagge und deutschen Namen, und das Ausblenden einzelner Länder greift auch bei ihnen.
+- Ziele: Haben mehrere Quellen gleich viele Abschlüsse, zeigt „Beste Quelle“ das als „+N weitere“. Bei wenigen Abschlüssen steht die Differenz statt einer Prozentangabe, also „▼ 1“ statt „▼ 50 %“.
+- Erreichbarkeit: Schaltet ein Hoster die automatische Dateisuche (MultiViews) ein, endeten Adressen wie `/analytics/dashboard` mit „Not Found“. Die `.htaccess` schaltet sie jetzt ab, `/analytics/dashboard.php` lädt als Notausgang direkt, und das Update per Klick prüft vorher, ob der Server die Zeile erlaubt. Wer das Dashboard nicht öffnen kann, lädt die neue Datei `analytics/.htaccess` per FTP hoch und kann danach wie gewohnt per Klick aktualisieren.
+- Setup und Hilfe: Jeder Schalter im Setup hat eine kurze Erklärung, die Hilfe hat neue Einträge zu Demo-Daten, Parametern in Adressen, Subdomains, Passwort ändern, Systemstatus und Statistiken löschen. Aus „Query-Strings erfassen“ wird überall „Parameter in Adressen erfassen“.
 
 ## 2.6.0
 
 - Dashboard: Notizen im Traffic-Verlauf. Mit „Notiz hinzufügen“ einen Tag beschriften, etwa „Newsletter verschickt“; ein Punkt im Diagramm markiert den Tag, so ist später sofort klar, woher eine Spitze kam. Notizen sieht nur, wer angemeldet ist.
 - Dashboard: Neue Karte „Suche auf der Website“ zeigt, wonach Besucher in der eigenen Suche suchen (Adressen mit `?s=`, `?q=`, `?search=`, `?query=` oder `?suche=`, etwa bei WordPress). Jeder Begriff zählt je Besuch einmal; ein Klick darauf filtert das Dashboard nach den Besuchen mit dieser Suche. Gespeichert wird nur der Suchbegriff, ohne E-Mail-Adressen und lange Nummern. Abschaltbar unter Integration → Konfiguration.
+- Suche auf der Website: Suchadressen wie `/?s=preise` stehen nicht zusätzlich als eigene Seiten in Top-Seiten, Einstiegs- und Ausstiegsseiten. Gilt auch rückwirkend.
+- Integration: Hash/Anker, Query-Strings und Subdomains liegen unter „Erweitert“ zum Aufklappen. Weicht dort etwas vom Standard ab, ist der Bereich von selbst offen.
 
 ## 2.5.0
 
