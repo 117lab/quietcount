@@ -2302,16 +2302,29 @@ function analytics_report_html($d) {
         . '<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">' . $h($preheader) . '</div>'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f5f8;"><tr><td align="center" style="padding:24px 12px;">'
         . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:14px;border-collapse:separate;font-family:' . $font . ';color:#0b1f3a;">';
-    // Kopf
+    // Kopf: Oben die Marke (das „Q“ 10px vor dem Namen, wie in der Seitenleiste) und rechts kurz, was das ist (Woche oder
+    // Testmail). Darunter der Zeitraum als Überschrift und eine Zeile, für welche Website. Die Zeilen stehen untereinander
+    // und haben jede die volle Breite, damit auf schmalen Handys nichts nebeneinander um Platz streitet.
+    // Das Logo hängt als Bild in der Mail selbst (cid), damit es ohne „Bilder laden“ erscheint und beim Öffnen
+    // nichts vom Server geladen wird.
+    // Umbrüche nur an sinnvollen Stellen: Ein Zeitraum über zwei Monate bricht nach dem Strich um, sonst höchstens
+    // vor dem Monat, und eine Domain üblicher Länge gar nicht.
+    $periodHtml = str_replace(' ', '&nbsp;', $h($period));
+    $periodHtml = strpos($periodHtml, '–&nbsp;') !== false ? str_replace('–&nbsp;', '– ', $periodHtml) : preg_replace('/&nbsp;/', ' ', $periodHtml, 1);
+    // Hinter jedem Punkt der Domain steckt ein unsichtbares Trennzeichen (gegen automatische Links); ohne den Rahmen
+    // darf das Mailprogramm dort umbrechen und macht aus „example.com“ zwei Zeilen.
+    $site = analytics_report_label($d['site'], 80);
+    $siteHtml = strlen(str_replace("\u{200B}", '', $site)) <= 32 ? '<span style="white-space:nowrap;">' . $h($site) . '</span>' : $h($site);
     $o .= '<tr><td bgcolor="#0b1f3a" style="background:#0b1f3a;border-radius:14px 14px 0 0;padding:20px 24px;">'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
-        // Logo wie in der Seitenleiste: Das "Q" steht 10px vor dem Namen. Es hängt als Bild in der Mail selbst (cid),
-        // damit es ohne „Bilder laden“ erscheint und beim Öffnen nichts vom Server geladen wird.
-        . (!empty($d['logo_cid']) ? '<td width="48" valign="middle" style="width:48px;padding:0;"><img src="cid:' . $h($d['logo_cid']) . '" width="38" height="38" alt="" style="display:block;width:38px;height:38px;border:0;outline:none;text-decoration:none;"></td>' : '')
-        . '<td valign="middle" style="font-family:' . $font . ';color:#ffffff;"><div style="font-size:18px;font-weight:700;line-height:1.3;">QuietCount</div>'
-        . '<div style="font-size:13px;line-height:1.4;color:#c5cddb;">' . $h(($d['test'] ? 'Testmail' : 'Wochenbericht') . ' für ') . $h(analytics_report_label($d['site'], 80)) . '</div></td>'
-        . '<td align="right" valign="middle" style="font-family:' . $font . ';font-size:13px;line-height:1.4;color:#e6eaf1;white-space:nowrap;">' . $h($period) . ($d['test'] ? '' : '<br>' . $h($week)) . '</td>'
-        . '</tr></table></td></tr>';
+        . (!empty($d['logo_cid']) ? '<td width="42" valign="middle" style="width:42px;padding:0;"><img src="cid:' . $h($d['logo_cid']) . '" width="32" height="32" alt="" style="display:block;width:32px;height:32px;border:0;outline:none;text-decoration:none;"></td>' : '')
+        . '<td valign="middle" style="font-family:' . $font . ';font-size:18px;font-weight:700;line-height:32px;color:#ffffff;">QuietCount</td>'
+        . '<td align="right" valign="middle" style="font-family:' . $font . ';font-size:13px;line-height:32px;color:#c5cddb;white-space:nowrap;">' . ($d['test'] ? 'Testmail' : str_replace(' ', '&nbsp;', $h($week))) . '</td>'
+        . '</tr></table>'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">'
+        . '<tr><td style="padding:16px 0 0;font-family:' . $font . ';font-size:20px;font-weight:700;line-height:1.3;color:#ffffff;">' . $periodHtml . '</td></tr>'
+        . '<tr><td style="padding:2px 0 0;font-family:' . $font . ';font-size:13px;line-height:1.5;color:#c5cddb;">Wochenbericht für ' . $siteHtml . '</td></tr>'
+        . '</table></td></tr>';
     if ($d['test']) {
         $o .= '<tr><td style="padding:16px 24px 0;"><div style="background:#fdf3dc;border:1px solid #f5d896;border-radius:10px;padding:10px 14px;font-size:13px;line-height:1.5;color:#6b4a06;">'
             . 'So sieht dein Wochenbericht aus, hier mit den letzten 7 Tagen. Die echten Berichte kommen montags ab 8 Uhr mit den Zahlen der Vorwoche.</div></td></tr>';

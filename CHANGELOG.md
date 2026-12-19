@@ -1,5 +1,10 @@
 # Änderungen
 
+## 2.9.2
+
+- Wochenbericht: Der Kopf der Mail ist neu aufgebaut. Oben stehen Logo und Name, darunter der Zeitraum und die Website je in einer eigenen Zeile. Auf dem Handy bricht dadurch nichts mehr unschön um.
+- Integration: „Erweitert“ in der Karte „Wochenbericht“ ist beim Öffnen der Seite zugeklappt, auch wenn ein eigener Absender gespeichert ist.
+
 ## 2.9.1
 
 - Wochenbericht: Auf manchen Servern erschien direkt nach dem Versand einer Mail einmal die Fehlerseite „Service Unavailable“, auch für Besucher der Website. Der Bericht geht jetzt direkt an das Mailprogramm des Servers, die Fehlerseite bleibt aus.

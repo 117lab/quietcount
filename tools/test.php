@@ -805,6 +805,16 @@ $htmlQp = preg_match('/Content-Type: text\/html; charset=UTF-8\r\nContent-Transf
 $T->ok($logoCid !== '' && strpos($msg['body'], 'Content-Type: multipart/related; type="text/html"') !== false && strpos($htmlQp, 'src="cid:' . $logoCid . '"') !== false
     && base64_decode(str_replace("\r\n", '', $logoB64)) === file_get_contents(dirname(__DIR__) . '/analytics/assets/mail-logo.png') && analytics_report_logo() !== ''
     && strpos(analytics_report_html($rep), '<img') === false, 'Mail: Logo als eingebettetes Bild im Kopf, ohne Logo kein Bild');
+// Kopf: Marke und rechts die Woche (oder „Testmail“), darunter Zeitraum und Website je in eigener Zeile.
+// Umbrechen darf er nur an sinnvollen Stellen, die Domain üblicher Länge gar nicht.
+$headWeek = analytics_report_html(['range' => analytics_report_range('2026-12-07', 'Europe/Berlin')] + $rep);
+$headYear = analytics_report_html(['range' => analytics_report_range('2026-12-28', 'Europe/Berlin'), 'site' => 'eine-ziemlich-lange-domain-fuer-diesen-test.example.com'] + $rep);
+$headTest = analytics_report_html(['test' => true] + $rep);
+$siteLine = function ($site) { return 'Wochenbericht für <span style="white-space:nowrap;">' . htmlspecialchars(analytics_report_label($site, 80)) . '</span></td>'; };
+$T->eq([strpos($headWeek, '>7.–13. Dezember&nbsp;2026</td>') !== false, strpos($headWeek, '>KW&nbsp;50</td>') !== false, strpos($headWeek, $siteLine('example.com')) !== false,
+        strpos($headYear, '>28.&nbsp;Dezember&nbsp;2026&nbsp;– 3.&nbsp;Januar&nbsp;2027</td>') !== false, strpos($headYear, '>KW&nbsp;53</td>') !== false, strpos($headYear, 'white-space:nowrap;">eine-') === false,
+        strpos($headTest, '>Testmail</td>') !== false, strpos($headTest, $siteLine('example.com')) !== false, strpos($headTest, '>KW&nbsp;') === false],
+    [true, true, true, true, true, true, true, true, true], 'Mail: Kopf mit Zeitraum, Woche und Website, Umbruch nur an sinnvollen Stellen');
 
 // Versand mit umgeleitetem Mailer: Jede Woche einmal, je Empfänger eine Mail, zweiter Versuch nach Fehler.
 $mails = [];
@@ -1176,6 +1186,12 @@ $T->ok($r->code === 302 && strpos($after, 'Testmail gesendet an chefin@example.c
     && strpos($newMail, 'From: QuietCount <bericht@example.com>') !== false && strpos($newMail, 'X-Args: -fbericht@example.com') === 0 && preg_match('/^To: chefin@example\.com\r?$/m', $newMail) === 1
     && strpos($cfg, "const REPORT_FROM = 'bericht@example.com';") !== false && strpos($cfg, "0 => 'chefin@example.com',") !== false && strpos($cfg, "const REPORT_DASHBOARD_URL = '" . $server->base . "/analytics/dashboard") !== false,
     'Wochenbericht: Testmail speichert vorher und geht mit dem neuen Absender an die neue Adresse');
+// „Erweitert“ in der Karte ist beim Laden zu, auch mit gespeichertem Absender; auf ist es nur, wenn dort gerade eine Eingabe abgelehnt wurde.
+$r = $user->post("$base/integration", ['action' => 'report_save', 'csrf' => $repCsrf, 'report_enabled' => '1', 'report_recipients' => 'chefin@example.com', 'report_from' => 'kein absender']);
+$T->eq([strpos($intPage, '<details class="settings-advanced report-advanced">') !== false,
+        strpos($after, 'name="report_from"') !== false && strpos($after, 'value="bericht@example.com"') !== false, strpos($after, '<details class="settings-advanced report-advanced">') !== false,
+        $r->code, strpos($r->body, 'Bitte eine gültige Absender-Adresse eintragen') !== false, strpos($r->body, '<details class="settings-advanced report-advanced" open>') !== false],
+    [true, true, true, 200, true, true], 'Wochenbericht: „Erweitert“ bleibt beim Laden zu, auch mit eigenem Absender, und klappt nur bei abgelehntem Absender auf');
 file_put_contents($app . '/config.php', $cfgBefore);
 
 // Blaue Hinweise statt Browser-Hinweis: auf allen Seiten mit Seitenleiste, auch im Teilen-Link.

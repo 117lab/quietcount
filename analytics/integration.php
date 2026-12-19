@@ -1092,7 +1092,8 @@ if ($htaccessMissing) $systemChecks[] = ['Schutzdateien (.htaccess)', 'fehlt in 
             <div class="info-item"><span>Nächster Bericht</span><strong><?php if (!$reportStatus['enabled']): ?>Aus<?php elseif ($reportStatus['pending']): ?>Mit dem nächsten Besuch<?php else: ?><?php echo integration_h($reportDay($reportStatus['next'], false)); ?>, ab 8 Uhr<?php endif; ?></strong></div>
             <?php if ($reportStatus['enabled'] && $reportStatus['error'] !== ''): ?><div class="info-item report-error"><span>Letzter Versand</span><strong><?php echo integration_h($reportStatus['error']); ?><?php echo $reportStatus['failed'] && $reportStatus['pending'] ? ' Neuer Versuch mit dem nächsten Besuch.' : ''; ?></strong></div><?php endif; ?>
           </div>
-          <details class="settings-advanced report-advanced"<?php echo $reportValues['from'] !== '' ? ' open' : ''; ?>>
+          <?php // Beim Laden immer zu, auch mit eigenem Absender. Offen nur, wenn eine Eingabe dort gerade abgelehnt wurde. ?>
+          <details class="settings-advanced report-advanced"<?php echo ($reportErrors && $reportForm !== null && $reportForm['from'] !== '') ? ' open' : ''; ?>>
             <summary class="settings-group-title">Erweitert <i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
             <div class="report-field"><label class="form-label" for="report_from">Absender</label><input class="form-control" id="report_from" name="report_from" type="text" inputmode="email" autocomplete="off" spellcheck="false" placeholder="<?php echo integration_h($reportDefaultFrom !== '' ? $reportDefaultFrom : 'quietcount@example.com'); ?>" value="<?php echo integration_h($reportValues['from']); ?>"><p class="integration-note">Optional; eine Adresse deiner Domain landet seltener im Spam, ein Postfach muss es dafür nicht geben.</p></div>
             <?php if ($reportCronUrl !== ''): ?>
