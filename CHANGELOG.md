@@ -1,5 +1,10 @@
 # Änderungen
 
+## 2.9.1
+
+- Wochenbericht: Auf manchen Servern erschien direkt nach dem Versand einer Mail einmal die Fehlerseite „Service Unavailable“, auch für Besucher der Website. Der Bericht geht jetzt direkt an das Mailprogramm des Servers, die Fehlerseite bleibt aus.
+- Wochenbericht: Die Mail zeigt oben das QuietCount-Logo, und der Betreff beginnt mit der Domain („example.com: Dein Wochenbericht“).
+
 ## 2.9.0
 
 - Wochenbericht: Jeden Montag ab 8 Uhr kommt eine Mail mit den Zahlen der Vorwoche: Besucher, Besuche und Seitenaufrufe im Vergleich zur Woche davor, Top-Seiten, Herkunft und Ziele. Bis zu fünf Empfänger, verschickt über die Mail-Funktion des Servers, ohne Mailkonto und ohne Cronjob. Eine Testmail zeigt vorab, wie der Bericht aussieht.

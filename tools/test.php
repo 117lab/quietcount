@@ -35,7 +35,8 @@ $app = $root . '/analytics';
 qc_copy_app($source, $app);
 @mkdir($root . '/tools', 0755, true);
 copy($projectDir . '/tools/dev-router.php', $root . '/tools/dev-router.php');
-// Der Test-Server verschickt nie echte Mails: PHP mail() legt sie als Datei in $root/mails ab.
+// Der Test-Server verschickt nie echte Mails: Sein Mailprogramm legt sie als Datei in $root/mails ab.
+// mail() von PHP ist dort abgeschaltet, die Mails kommen also nachweislich über den direkten Weg an.
 file_put_contents($root . '/tools/fake-sendmail.php', '<?php $d = __DIR__ . "/../mails"; @mkdir($d, 0755, true); file_put_contents($d . "/" . microtime(true) . "-" . mt_rand() . ".eml", "X-Args: " . implode(" ", array_slice($argv, 1)) . "\n" . stream_get_contents(STDIN)); exit(0);');
 register_shutdown_function(function () use ($root, $opts) {
     QcServer::stopAll();
@@ -789,15 +790,21 @@ $T->ok(strpos($html, '<script') === false && strpos($html, '&lt;script&gt;') !==
 $noPrev = $rep;
 $noPrev['previous'] = null;
 $T->eq([analytics_report_subject($rep), analytics_report_subject($noPrev), analytics_report_subject(['test' => true] + $rep)],
-    ['example.com: ' . analytics_report_num($rep['kpis']['visitors']) . ' Besucher letzte Woche (' . analytics_report_delta_text(analytics_report_delta($rep['kpis']['visitors'], $rep['previous']['visitors'])) . ')',
-     'example.com: ' . analytics_report_num($rep['kpis']['visitors']) . ' Besucher letzte Woche', 'Testmail – example.com: ' . analytics_report_num($rep['kpis']['visitors']) . ' Besucher in den letzten 7 Tagen'],
-    'Betreff mit Besuchern und Veränderung, ohne Vorwoche ohne Prozent');
+    ['example.com: Dein Wochenbericht', 'example.com: Dein Wochenbericht', 'Testmail – example.com: Dein Wochenbericht'],
+    'Betreff „Domain: Dein Wochenbericht“, die Testmail mit „Testmail –“ davor');
 $T->eq([analytics_report_delta(112, 100), analytics_report_delta(97, 100), analytics_report_delta(5, 0), analytics_report_delta_text(-3), analytics_report_delta_text(0), analytics_report_num(1284)],
     [12, -3, null, '−3 %', '±0 %', '1.284'], 'Veränderung und Zahlen im deutschen Format');
 $msg = analytics_report_message($rep);
 $T->ok(strpos($msg['headers'], 'From: QuietCount <quietcount@example.com>') === 0 && strpos($msg['headers'], 'Auto-Submitted: auto-generated') !== false
     && implode('', array_map(function ($w) { return base64_decode(substr($w, 10, -2)); }, explode(' ', $msg['subject']))) === analytics_report_subject($rep) && strpos($msg['body'], 'text/plain; charset=UTF-8') !== false && strpos($msg['body'], 'text/html; charset=UTF-8') !== false
     && max(array_map('strlen', explode(' ', $msg['subject']))) <= 75, 'Mail: Absender, Text- und HTML-Teil, Betreff in UTF-8 kodiert');
+// Logo im Kopf: Hängt als Bild in der Mail (cid), das HTML verweist genau darauf; ohne Logo gibt es kein <img>.
+$logoCid = preg_match('/^Content-ID: <([^>]+)>\r$/m', $msg['body'], $lm) ? $lm[1] : '';
+$logoB64 = preg_match('/Content-ID: <[^>]+>\r\nContent-Disposition: inline; filename="quietcount.png"\r\n\r\n([A-Za-z0-9+\/=\r\n]+?)--qcr-/', $msg['body'], $bm) ? $bm[1] : '';
+$htmlQp = preg_match('/Content-Type: text\/html; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n(.*?)\r\n--qcr-/s', $msg['body'], $hm) ? quoted_printable_decode($hm[1]) : '';
+$T->ok($logoCid !== '' && strpos($msg['body'], 'Content-Type: multipart/related; type="text/html"') !== false && strpos($htmlQp, 'src="cid:' . $logoCid . '"') !== false
+    && base64_decode(str_replace("\r\n", '', $logoB64)) === file_get_contents(dirname(__DIR__) . '/analytics/assets/mail-logo.png') && analytics_report_logo() !== ''
+    && strpos(analytics_report_html($rep), '<img') === false, 'Mail: Logo als eingebettetes Bild im Kopf, ohne Logo kein Bild');
 
 // Versand mit umgeleitetem Mailer: Jede Woche einmal, je Empfänger eine Mail, zweiter Versuch nach Fehler.
 $mails = [];
@@ -840,6 +847,20 @@ $test2 = analytics_report_send_test(['inhaber@example.com'], $berlin('2025-04-16
 $T->eq([$test1['sent'], $test2['sent'], $test2['error'] !== '', $mails], [1, 0, true, [['inhaber@example.com', 'neu@example.com']]], 'Testmail mit den gerade eingegebenen Werten, höchstens eine pro Minute');
 unset($GLOBALS['analytics_report_mailer']);
 @unlink(analytics_report_state_file());
+// Direkter Weg zum Mailprogramm des Servers: gleiche Bytes wie mail() von PHP, Ergebnis nach Exit-Code.
+$pipeFile = $root . '/pipe-test.eml';
+file_put_contents($root . '/tools/pipe-sendmail.php', '<?php file_put_contents($argv[1], "X-Args: " . implode(" ", array_slice($argv, 3)) . "\n" . stream_get_contents(STDIN)); exit((int)$argv[2]);');
+$pipeCmd = function ($code) use ($root, $pipeFile) { return escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($root . '/tools/pipe-sendmail.php') . ' ' . escapeshellarg($pipeFile) . ' ' . (int)$code; };
+$pipeHeaders = "From: QuietCount <von@example.com>\r\nX-Test: 1";
+$pipeOk = analytics_report_pipe('an@example.com', 'Betreff', "Zeile 1\r\nZeile 2", $pipeHeaders, 'von@example.com', $pipeCmd(0));
+$pipeWith = (string)@file_get_contents($pipeFile);
+$pipeLater = analytics_report_pipe('an@example.com', 'Betreff', 'Text', $pipeHeaders, '', $pipeCmd(75));
+$pipeWithout = (string)@file_get_contents($pipeFile);
+$pipeNo = analytics_report_pipe('an@example.com', 'Betreff', 'Text', $pipeHeaders, 'von@example.com', $pipeCmd(1));
+$T->eq([$pipeOk, $pipeWith, $pipeLater, strtok($pipeWithout, "\n"), $pipeNo, analytics_report_pipe('an@example.com', 'Betreff', 'Text', '', '', '')],
+    [true, "X-Args: -fvon@example.com\nTo: an@example.com\r\nSubject: Betreff\r\n" . $pipeHeaders . "\r\n\r\nZeile 1\r\nZeile 2\r\n", true, 'X-Args: ', false, null],
+    'Mail geht direkt an das Mailprogramm des Servers: gleiche Bytes wie mail(), Absender als -f, abgelehnt heißt nicht verschickt');
+@unlink($pipeFile);
 $T->eq([analytics_report_cron_valid(analytics_report_cron_key()), analytics_report_cron_valid('falsch'), analytics_report_cron_valid(''), strlen(analytics_report_cron_key())], [true, false, false, 32], 'Cron-Adresse nur mit geheimem Schlüssel');
 
 // ---------------------------------------------------------------------------
@@ -1856,7 +1877,7 @@ class QcServer {
         $s->log = $root . '/server.log';
         // Ohne OPcache: Die Tests ändern config.php im laufenden Betrieb, ein Zwischenspeicher würde den alten Stand liefern.
         $cmd = [PHP_BINARY, '-d', 'opcache.enable=0', '-d', 'error_reporting=E_ALL', '-d', 'display_errors=0', '-d', 'log_errors=1', '-d', 'error_log=' . $s->log,
-            '-d', 'sendmail_path=' . PHP_BINARY . ' ' . $root . '/tools/fake-sendmail.php',
+            '-d', 'sendmail_path=' . PHP_BINARY . ' ' . $root . '/tools/fake-sendmail.php', '-d', 'disable_functions=mail',
             '-S', "127.0.0.1:$port", '-t', $root, $root . '/tools/dev-router.php'];
         $cmdline = 'exec ' . implode(' ', array_map('escapeshellarg', $cmd));
         $s->proc = proc_open($cmdline, [0 => ['pipe', 'r'], 1 => ['file', $root . '/server.out', 'a'], 2 => ['file', $root . '/server.out', 'a']], $pipes);

@@ -1949,7 +1949,7 @@ function analytics_summary() {
 // ---------- Wochenbericht ----------
 // Jeden Montag ab 8 Uhr (Zeitzone des Dashboards) eine Mail mit den Zahlen der Vorwoche, Montag bis Sonntag.
 // Ohne Cronjob: Der erste Tracker-Aufruf nach dem Termin verschickt den Bericht, nachdem die Antwort an den
-// Besucher schon raus ist. Versand über die Mail-Funktion von PHP, ohne Mailkonto. Eine Sperre und
+// Besucher schon raus ist. Versand über das Mailprogramm des Servers, ohne Mailkonto. Eine Sperre und
 // data/report-state.json sorgen dafür, dass jede Woche höchstens einmal rausgeht. Verpasste Wochen werden
 // nicht nachgeschickt. Die Zahlen kommen aus derselben Berechnung wie im Dashboard, nie aus Beispieldaten.
 const ANALYTICS_REPORT_HOUR = 8;
@@ -2018,10 +2018,23 @@ function analytics_report_timezone() {
     return @timezone_open($tz) ? $tz : 'UTC';
 }
 
-function analytics_report_mail_available() {
-    if (!function_exists('mail')) return false;
+function analytics_report_function_usable($name) {
+    if (!function_exists($name)) return false;
     $disabled = array_map('trim', explode(',', strtolower((string)ini_get('disable_functions'))));
-    return !in_array('mail', $disabled, true);
+    return !in_array($name, $disabled, true);
+}
+
+// Der direkte Weg zum Mailprogramm des Servers (siehe analytics_report_pipe) steht nur dort offen, wo
+// PHP ein Mailprogramm kennt und Programme starten darf.
+function analytics_report_pipe_available($command = null) {
+    $command = $command !== null ? (string)$command : (string)ini_get('sendmail_path');
+    if (trim($command) === '' || DIRECTORY_SEPARATOR === '\\') return false;
+    foreach (['popen', 'pclose', 'escapeshellarg'] as $fn) if (!analytics_report_function_usable($fn)) return false;
+    return true;
+}
+
+function analytics_report_mail_available() {
+    return analytics_report_function_usable('mail') || analytics_report_pipe_available();
 }
 
 // Sieben Tage ab $fromDate (Y-m-d) in der Zeitzone. Eine Woche mit Zeitumstellung hat 167 oder 169 Stunden.
@@ -2241,11 +2254,9 @@ function analytics_report_label($text, $max = 60) {
     return (string)preg_replace('/([.@:])/', "$1\u{200B}", $text);
 }
 
+// Betreff bleibt jede Woche gleich; die Zahlen stehen in der Vorschauzeile des Postfachs und in der Mail.
 function analytics_report_subject($d) {
-    $visitors = analytics_report_num($d['kpis']['visitors']) . ' Besucher';
-    if ($d['test']) return 'Testmail – ' . $d['site'] . ': ' . $visitors . ' in den letzten 7 Tagen';
-    $delta = analytics_report_delta($d['kpis']['visitors'], $d['previous']['visitors'] ?? null);
-    return $d['site'] . ': ' . $visitors . ' letzte Woche' . ($delta !== null ? ' (' . analytics_report_delta_text($delta) . ')' : '');
+    return ($d['test'] ? 'Testmail – ' : '') . $d['site'] . ': Dein Wochenbericht';
 }
 
 function analytics_report_text($d) {
@@ -2275,7 +2286,7 @@ function analytics_report_text($d) {
         foreach ($d['goals'] as $g) $out .= str_pad(analytics_report_num($g['conversions']), 8, ' ', STR_PAD_LEFT) . '  ' . analytics_report_label($g['name']) . ' (' . number_format($g['rate'], 1, ',', '.') . ' % der Besuche)' . $n;
     }
     if ($d['dashboard_url'] !== '') $out .= $n . 'Dashboard öffnen: ' . $d['dashboard_url'] . $n;
-    return $out . $n . '-- ' . $n . 'Nur zusammengefasste Zahlen, keine einzelnen Besuche. Eingerichtet in QuietCount unter Integration → Teilen & Berichte, dort lässt sich der Bericht auch abschalten.' . $n;
+    return $out . $n . '-- ' . $n . 'Nur zusammengefasste Zahlen, keine einzelnen Besuche.' . $n . 'Eingerichtet in QuietCount unter Integration → Teilen & Berichte, dort lässt sich der Bericht auch abschalten.' . $n;
 }
 
 function analytics_report_html($d) {
@@ -2294,9 +2305,12 @@ function analytics_report_html($d) {
     // Kopf
     $o .= '<tr><td bgcolor="#0b1f3a" style="background:#0b1f3a;border-radius:14px 14px 0 0;padding:20px 24px;">'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
-        . '<td style="font-family:' . $font . ';color:#ffffff;"><div style="font-size:18px;font-weight:700;line-height:1.3;">QuietCount</div>'
+        // Logo wie in der Seitenleiste: Das "Q" steht 10px vor dem Namen. Es hängt als Bild in der Mail selbst (cid),
+        // damit es ohne „Bilder laden“ erscheint und beim Öffnen nichts vom Server geladen wird.
+        . (!empty($d['logo_cid']) ? '<td width="48" valign="middle" style="width:48px;padding:0;"><img src="cid:' . $h($d['logo_cid']) . '" width="38" height="38" alt="" style="display:block;width:38px;height:38px;border:0;outline:none;text-decoration:none;"></td>' : '')
+        . '<td valign="middle" style="font-family:' . $font . ';color:#ffffff;"><div style="font-size:18px;font-weight:700;line-height:1.3;">QuietCount</div>'
         . '<div style="font-size:13px;line-height:1.4;color:#c5cddb;">' . $h(($d['test'] ? 'Testmail' : 'Wochenbericht') . ' für ') . $h(analytics_report_label($d['site'], 80)) . '</div></td>'
-        . '<td align="right" style="font-family:' . $font . ';font-size:13px;line-height:1.4;color:#e6eaf1;white-space:nowrap;">' . $h($period) . ($d['test'] ? '' : '<br>' . $h($week)) . '</td>'
+        . '<td align="right" valign="middle" style="font-family:' . $font . ';font-size:13px;line-height:1.4;color:#e6eaf1;white-space:nowrap;">' . $h($period) . ($d['test'] ? '' : '<br>' . $h($week)) . '</td>'
         . '</tr></table></td></tr>';
     if ($d['test']) {
         $o .= '<tr><td style="padding:16px 24px 0;"><div style="background:#fdf3dc;border:1px solid #f5d896;border-radius:10px;padding:10px 14px;font-size:13px;line-height:1.5;color:#6b4a06;">'
@@ -2354,13 +2368,21 @@ function analytics_report_html($d) {
     }
     $o .= '<tr><td style="padding:24px 24px 0;font-size:0;line-height:0;">&nbsp;</td></tr></table>'
         . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;font-family:' . $font . ';">'
-        . '<tr><td style="padding:14px 24px 0;font-size:12px;line-height:1.6;color:#5b6475;">'
-        . 'Nur zusammengefasste Zahlen, keine einzelnen Besuche. Eingerichtet in QuietCount unter Integration → Teilen &amp; Berichte, dort lässt sich der Bericht auch abschalten.</td></tr>'
+        . '<tr><td align="center" style="padding:14px 24px 0;font-size:12px;line-height:1.6;color:#5b6475;text-align:center;">'
+        // Wortgruppen mit &nbsp; zusammenhalten, damit auf schmalen Bildschirmen kein Wort allein in einer Zeile steht.
+        . 'Nur zusammengefasste Zahlen, keine&nbsp;einzelnen&nbsp;Besuche.<br>Eingerichtet in QuietCount unter Integration&nbsp;→&nbsp;Teilen&nbsp;&amp;&nbsp;Berichte, dort&nbsp;lässt&nbsp;sich&nbsp;der&nbsp;Bericht&nbsp;auch&nbsp;abschalten.</td></tr>'
         . '</table></td></tr></table></body></html>';
     return $o;
 }
 
 // Mail mit Text- und HTML-Teil. Der Betreff ist als UTF-8 kodiert, in Stücken, die kein Zeichen zerteilen.
+// Logo für den Kopf der Mail: Das "Q" aus assets/app-logo.svg, auf seinen Umriss zugeschnitten, als PNG (108 px für 38 px Anzeige).
+function analytics_report_logo() {
+    $file = __DIR__ . '/assets/mail-logo.png';
+    $png = is_file($file) && filesize($file) < 65536 ? (string)@file_get_contents($file) : '';
+    return strncmp($png, "\x89PNG\r\n\x1a\n", 8) === 0 ? $png : '';
+}
+
 function analytics_report_message($d, $from = null) {
     $subject = analytics_report_subject($d);
     $parts = [];
@@ -2375,14 +2397,60 @@ function analytics_report_message($d, $from = null) {
     $from = $from !== null && $from !== '' ? analytics_report_clean_address($from) : analytics_report_from();
     $headers = ['MIME-Version: 1.0', 'Content-Type: multipart/alternative; boundary="' . $boundary . '"', 'Auto-Submitted: auto-generated', 'X-Auto-Response-Suppress: All'];
     if ($from !== '') array_unshift($headers, 'From: QuietCount <' . $from . '>');
+    // Das Logo reist als eingebettetes Bild mit (text/html und Bild zusammen in multipart/related).
+    // Fehlt die Datei, geht die Mail ohne Logo raus.
+    $logo = analytics_report_logo();
+    $cid = $logo !== '' ? 'logo.' . bin2hex(random_bytes(8)) . '@quietcount' : '';
+    $html = "Content-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n"
+        . quoted_printable_encode(analytics_report_html($cid !== '' ? ['logo_cid' => $cid] + $d : $d));
+    if ($cid !== '') {
+        $related = 'qcr-' . bin2hex(random_bytes(12));
+        $html = "Content-Type: multipart/related; type=\"text/html\"; boundary=\"$related\"\r\n\r\n--$related\r\n" . $html
+            . "\r\n--$related\r\nContent-Type: image/png; name=\"quietcount.png\"\r\nContent-Transfer-Encoding: base64\r\nContent-ID: <$cid>\r\nContent-Disposition: inline; filename=\"quietcount.png\"\r\n\r\n"
+            . chunk_split(base64_encode($logo), 76, "\r\n") . "--$related--";
+    }
     $body = "--$boundary\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n" . quoted_printable_encode(analytics_report_text($d))
-        . "\r\n--$boundary\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n" . quoted_printable_encode(analytics_report_html($d))
+        . "\r\n--$boundary\r\n" . $html
         . "\r\n--$boundary--\r\n";
     return ['subject' => $encoded, 'subject_text' => $subject, 'headers' => implode("\r\n", $headers), 'body' => $body, 'from' => $from];
 }
 
 // Eine Mail je Empfänger, damit niemand die anderen Adressen sieht. Für die Tests lässt sich der Versand
 // über $GLOBALS['analytics_report_mailer'] umleiten.
+// Übergibt eine Mail direkt an das Mailprogramm des Servers (sendmail_path), Byte für Byte so, wie es
+// mail() von PHP selbst tut. Der Grund für den eigenen Weg: Auf manchen Servern (beobachtet mit PHP 8.5
+// unter PHP-FPM) stürzt der PHP-Prozess beim nächsten Aufruf ab, wenn mail() in einem Aufruf lief, der
+// vorher viel Speicher bewegt hat, etwa die Berechnung des Berichts. Der nächste Besucher sah dann einmal
+// „Service Unavailable“. Über den direkten Weg passiert das nicht.
+// Rückgabe: true = angenommen, false = abgelehnt, null = dieser Weg steht hier nicht zur Verfügung.
+function analytics_report_pipe($to, $subject, $body, $headers, $from = '', $command = null) {
+    $command = trim($command !== null ? (string)$command : (string)ini_get('sendmail_path'));
+    if (!analytics_report_pipe_available($command)) return null;
+    // Wie mail(): Vom Server erzwungene Zusatzangaben gehen vor, sonst der Absender als Return-Path.
+    $forced = trim((string)ini_get('mail.force_extra_parameters'));
+    if ($forced !== '') $command .= ' ' . escapeshellcmd($forced);
+    elseif ($from !== '') $command .= ' -f' . escapeshellarg($from);
+    $pipe = @popen($command, 'w');
+    if (!$pipe) return null;
+    $data = 'To: ' . $to . "\r\n" . 'Subject: ' . $subject . "\r\n" . ($headers !== '' ? $headers . "\r\n" : '') . "\r\n" . $body . "\r\n";
+    $written = @fwrite($pipe, $data);
+    $code = pclose($pipe);
+    // 75 bedeutet „angenommen, Zustellung später“; mail() wertet das ebenfalls als Erfolg.
+    return $written === strlen($data) && ($code === 0 || $code === 75);
+}
+
+// Eine Mail an einen Empfänger: Zuerst direkt über das Mailprogramm, sonst über mail() von PHP. Jeweils
+// zuerst mit Absender als Return-Path (-f); manche Server lehnen das ab, dann ohne.
+function analytics_report_deliver($to, $msg) {
+    $direct = $msg['from'] !== '' ? analytics_report_pipe($to, $msg['subject'], $msg['body'], $msg['headers'], $msg['from']) : false;
+    if ($direct === false) $direct = analytics_report_pipe($to, $msg['subject'], $msg['body'], $msg['headers']);
+    if ($direct === true) return true;
+    if (!analytics_report_function_usable('mail')) return false;
+    $ok = $msg['from'] !== '' && @mail($to, $msg['subject'], $msg['body'], $msg['headers'], '-f' . $msg['from']);
+    if (!$ok) $ok = @mail($to, $msg['subject'], $msg['body'], $msg['headers']);
+    return (bool)$ok;
+}
+
 function analytics_report_send($d, $recipients, $from = null) {
     $mailer = $GLOBALS['analytics_report_mailer'] ?? null;
     if (!is_callable($mailer) && !analytics_report_mail_available()) {
@@ -2396,9 +2464,7 @@ function analytics_report_send($d, $recipients, $from = null) {
         if (is_callable($mailer)) {
             $ok = (bool)$mailer($to, $msg['subject'], $msg['body'], $msg['headers'], $msg['from']);
         } else {
-            // Mit Absender als Return-Path (-f); manche Server lehnen das ab, dann ohne.
-            $ok = $msg['from'] !== '' && @mail($to, $msg['subject'], $msg['body'], $msg['headers'], '-f' . $msg['from']);
-            if (!$ok) $ok = @mail($to, $msg['subject'], $msg['body'], $msg['headers']);
+            $ok = analytics_report_deliver($to, $msg);
         }
         if ($ok) $sent++;
         else $failed[] = $to;
