@@ -2084,7 +2084,12 @@ function analytics_report_state() {
 function analytics_report_save_state($state) {
     $file = analytics_report_state_file();
     $tmp = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
-    if (@file_put_contents($tmp, json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX) === false) return false;
+    $json = json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    // Nur ein vollständig geschriebener Merker zählt (bei vollem Speicherplatz bleibt die Datei sonst leer oder halb).
+    if (!is_string($json) || @file_put_contents($tmp, $json, LOCK_EX) !== strlen($json)) {
+        @unlink($tmp);
+        return false;
+    }
     if (!@rename($tmp, $file)) {
         @unlink($tmp);
         return false;
@@ -2140,7 +2145,10 @@ function analytics_report_maybe_send($now = null) {
             analytics_report_save_state(['status' => 'skipped'] + $base);
             return false;
         }
-        analytics_report_save_state(['status' => 'sending'] + $base);
+        // Ohne gespeicherten Merker kein Versand. Lässt er sich nicht schreiben (Speicherplatz voll, Ordner
+        // schreibgeschützt), wüsste der nächste Aufruf nichts vom Versand und schickte den Bericht noch einmal:
+        // bei jedem Besuch eine Mail.
+        if (!analytics_report_save_state(['status' => 'sending'] + $base)) return false;
         $result = analytics_report_send(analytics_report_data($cur), analytics_report_recipients());
         if ($result['sent'] > 0) {
             analytics_report_save_state(['status' => 'sent', 'last_sent_at' => $now, 'last_sent_week' => $cur['week'], 'last_sent_to' => $result['sent'],
@@ -2184,7 +2192,9 @@ function analytics_report_send_test($recipients, $now = null, $options = []) {
         return ['sent' => 0, 'failed' => [], 'error' => 'Bitte eine Minute warten, bevor du die nächste Testmail sendest.'];
     }
     $state['test_at'] = $now;
-    analytics_report_save_state($state);
+    if (!analytics_report_save_state($state)) {
+        return ['sent' => 0, 'failed' => [], 'error' => 'Der Daten-Ordner ist nicht beschreibbar, deshalb wurde nichts gesendet.'];
+    }
     $data = analytics_report_data(analytics_report_test_range($now), true);
     if (isset($options['dashboard_url'])) $data['dashboard_url'] = (string)$options['dashboard_url'];
     return analytics_report_send($data, $recipients, $options['from'] ?? null);

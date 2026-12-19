@@ -1,5 +1,9 @@
 # Änderungen
 
+## 2.9.3
+
+- Wochenbericht: Kann der Server nichts mehr speichern (Speicherplatz voll oder Daten-Ordner schreibgeschützt), wird kein Bericht verschickt. Bisher ging er in diesem Fall bei jedem Aufruf erneut raus.
+
 ## 2.9.2
 
 - Wochenbericht: Der Kopf der Mail ist neu aufgebaut. Oben stehen Logo und Name, darunter der Zeitraum und die Website je in einer eigenen Zeile. Auf dem Handy bricht dadurch nichts mehr unschön um.

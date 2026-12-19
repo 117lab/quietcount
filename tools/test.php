@@ -847,6 +847,22 @@ $locked = analytics_report_maybe_send($berlin('2025-04-14 08:00'));
 flock($lock, LOCK_UN);
 fclose($lock);
 $T->eq([$locked, $mails], [false, []], 'Läuft schon ein Versand, sendet ein zweiter Aufruf nichts');
+// Lässt sich der Merker nicht speichern (Speicherplatz voll, Ordner schreibgeschützt), geht nichts raus: Sonst
+// käme der Bericht bei jedem Aufruf erneut. Hier liegt an der Stelle der Merker-Datei ein Ordner.
+$stateFile = analytics_report_state_file();
+@unlink($stateFile);
+mkdir($stateFile);
+touch($stateFile . '/belegt');
+$blocked = [analytics_report_maybe_send($berlin('2025-04-14 08:00')), analytics_report_maybe_send($berlin('2025-04-14 08:01')), analytics_report_maybe_send($berlin('2025-04-14 09:30'))];
+$blockedTest = analytics_report_send_test(['inhaber@example.com'], $berlin('2025-04-14 10:00'));
+$blockedMails = $mails;
+unlink($stateFile . '/belegt');
+rmdir($stateFile);
+$leftovers = glob($stateFile . '.*.tmp') ?: [];
+$afterwards = analytics_report_maybe_send($berlin('2025-04-14 10:05'));
+$T->eq([$blocked, $blockedTest['sent'], $blockedTest['error'] !== '', $blockedMails, $leftovers, $afterwards, count($mails), analytics_report_state()['status'] ?? null],
+    [[false, false, false], 0, true, [], [], true, 2, 'sent'], 'Ohne speicherbaren Merker wird nichts verschickt, danach genau einmal');
+$mails = [];
 @unlink(analytics_report_state_file());
 analytics_report_mark_started($berlin('2025-04-16 10:00'));
 $T->eq([analytics_report_due($berlin('2025-04-16 10:05')), analytics_report_due($berlin('2025-04-21 08:00'))['week'] ?? null], [null, '2025-W16'],
